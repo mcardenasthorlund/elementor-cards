@@ -16,7 +16,7 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
               <path d="M13 2 4.5 13.5H10l-1 8.5 9.5-12H13l0-8Z" fill="currentColor" fill-opacity=".2" />
             </svg>
           </span>
-          <span class="text-xs font-black uppercase tracking-[0.28em] text-slate-300">Elemental Cards</span>
+          <span class="text-xs font-black uppercase tracking-[0.28em] text-slate-300">Element Fights</span>
         </div>
         <button
           type="button"
@@ -28,21 +28,16 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
       </header>
 
       <section class="fade-in flex flex-1 flex-col items-center justify-center py-6 text-center">
-        <div class="relative w-[290px] sm:w-[360px]">
-          <div class="absolute -inset-4 -z-10 rounded-[2.5rem] bg-cyan-400/20 blur-3xl"></div>
-          <div class="overflow-hidden rounded-[1.75rem] border border-white/20 bg-white p-1.5 shadow-2xl sm:p-2">
-            <img
-              src="assets/logo.png"
-              alt="Elemental Cards"
-              class="h-auto w-full rounded-[1.4rem] object-contain"
-            />
-          </div>
+        <div class="relative w-[300px] sm:w-[380px]">
+          <div class="absolute inset-0 -z-10 rounded-full bg-cyan-400/20 blur-3xl"></div>
+          <img
+            src="assets/logo.png"
+            alt="Element Fights"
+            class="h-auto w-full object-contain drop-shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
+          />
         </div>
-        <p class="mt-6 text-[10px] font-bold uppercase tracking-[0.38em] text-cyan-300">Duelos primordiales</p>
-        <h1 class="mt-2 text-5xl font-black leading-[0.95] tracking-tight text-white sm:text-6xl">
-          ELEMENTAL<br /><span class="bg-gradient-to-r from-cyan-300 via-sky-300 to-violet-300 bg-clip-text text-transparent">CARDS</span>
-        </h1>
-        <p class="mt-4 max-w-md text-sm leading-relaxed text-slate-400">
+        <p class="mt-4 text-[10px] font-bold uppercase tracking-[0.38em] text-cyan-300">Duelos primordiales</p>
+        <p class="mt-3 max-w-md text-sm leading-relaxed text-slate-400">
           Ocho fuerzas primordiales. Veinte cartas. Un solo dispositivo. Gestiona tu mano, gana la
           iniciativa y encadena ataques, bloqueos y contraataques.
         </p>
@@ -116,7 +111,7 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
       </section>
 
       <footer class="pb-2 text-center text-[10px] text-slate-600">
-        Elemental Cards · v0.1.0 · Reglamento oficial
+        Element Fights · v0.1.0 · Reglamento oficial
       </footer>
     </main>
 

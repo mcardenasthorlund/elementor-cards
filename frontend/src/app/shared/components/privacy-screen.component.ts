@@ -25,7 +25,7 @@ import { Component, input, output } from '@angular/core';
       >
         Soy {{ playerName() }}, continuar
       </button>
-      <p class="mt-6 text-[11px] text-slate-600">Elemental Cards · modo local</p>
+      <p class="mt-6 text-[11px] text-slate-600">Element Fights · modo local</p>
     </div>
   `,
 })

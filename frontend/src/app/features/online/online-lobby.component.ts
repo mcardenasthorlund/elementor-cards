@@ -166,7 +166,7 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
       </section>
 
       <footer class="pb-2 text-center text-[10px] text-slate-600">
-        Elemental Cards · online · {{ connectionLabel() }}
+        Element Fights · online · {{ connectionLabel() }}
       </footer>
     </main>
 
