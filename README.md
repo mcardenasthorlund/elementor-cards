@@ -14,7 +14,7 @@ servidor Node/Socket.IO y Docker listo para desplegar.
 
 - Motor determinista en TypeScript, sin dependencias de Angular ni Node.
 - Catálogo de las 20 cartas en un único fichero fácil de editar.
-- 51 tests del motor + 14 de Angular + 16 del backend.
+- 51 tests del motor + 19 de Angular + 16 del backend.
 - Angular 22 standalone + Signals + Tailwind CSS 4.
 - Modo local con pantalla de privacidad entre turnos.
 - **Modo online por salas** `ELM-XXX`, servidor autoritativo y vistas saneadas.
@@ -22,6 +22,8 @@ servidor Node/Socket.IO y Docker listo para desplegar.
 - Tablero responsive, dados animados, historial de combate y tabla de daño.
 - Ficha de carta con giro 3D y información completa (habilidad, tabla de daño, CD).
 - Rayo y explosión en ataques y contraataques, con acierto/fallo, bloqueo y excedente.
+- Duelo ambiental sutil en la home: dos cartas entran desde lados aleatorios y una
+  destruye a la otra con un rayo tenue, sin bloquear la interfaz.
 - PWA: manifest, iconos y service worker de producción.
 - `Dockerfile` multi-stage y `docker-compose.yml`.
 
@@ -352,6 +354,8 @@ Cobertura de la interfaz:
   contraataque exitoso/fallido y daño directo.
 - Estado diferido del servicio y cancelación de la animación al reiniciar.
 - Apertura, giro y cierre de la ficha de carta.
+- Modelo y componente del duelo ambiental: lados distintos, posiciones válidas,
+  rayo, respeto a `prefers-reduced-motion` y retraso inicial.
 - Componente raíz.
 
 Cobertura del backend:

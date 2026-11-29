@@ -2,13 +2,15 @@ import { Component, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { LocalGameService } from '../../core/local-game.service';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
+import { AmbientDuelComponent } from './ambient-duel.component';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RulesModalComponent],
+  imports: [AmbientDuelComponent, RulesModalComponent],
   template: `
-    <main class="app-shell flex min-h-[100dvh] flex-col">
+    <app-ambient-duel />
+    <main class="app-shell relative z-10 flex min-h-[100dvh] flex-col">
       <header class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <span class="flex h-9 w-9 items-center justify-center rounded-full border border-cyan-300/30 bg-cyan-400/10 text-cyan-300">

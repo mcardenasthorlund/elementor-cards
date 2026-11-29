@@ -1,9 +1,25 @@
+# docker-compose.yml para desplegar con Traefik (red externa "traefik-proxy").
+# Referencia la imagen publicada en ghcr.io; el panel de docker solo la despliega.
 services:
-  elemental-cards:
-    build: .
-    ports:
-      - "3000:3000"
+  element-fights:
+    image: ghcr.io/mcardenasthorlund/elementfights:latest
+    restart: unless-stopped
     environment:
       PORT: "3000"
       ROOM_TTL_MS: "7200000"
-    restart: unless-stopped
+    expose:
+      - "3000"
+    networks:
+      - traefik-proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-proxy"
+      - "traefik.http.routers.elementfights-router.rule=Host(`elementfights.misappsfantasticas.cloud`)"
+      - "traefik.http.routers.elementfights-router.entrypoints=websecure"
+      - "traefik.http.routers.elementfights-router.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.elementfights-router.service=elementfights-serv"
+      - "traefik.http.services.elementfights-serv.loadbalancer.server.port=3000"
+
+networks:
+  traefik-proxy:
+    external: true
