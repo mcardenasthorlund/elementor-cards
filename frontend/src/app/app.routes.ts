@@ -10,5 +10,17 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/game/game-board.component').then((m) => m.GameBoardComponent),
   },
+  {
+    path: 'online',
+    loadComponent: () =>
+      import('./features/online/online-lobby.component').then((m) => m.OnlineLobbyComponent),
+  },
+  {
+    path: 'online/game',
+    loadComponent: () =>
+      import('./features/online/online-game-board.component').then(
+        (m) => m.OnlineGameBoardComponent,
+      ),
+  },
   { path: '**', redirectTo: '' },
 ];

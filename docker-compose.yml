@@ -1,0 +1,9 @@
+services:
+  elemental-cards:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      ROOM_TTL_MS: "7200000"
+    restart: unless-stopped

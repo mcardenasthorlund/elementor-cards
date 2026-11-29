@@ -1,0 +1,230 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import type { GameState, PlayerId, RoomStatus, RoomView } from '../../shared/src/index';
+import { createGame } from '../../shared/src/index';
+
+const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CODE_PREFIX = 'ELM-';
+const DEFAULT_TTL_MS = 2 * 60 * 60 * 1000;
+
+export interface RoomPlayer {
+  id: PlayerId;
+  token: string;
+  name: string;
+  socketId: string | null;
+  connected: boolean;
+}
+
+export interface Room {
+  code: string;
+  createdAt: number;
+  lastActivity: number;
+  status: RoomStatus;
+  players: Partial<Record<PlayerId, RoomPlayer>>;
+  state: GameState | null;
+  version: number;
+  actionLockUntil: number;
+  rematchVotes: Set<PlayerId>;
+  fxSeq: number;
+}
+
+export interface RoomManagerOptions {
+  ttlMs?: number;
+}
+
+export class RoomError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'RoomError';
+  }
+}
+
+function normalizeName(name: string): string {
+  const clean = name.trim().replace(/\s+/g, ' ').slice(0, 16);
+  return clean || 'Jugador';
+}
+
+export function normalizeRoomCode(value: string): string {
+  const clean = value.trim().toUpperCase().replace(/\s+/g, '');
+  if (!clean) return '';
+  if (clean.startsWith(CODE_PREFIX)) return clean;
+  if (clean.startsWith('ELM')) {
+    const rest = clean.slice(3).replace(/^-/, '');
+    return `${CODE_PREFIX}${rest}`;
+  }
+  return `${CODE_PREFIX}${clean}`;
+}
+
+export class RoomManager {
+  private readonly rooms = new Map<string, Room>();
+  private readonly ttlMs: number;
+
+  constructor(options: RoomManagerOptions = {}) {
+    this.ttlMs = options.ttlMs ?? DEFAULT_TTL_MS;
+  }
+
+  create(name: string): { room: Room; player: RoomPlayer } {
+    const code = this.generateCode();
+    const player: RoomPlayer = {
+      id: 'P1',
+      token: randomUUID(),
+      name: normalizeName(name),
+      socketId: null,
+      connected: false,
+    };
+    const room: Room = {
+      code,
+      createdAt: Date.now(),
+      lastActivity: Date.now(),
+      status: 'WAITING',
+      players: { P1: player },
+      state: null,
+      version: 0,
+      actionLockUntil: 0,
+      rematchVotes: new Set(),
+      fxSeq: 0,
+    };
+    this.rooms.set(code, room);
+    return { room, player };
+  }
+
+  join(codeInput: string, name: string): { room: Room; player: RoomPlayer } {
+    const code = normalizeRoomCode(codeInput);
+    const room = this.rooms.get(code);
+    if (!room) throw new RoomError('ROOM_NOT_FOUND', 'La sala no existe o ha caducado.');
+    if (room.status !== 'WAITING') {
+      throw new RoomError('ROOM_FULL', 'La sala ya está completa o en partida.');
+    }
+    if (room.players.P2) {
+      throw new RoomError('ROOM_FULL', 'La sala ya tiene dos jugadores.');
+    }
+
+    const player: RoomPlayer = {
+      id: 'P2',
+      token: randomUUID(),
+      name: normalizeName(name),
+      socketId: null,
+      connected: false,
+    };
+    room.players.P2 = player;
+    room.lastActivity = Date.now();
+    this.startGame(room);
+    return { room, player };
+  }
+
+  reconnect(codeInput: string, token: string): { room: Room; player: RoomPlayer } {
+    const code = normalizeRoomCode(codeInput);
+    const room = this.rooms.get(code);
+    if (!room) throw new RoomError('ROOM_NOT_FOUND', 'La sala no existe o ha caducado.');
+
+    for (const playerId of ['P1', 'P2'] as const) {
+      const player = room.players[playerId];
+      if (player && player.token === token) {
+        room.lastActivity = Date.now();
+        return { room, player };
+      }
+    }
+    throw new RoomError('INVALID_TOKEN', 'La sesión de esta sala no es válida.');
+  }
+
+  get(codeInput: string): Room | undefined {
+    return this.rooms.get(normalizeRoomCode(codeInput));
+  }
+
+  attach(room: Room, player: RoomPlayer, socketId: string): void {
+    player.socketId = socketId;
+    player.connected = true;
+    room.lastActivity = Date.now();
+  }
+
+  disconnect(socketId: string): Room | null {
+    for (const room of this.rooms.values()) {
+      for (const playerId of ['P1', 'P2'] as const) {
+        const player = room.players[playerId];
+        if (player?.socketId === socketId) {
+          player.socketId = null;
+          player.connected = false;
+          room.lastActivity = Date.now();
+          return room;
+        }
+      }
+    }
+    return null;
+  }
+
+  leave(codeInput: string): Room | null {
+    const code = normalizeRoomCode(codeInput);
+    const room = this.rooms.get(code);
+    if (!room) return null;
+    this.rooms.delete(code);
+    return room;
+  }
+
+  cleanup(now = Date.now()): string[] {
+    const removed: string[] = [];
+    for (const [code, room] of this.rooms) {
+      const anyConnected = (['P1', 'P2'] as const).some(
+        (playerId) => room.players[playerId]?.connected === true,
+      );
+      if (!anyConnected && now - room.lastActivity > this.ttlMs) {
+        this.rooms.delete(code);
+        removed.push(code);
+      }
+    }
+    return removed;
+  }
+
+  toRoomView(room: Room): RoomView {
+    const players = (['P1', 'P2'] as const)
+      .map((playerId) => {
+        const player = room.players[playerId];
+        if (!player) return null;
+        return {
+          id: player.id,
+          name: player.name,
+          connected: player.connected,
+          ready: room.state?.players[playerId].ready ?? false,
+        };
+      })
+      .filter((player): player is NonNullable<typeof player> => player !== null);
+
+    return {
+      code: room.code,
+      status: room.status,
+      hostId: 'P1',
+      players,
+      rematchVotes: [...room.rematchVotes],
+    };
+  }
+
+  startGame(room: Room): void {
+    const p1 = room.players.P1;
+    const p2 = room.players.P2;
+    if (!p1 || !p2) throw new RoomError('ROOM_NOT_READY', 'Faltan jugadores.');
+    room.state = createGame({
+      p1Name: p1.name,
+      p2Name: p2.name,
+      seed: randomInt(0, 0xffffffff),
+    });
+    room.status = 'IN_PROGRESS';
+    room.version += 1;
+    room.actionLockUntil = 0;
+    room.rematchVotes.clear();
+    room.fxSeq = 0;
+    room.lastActivity = Date.now();
+  }
+
+  private generateCode(): string {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      let suffix = '';
+      for (let index = 0; index < 3; index += 1) {
+        suffix += ROOM_ALPHABET[randomInt(0, ROOM_ALPHABET.length)];
+      }
+      const code = `${CODE_PREFIX}${suffix}`;
+      if (!this.rooms.has(code)) return code;
+    }
+    throw new RoomError('ROOM_CODE_EXHAUSTED', 'No se pudo generar un código de sala.');
+  }
+}

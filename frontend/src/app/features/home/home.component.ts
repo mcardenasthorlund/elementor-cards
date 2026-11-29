@@ -86,16 +86,20 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
         </div>
 
         <div class="mt-4 grid w-full max-w-md grid-cols-2 gap-3">
-          <div class="glass-soft rounded-2xl p-3 text-left">
+          <button
+            type="button"
+            class="glass-soft rounded-2xl p-3 text-left transition hover:border-violet-300/30 hover:bg-violet-400/10"
+            (click)="goOnline()"
+          >
             <div class="flex items-center gap-2">
               <span class="text-lg">🌐</span>
               <div>
                 <div class="text-xs font-bold text-white">Online</div>
-                <div class="text-[10px] text-slate-500">Próximamente</div>
+                <div class="text-[10px] text-violet-300">Crear o unirse</div>
               </div>
             </div>
-            <p class="mt-2 text-[10px] leading-snug text-slate-500">Salas por código y servidor autoritativo.</p>
-          </div>
+            <p class="mt-2 text-[10px] leading-snug text-slate-500">Salas por código y partidas 1v1.</p>
+          </button>
           <div class="glass-soft rounded-2xl p-3 text-left">
             <div class="flex items-center gap-2">
               <span class="text-lg">📱</span>
@@ -138,5 +142,9 @@ export class HomeComponent {
     const p2 = this.p2Name().trim() || 'Jugador 2';
     this.game.startGame(p1, p2);
     void this.router.navigate(['/game']);
+  }
+
+  protected goOnline(): void {
+    void this.router.navigate(['/online']);
   }
 }

@@ -9,14 +9,19 @@
     "backend"
   ],
   "scripts": {
-    "dev": "npm run start -w frontend",
-    "build": "npm run build -w frontend",
-    "test": "npm run test:shared && npm run test:frontend",
+    "dev": "concurrently -k -n web,api -c cyan,magenta \"npm run dev:web\" \"npm run dev:api\"",
+    "dev:web": "npm run start -w frontend",
+    "dev:api": "npm run dev -w @elemental/backend",
+    "build": "npm run build -w frontend && npm run build -w @elemental/backend",
+    "start": "npm run start -w @elemental/backend",
+    "test": "npm run test:shared && npm run test:frontend && npm run test:backend",
     "test:shared": "npm run test -w @elemental/shared",
     "test:frontend": "npm run test -w frontend -- --watch=false",
+    "test:backend": "npm run test -w @elemental/backend",
     "test:watch": "npm run test:watch -w @elemental/shared"
   },
   "devDependencies": {
+    "concurrently": "^9.1.2",
     "typescript": "~6.0.0"
   }
 }

@@ -1,8 +1,22 @@
 import { Component, computed, input, output } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
-import type { GamePhase, PlayerId, PlayerState } from '@shared/models/game-state.model';
+import type { GamePhase, PlayerId } from '@shared/models/game-state.model';
 import { getCardDefinition } from '@shared/data/cards.catalog';
 import { ElementalCardComponent } from '../../shared/components/elemental-card.component';
+
+/** Datos comunes del modo local (PlayerState) y online (PlayerView). */
+export interface PlayerPanelData {
+  id: PlayerId;
+  name: string;
+  hp: number;
+  hand: CardInstance[];
+  handCount?: number;
+  activeDeck?: CardInstance[];
+  activeDeckCount?: number;
+  usedDeck?: CardInstance[];
+  usedDeckCount?: number;
+  field: CardInstance[];
+}
 
 @Component({
   selector: 'app-player-panel',
@@ -28,11 +42,11 @@ import { ElementalCardComponent } from '../../shared/components/elemental-card.c
           <div class="min-w-0">
             <h2 class="truncate text-sm font-black text-white">{{ player().name }}</h2>
             <div class="flex flex-wrap items-center gap-1 text-[9px] font-semibold text-slate-400">
-              <span>Mano {{ player().hand.length }}</span>
+              <span>Mano {{ handCount() }}</span>
               <span class="text-slate-600">·</span>
-              <span>Mazo {{ player().activeDeck.length }}</span>
+              <span>Mazo {{ activeDeckCount() }}</span>
               <span class="text-slate-600">·</span>
-              <span>Usadas {{ player().usedDeck.length }}</span>
+              <span>Usadas {{ usedDeckCount() }}</span>
             </div>
           </div>
         </div>
@@ -71,7 +85,7 @@ import { ElementalCardComponent } from '../../shared/components/elemental-card.c
               [card]="card"
               [selectable]="isSelectable(card)"
               [selected]="selectedAttackerId() === card.instanceId"
-              [highlight]="isCurrent() && phase() === 'COMBAT' && !pending() && card.currentHp > 0 && !card.attackedThisRound"
+              [highlight]="controllable() && isCurrent() && phase() === 'COMBAT' && !pending() && card.currentHp > 0 && !card.attackedThisRound"
               (cardClick)="fieldCardClick.emit(card)"
               (inspect)="inspect.emit($event)"
             />
@@ -85,7 +99,7 @@ import { ElementalCardComponent } from '../../shared/components/elemental-card.c
         }
       </div>
 
-      @if (phase() === 'COMBAT' && !pending() && activeCards().length > 0) {
+      @if (showAbilities() && phase() === 'COMBAT' && !pending() && activeCards().length > 0) {
         <div class="mt-1.5 flex flex-wrap justify-center gap-1.5">
           @for (card of activeCards(); track card.instanceId) {
             <button
@@ -102,7 +116,7 @@ import { ElementalCardComponent } from '../../shared/components/elemental-card.c
   `,
 })
 export class PlayerPanelComponent {
-  readonly player = input.required<PlayerState>();
+  readonly player = input.required<PlayerPanelData>();
   readonly isCurrent = input(false);
   readonly hasInitiative = input(false);
   readonly currentAttackerId = input<PlayerId | null>(null);
@@ -110,12 +124,21 @@ export class PlayerPanelComponent {
   readonly pending = input(false);
   readonly phase = input<GamePhase>('PREPARE');
   readonly targetableIds = input<ReadonlySet<string>>(new Set<string>());
+  readonly showAbilities = input(true);
+  readonly controllable = input(true);
 
   readonly fieldCardClick = output<CardInstance>();
   readonly useAbility = output<CardInstance>();
   readonly inspect = output<CardInstance>();
 
   readonly hpPercent = computed(() => Math.max(0, Math.min(100, (this.player().hp / 30) * 100)));
+  readonly handCount = computed(() => this.player().handCount ?? this.player().hand.length);
+  readonly activeDeckCount = computed(
+    () => this.player().activeDeckCount ?? this.player().activeDeck?.length ?? 0,
+  );
+  readonly usedDeckCount = computed(
+    () => this.player().usedDeckCount ?? this.player().usedDeck?.length ?? 0,
+  );
   readonly hpColor = computed(() => {
     const pct = this.hpPercent();
     if (pct > 60) return '#34d399';
@@ -138,7 +161,7 @@ export class PlayerPanelComponent {
     if (this.pending() || this.phase() !== 'COMBAT') return false;
     if (card.currentHp <= 0) return false;
     if (this.player().id === this.currentAttackerId()) {
-      return !card.attackedThisRound;
+      return this.controllable() && !card.attackedThisRound;
     }
     return this.targetableIds().has(card.instanceId);
   }

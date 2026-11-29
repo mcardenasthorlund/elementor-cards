@@ -239,14 +239,8 @@ export class BattleFxComponent {
     const y1 = sourceRect ? sourceRect.top + sourceRect.height / 2 : height * 0.32;
     const x2 = targetRect ? targetRect.left + targetRect.width / 2 : width / 2;
     const y2 = targetRect ? targetRect.top + targetRect.height / 2 : height * 0.68;
-    const labelBelow = y2 < height / 2;
-    const rawLabelY = targetRect
-      ? labelBelow
-        ? targetRect.bottom + 8
-        : targetRect.top - 10
-      : labelBelow
-        ? y2 + 50
-        : y2 - 60;
+    const labelX = Math.min(Math.max(x2, 92), width - 92);
+    const labelY = Math.min(Math.max(y2, 80), height - 40);
 
     return {
       width,
@@ -256,11 +250,9 @@ export class BattleFxComponent {
       x2,
       y2,
       path: lightningPath(x1, y1, x2, y2, battle.id),
-      labelX: Math.min(Math.max(x2, 92), width - 92),
-      labelY: labelBelow
-        ? Math.min(Math.max(rawLabelY, 100), height - 80)
-        : Math.min(Math.max(rawLabelY, 80), height - 40),
-      labelBelow,
+      labelX,
+      labelY,
+      labelBelow: false,
     };
   }
 }

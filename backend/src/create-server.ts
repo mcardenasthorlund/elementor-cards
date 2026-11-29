@@ -1,0 +1,354 @@
+import { existsSync } from 'node:fs';
+import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
+import path from 'node:path';
+import cors from 'cors';
+import express from 'express';
+import { Server } from 'socket.io';
+import type { DefaultEventsMap, Socket } from 'socket.io';
+import { z } from 'zod';
+import {
+  getAttackPrompt,
+  toGameView,
+  type ClientToServerEvents,
+  type GameAction,
+  type GameUpdate,
+  type PlayerId,
+  type RoomAck,
+  type ServerToClientEvents,
+  type SocketError,
+} from '../../shared/src/index';
+import { MatchController, MatchError } from './match-controller';
+import { RoomError, RoomManager, type Room, type RoomPlayer } from './room-manager';
+
+interface SocketData {
+  roomCode?: string;
+  playerId?: PlayerId;
+}
+
+type ElementalSocket = Socket<
+  ClientToServerEvents,
+  ServerToClientEvents,
+  DefaultEventsMap,
+  SocketData
+>;
+
+export interface ElementalServerOptions {
+  publicDir?: string | null;
+  startCleanup?: boolean;
+  ttlMs?: number;
+}
+
+export interface ElementalServer {
+  app: express.Express;
+  httpServer: HttpServer;
+  io: Server<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
+  rooms: RoomManager;
+  controller: MatchController;
+  close: () => Promise<void>;
+}
+
+const nameSchema = z.string().trim().min(1).max(24);
+const codeSchema = z.string().trim().min(3).max(16);
+const createSchema = z.object({ name: nameSchema });
+const joinSchema = z.object({ code: codeSchema, name: nameSchema });
+const reconnectSchema = z.object({ code: codeSchema, token: z.string().min(8) });
+
+const abilityTargetSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('player') }),
+  z.object({ kind: z.literal('card'), instanceId: z.string().min(1) }),
+]);
+
+const actionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('mulligan'), instanceIds: z.array(z.string().min(1)).max(3) }),
+  z.object({
+    type: z.literal('deploy'),
+    instanceIds: z.array(z.string().min(1)).min(1).max(3),
+  }),
+  z.object({
+    type: z.literal('attack'),
+    attackerInstanceId: z.string().min(1),
+    targetInstanceId: z.string().min(1).nullable(),
+  }),
+  z.object({ type: z.literal('respond'), accept: z.boolean() }),
+  z.object({ type: z.literal('roll') }),
+  z.object({
+    type: z.literal('activateAbility'),
+    instanceId: z.string().min(1),
+    target: abilityTargetSchema,
+  }),
+  z.object({ type: z.literal('nextRound') }),
+  z.object({ type: z.literal('rematch') }),
+]);
+
+function socketError(code: string, message: string): SocketError {
+  return { code, message };
+}
+
+function toSocketError(error: unknown): SocketError {
+  if (error instanceof MatchError || error instanceof RoomError) {
+    return { code: error.code, message: error.message };
+  }
+  if (error instanceof Error) {
+    return { code: 'INVALID_ACTION', message: error.message };
+  }
+  return { code: 'SERVER_ERROR', message: 'Error inesperado del servidor.' };
+}
+
+function gameUpdate(
+  room: Room,
+  playerId: PlayerId,
+  events: GameUpdate['events'] = [],
+  fx: GameUpdate['fx'] = null,
+): GameUpdate | null {
+  if (!room.state) return null;
+  return {
+    version: room.version,
+    view: toGameView(room.state, playerId),
+    events,
+    prompt: getAttackPrompt(room.state),
+    fx,
+  };
+}
+
+function allowedOrigins(): string[] {
+  return (process.env['FRONTEND_ORIGIN'] ?? 'http://localhost:4200')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
+export function createElementalServer(options: ElementalServerOptions = {}): ElementalServer {
+  const app = express();
+  const origins = allowedOrigins();
+  app.use(cors({ origin: origins, credentials: false }));
+  app.use(express.json({ limit: '32kb' }));
+
+  app.get('/api/health', (_request, response) => {
+    response.json({ ok: true, service: 'elemental-cards', uptime: process.uptime() });
+  });
+
+  const publicDir =
+    options.publicDir === null
+      ? null
+      : (options.publicDir ??
+        path.resolve(import.meta.dirname, '../../frontend/dist/frontend/browser'));
+
+  if (publicDir && existsSync(publicDir)) {
+    app.use(express.static(publicDir));
+    app.use((request, response, next) => {
+      if (
+        request.method !== 'GET' ||
+        request.path.startsWith('/api') ||
+        request.path.startsWith('/socket.io')
+      ) {
+        next();
+        return;
+      }
+      response.sendFile(path.join(publicDir, 'index.html'));
+    });
+  }
+
+  const httpServer = createHttpServer(app);
+  const io = new Server<
+    ClientToServerEvents,
+    ServerToClientEvents,
+    DefaultEventsMap,
+    SocketData
+  >(httpServer, {
+    cors: { origin: origins, credentials: false },
+  });
+
+  const rooms = new RoomManager({ ttlMs: options.ttlMs });
+  const controller = new MatchController(rooms);
+
+  const broadcastRoom = (room: Room): void => {
+    io.to(room.code).emit('room:update', rooms.toRoomView(room));
+  };
+
+  const broadcastGame = (
+    room: Room,
+    events: GameUpdate['events'] = [],
+    fx: GameUpdate['fx'] = null,
+  ): void => {
+    for (const playerId of ['P1', 'P2'] as const) {
+      const player = room.players[playerId];
+      if (!player?.socketId) continue;
+      const update = gameUpdate(room, player.id, events, fx);
+      if (update) io.to(player.socketId).emit('game:update', update);
+    }
+  };
+
+  const attach = (
+    socket: ElementalSocket,
+    room: Room,
+    player: RoomPlayer | undefined,
+  ): void => {
+    if (!player) return;
+    if (player.socketId && player.socketId !== socket.id) {
+      io.sockets.sockets.get(player.socketId)?.disconnect(true);
+    }
+    rooms.attach(room, player, socket.id);
+    socket.join(room.code);
+    socket.data.roomCode = room.code;
+    socket.data.playerId = player.id;
+  };
+
+  io.on('connection', (socket) => {
+    socket.on('room:create', (payload, ack) => {
+      const parsed = createSchema.safeParse(payload);
+      if (!parsed.success) {
+        ack?.({ ok: false, error: socketError('INVALID_PAYLOAD', 'Nombre no válido.') });
+        return;
+      }
+      try {
+        const { room, player } = rooms.create(parsed.data.name);
+        attach(socket, room, player);
+        const response: RoomAck = {
+          ok: true,
+          code: room.code,
+          playerToken: player.token,
+          playerId: player.id,
+          room: rooms.toRoomView(room),
+          game: null,
+        };
+        ack?.(response);
+        broadcastRoom(room);
+      } catch (error) {
+        ack?.({ ok: false, error: toSocketError(error) });
+      }
+    });
+
+    socket.on('room:join', (payload, ack) => {
+      const parsed = joinSchema.safeParse(payload);
+      if (!parsed.success) {
+        ack?.({ ok: false, error: socketError('INVALID_PAYLOAD', 'Código o nombre no válido.') });
+        return;
+      }
+      try {
+        const { room, player } = rooms.join(parsed.data.code, parsed.data.name);
+        attach(socket, room, player);
+        const response: RoomAck = {
+          ok: true,
+          code: room.code,
+          playerToken: player.token,
+          playerId: player.id,
+          room: rooms.toRoomView(room),
+          game: gameUpdate(room, player.id),
+        };
+        ack?.(response);
+        broadcastRoom(room);
+        broadcastGame(room);
+      } catch (error) {
+        ack?.({ ok: false, error: toSocketError(error) });
+      }
+    });
+
+    socket.on('room:reconnect', (payload, ack) => {
+      const parsed = reconnectSchema.safeParse(payload);
+      if (!parsed.success) {
+        ack?.({ ok: false, error: socketError('INVALID_PAYLOAD', 'Sesión no válida.') });
+        return;
+      }
+      try {
+        const { room, player } = rooms.reconnect(parsed.data.code, parsed.data.token);
+        attach(socket, room, player);
+        const response: RoomAck = {
+          ok: true,
+          code: room.code,
+          playerToken: player.token,
+          playerId: player.id,
+          room: rooms.toRoomView(room),
+          game: gameUpdate(room, player.id),
+        };
+        ack?.(response);
+        broadcastRoom(room);
+        if (room.state) {
+          const update = gameUpdate(room, player.id);
+          if (update) socket.emit('game:update', update);
+        }
+      } catch (error) {
+        ack?.({ ok: false, error: toSocketError(error) });
+      }
+    });
+
+    socket.on('room:leave', () => {
+      const code = socket.data.roomCode;
+      if (!code) return;
+      const room = rooms.get(code);
+      if (room) {
+        io.to(room.code).emit('room:closed', 'La sala se ha cerrado.');
+        io.socketsLeave(room.code);
+      }
+      rooms.leave(code);
+      socket.data.roomCode = undefined;
+      socket.data.playerId = undefined;
+    });
+
+    socket.on('game:action', (action, ack) => {
+      const code = socket.data.roomCode;
+      const playerId = socket.data.playerId;
+      if (!code || !playerId) {
+        ack?.({ ok: false, error: socketError('NOT_IN_ROOM', 'No estás en una sala.') });
+        return;
+      }
+      const room = rooms.get(code);
+      if (!room) {
+        ack?.({ ok: false, error: socketError('ROOM_NOT_FOUND', 'La sala ya no existe.') });
+        return;
+      }
+      const parsed = actionSchema.safeParse(action);
+      if (!parsed.success) {
+        ack?.({ ok: false, error: socketError('INVALID_PAYLOAD', 'Acción no válida.') });
+        return;
+      }
+
+      try {
+        const result = controller.handle(room, playerId, parsed.data as GameAction);
+        if (result.rematchStarted) {
+          broadcastRoom(room);
+          broadcastGame(room);
+        } else if (result.rematchVote) {
+          broadcastRoom(room);
+        } else {
+          broadcastRoom(room);
+          broadcastGame(room, result.events, result.fx);
+        }
+        ack?.({ ok: true });
+      } catch (error) {
+        ack?.({ ok: false, error: toSocketError(error) });
+      }
+    });
+
+    socket.on('disconnect', () => {
+      const room = rooms.disconnect(socket.id);
+      if (room) broadcastRoom(room);
+    });
+  });
+
+  const cleanupInterval =
+    options.startCleanup === false
+      ? null
+      : setInterval(() => {
+          rooms.cleanup();
+        }, 60_000);
+  cleanupInterval?.unref?.();
+
+  const close = async (): Promise<void> => {
+    if (cleanupInterval) clearInterval(cleanupInterval);
+    await new Promise<void>((resolve) => {
+      io.close(() => resolve());
+    });
+    if (httpServer.listening) {
+      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    }
+  };
+
+  return {
+    app,
+    httpServer,
+    io,
+    rooms,
+    controller,
+    close,
+  };
+}

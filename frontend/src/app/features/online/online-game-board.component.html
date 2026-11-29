@@ -1,0 +1,438 @@
+@if (restoring()) {
+  <main class="app-shell flex min-h-[100dvh] items-center justify-center">
+    <div class="glass rounded-3xl px-6 py-8 text-center">
+      <div class="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-violet-300/30 border-t-violet-300"></div>
+      <p class="mt-4 text-sm font-bold text-white">Recuperando partida…</p>
+    </div>
+  </main>
+} @else if (view(); as v) {
+  @if (me(); as m) {
+    @if (rival(); as r) {
+      @if (v.phase === 'PREPARE') {
+        <main class="app-shell">
+          @if (!m.ready) {
+            <app-preparation
+              [player]="m"
+              [roomCode]="room()?.code ?? null"
+              (mulligan)="onMulligan($event)"
+              (skipMulligan)="onSkipMulligan()"
+              (deploy)="onDeploy($event)"
+              (leaveRoom)="leave()"
+            />
+          } @else {
+            <section class="flex min-h-[calc(100dvh-24px)] flex-col items-center justify-center">
+              <div class="glass w-full max-w-md rounded-3xl p-5 text-center sm:p-6">
+                <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-violet-300">Sala {{ room()?.code }}</p>
+                <h1 class="mt-2 text-3xl font-black text-white">Esperando al rival</h1>
+                <p class="mt-2 text-sm leading-relaxed text-slate-400">
+                  Ya has confirmado tu jugada. En cuanto <span class="font-semibold text-slate-200">{{ r.name }}</span>
+                  termine su preparación, comenzará el combate.
+                </p>
+
+                <div class="mt-5 space-y-2 text-left">
+                  <div class="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                    <span class="text-xs font-bold text-white">{{ m.name }} (tú)</span>
+                    <span class="rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-bold text-emerald-300">Listo</span>
+                  </div>
+                  <div class="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                    <span class="text-xs font-bold text-white">{{ r.name }}</span>
+                    <span class="rounded-full bg-amber-400/15 px-2 py-0.5 text-[9px] font-bold text-amber-300">
+                      {{ r.ready ? 'Listo' : 'Preparando…' }} · {{ rivalConnected() ? 'Conectado' : 'Desconectado' }}
+                    </span>
+                  </div>
+                </div>
+
+                <p class="mt-4 text-[10px] font-semibold text-slate-500">{{ connectionLabel() }}</p>
+                <button
+                  type="button"
+                  class="mt-4 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300 transition hover:bg-white/10"
+                  (click)="leave()"
+                >
+                  Salir de la sala
+                </button>
+              </div>
+            </section>
+          }
+        </main>
+      } @else {
+        <main class="app-shell pb-6">
+          <header class="glass rounded-2xl px-3 py-2">
+            <div class="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
+                (click)="leave()"
+              >
+                Salir
+              </button>
+              <div class="text-center">
+                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-500">
+                  Ronda {{ v.round }}
+                </div>
+                <div class="text-sm font-black leading-tight text-white">{{ phaseLabel() }}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
+                  (click)="copyCode()"
+                >
+                  {{ copied() ? 'Copiado' : room()?.code }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
+                  (click)="rulesOpen.set(true)"
+                >
+                  Reglas
+                </button>
+                <button
+                  type="button"
+                  class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
+                  (click)="logOpen.set(true)"
+                >
+                  Registro
+                </button>
+              </div>
+            </div>
+            <div class="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
+              <span>{{ connectionLabel() }}</span>
+              @if (v.initiativeWinner) {
+                <span>Iniciativa: <b class="text-slate-200">{{ playerName(v.initiativeWinner) }}</b></span>
+              }
+              @if (v.currentAttacker) {
+                <span class="text-cyan-300">Turno de <b>{{ playerName(v.currentAttacker) }}</b></span>
+              }
+            </div>
+          </header>
+
+          @if (!rivalConnected()) {
+            <div class="mt-2 rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 py-2 text-center text-[10px] font-semibold text-amber-200">
+              {{ r.name }} se ha desconectado. La partida se reanudará cuando vuelva.
+            </div>
+          }
+
+          <div class="mt-2 grid gap-2">
+            <app-player-panel
+              [player]="r"
+              [isCurrent]="v.currentAttacker === r.id"
+              [hasInitiative]="v.initiativeWinner === r.id"
+              [currentAttackerId]="v.currentAttacker"
+              [selectedAttackerId]="selectedId()"
+              [pending]="!!v.pendingAttack"
+              [phase]="v.phase"
+              [targetableIds]="targetableIds()"
+              [showAbilities]="false"
+              [controllable]="false"
+              (fieldCardClick)="onFieldCardClick(r.id, $event)"
+              (inspect)="inspectCard.set($event)"
+            />
+
+            <section class="glass rounded-2xl px-3 py-3">
+              @if (animating()) {
+                <div class="fade-in py-3 text-center">
+                  <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Impacto</div>
+                  <p class="mt-1 text-sm font-black text-white">Resolviendo ataque…</p>
+                  <p class="mt-1 text-[10px] text-slate-500">La vida se actualizará al terminar la explosión.</p>
+                </div>
+              } @else if (v.phase === 'INITIATIVE_TIE') {
+                <div class="text-center">
+                  <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">Desempate</div>
+                  <p class="mt-1 text-[11px] text-slate-400">El servidor está lanzando el dado de iniciativa…</p>
+                </div>
+              } @else if (prompt(); as p) {
+                @if (promptForMe()) {
+                  @if (p.kind === 'rollAttack') {
+                    <div class="fade-in text-center">
+                      <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Ataque declarado</div>
+                      <p class="mt-1 text-[11px] text-slate-400">Lanza el d6 de ataque. El servidor calculará el resultado.</p>
+                      <button
+                        type="button"
+                        class="mt-2 rounded-xl bg-cyan-300 px-6 py-2.5 text-xs font-black text-slate-950 transition hover:bg-cyan-200 active:scale-[0.98]"
+                        (click)="roll()"
+                      >
+                        Lanzar dado de ataque
+                      </button>
+                    </div>
+                  } @else if (p.kind === 'rollCounter') {
+                    <div class="fade-in text-center">
+                      <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-300">La carta sobrevive</div>
+                      <p class="mt-1 text-[11px] text-slate-400">Lanza el d6 de contraataque. Con 4, 5 o 6 se aplica el CA.</p>
+                      <button
+                        type="button"
+                        class="mt-2 rounded-xl bg-violet-300 px-6 py-2.5 text-xs font-black text-slate-950 transition hover:bg-violet-200 active:scale-[0.98]"
+                        (click)="roll()"
+                      >
+                        Lanzar contraataque
+                      </button>
+                    </div>
+                  } @else if (p.kind === 'rollReroll') {
+                    <div class="fade-in text-center">
+                      <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-sky-300">Torbellino</div>
+                      <p class="mt-1 text-[11px] text-slate-400">Repite el dado de ataque.</p>
+                      <button
+                        type="button"
+                        class="mt-2 rounded-xl bg-sky-300 px-6 py-2.5 text-xs font-black text-slate-950 transition hover:bg-sky-200 active:scale-[0.98]"
+                        (click)="roll()"
+                      >
+                        Repetir dado
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="fade-in rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[9px] font-bold uppercase tracking-[0.2em] text-violet-300">
+                          {{ p.kind === 'defense' ? 'Defensa' : 'Habilidad' }}
+                        </span>
+                        <span class="rounded-full bg-white/5 px-2 py-0.5 text-[9px] font-bold text-slate-400">CD 3</span>
+                      </div>
+                      <div class="mt-1 text-sm font-black text-white">{{ promptCardName(p) }}</div>
+                      <div class="text-[11px] font-bold text-cyan-200">{{ promptAbilityName(p) }}</div>
+                      <p class="mt-1 text-[11px] leading-snug text-slate-400">{{ promptAbilityText(p) }}</p>
+                      <div class="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          class="flex-1 rounded-lg bg-emerald-300 px-3 py-2 text-[11px] font-black text-slate-950 transition hover:bg-emerald-200"
+                          (click)="respond(true)"
+                        >
+                          Activar habilidad
+                        </button>
+                        <button
+                          type="button"
+                          class="flex-1 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
+                          (click)="respond(false)"
+                        >
+                          No usar
+                        </button>
+                      </div>
+                    </div>
+                  }
+                } @else {
+                  <div class="fade-in text-center">
+                    <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">Decisión rival</div>
+                    <p class="mt-1 text-xs text-slate-300">Esperando a <b>{{ playerName(p.playerId) }}</b>…</p>
+                    <p class="mt-1 text-[10px] text-slate-500">El resultado llegará automáticamente.</p>
+                  </div>
+                }
+              } @else if (isMyTurn()) {
+                @if (selectedAttacker(); as atk) {
+                  <div class="fade-in text-center">
+                    <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Atacante seleccionado</div>
+                    <div class="mt-1 text-sm font-black text-white">{{ cardName(atk) }}</div>
+                    <p class="mt-1 text-[11px] text-slate-400">
+                      @if (canDirectAttack()) {
+                        El rival no tiene cartas vivas. Ataca directamente.
+                      } @else {
+                        Toca una carta rival para atacar.
+                      }
+                    </p>
+                    @if (canDirectAttack()) {
+                      <button
+                        type="button"
+                        class="mt-2 rounded-xl bg-rose-300 px-5 py-2.5 text-xs font-black text-slate-950 transition hover:bg-rose-200 active:scale-[0.98]"
+                        (click)="attackDirectly()"
+                      >
+                        Atacar a {{ r.name }}
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <div class="fade-in text-center">
+                    <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Tu turno</div>
+                    <p class="mt-1 text-xs text-slate-300">Selecciona una de tus cartas para atacar.</p>
+                    <p class="mt-1 text-[10px] text-slate-500">Cada carta ataca una vez por ronda.</p>
+                  </div>
+                }
+              } @else if (v.currentAttacker) {
+                <div class="text-center">
+                  <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">Combate alterno</div>
+                  <p class="mt-1 text-xs text-slate-300">Turno de <b>{{ playerName(v.currentAttacker) }}</b>.</p>
+                </div>
+              } @else {
+                <div class="text-center">
+                  <p class="text-xs text-slate-400">Resolviendo combate…</p>
+                </div>
+              }
+
+              <div class="mt-2 flex justify-center">
+                <app-dice-roller [value]="dice()?.value ?? null" [purpose]="dice()?.purpose ?? 'attack'" [seq]="dice()?.seq ?? 0" />
+              </div>
+            </section>
+
+            <app-player-panel
+              [player]="m"
+              [isCurrent]="v.currentAttacker === m.id"
+              [hasInitiative]="v.initiativeWinner === m.id"
+              [currentAttackerId]="v.currentAttacker"
+              [selectedAttackerId]="selectedId()"
+              [pending]="!!v.pendingAttack"
+              [phase]="v.phase"
+              [targetableIds]="targetableIds()"
+              (fieldCardClick)="onFieldCardClick(m.id, $event)"
+              (useAbility)="openPicker($event)"
+              (inspect)="inspectCard.set($event)"
+            />
+          </div>
+        </main>
+
+        @if (v.phase === 'ROUND_END') {
+          <div class="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+            <div class="glass fade-in w-full max-w-md rounded-3xl p-5 text-center">
+              <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-cyan-300">Ronda {{ v.round }} completada</p>
+              <h2 class="mt-1 text-2xl font-black text-white">Fin de la ronda</h2>
+              <div class="mt-4 grid grid-cols-2 gap-2">
+                <div class="glass-soft rounded-2xl p-3">
+                  <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ v.players.P1.name }}</div>
+                  <div class="text-xl font-black text-emerald-300">{{ v.players.P1.hp }}<span class="text-[10px] text-slate-500">/30</span></div>
+                </div>
+                <div class="glass-soft rounded-2xl p-3">
+                  <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ v.players.P2.name }}</div>
+                  <div class="text-xl font-black text-emerald-300">{{ v.players.P2.hp }}<span class="text-[10px] text-slate-500">/30</span></div>
+                </div>
+              </div>
+              <p class="mx-auto mt-3 max-w-xs text-[11px] leading-snug text-slate-400">
+                Cualquiera de los dos puede continuar. Las cartas vuelven al mazo de usadas con la vida restaurada.
+              </p>
+              <div class="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300"
+                  (click)="logOpen.set(true)"
+                >
+                  Ver registro
+                </button>
+                <button
+                  type="button"
+                  class="flex-1 rounded-xl bg-cyan-300 px-3 py-2.5 text-xs font-black text-slate-950 transition hover:bg-cyan-200 disabled:opacity-40"
+                  [disabled]="game.connection() !== 'online'"
+                  (click)="nextRound()"
+                >
+                  Siguiente ronda
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (v.phase === 'GAME_OVER') {
+          <div class="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+            <div class="glass fade-in w-full max-w-md rounded-3xl p-6 text-center">
+              <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-300">Partida finalizada</p>
+              @if (v.winner === 'draw') {
+                <h2 class="mt-2 text-4xl font-black text-white">Empate</h2>
+                <p class="mt-2 text-sm text-slate-400">Ambos invocadores han caído al mismo tiempo.</p>
+              } @else {
+                <h2 class="mt-2 text-4xl font-black text-white">{{ winnerName() }}</h2>
+                <p class="mt-2 text-sm text-slate-400">ha reducido a 0 la vida del rival.</p>
+              }
+              <div class="mt-4 grid grid-cols-2 gap-2">
+                <div class="glass-soft rounded-2xl p-3">
+                  <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ v.players.P1.name }}</div>
+                  <div class="text-lg font-black text-emerald-300">{{ v.players.P1.hp }}/30</div>
+                </div>
+                <div class="glass-soft rounded-2xl p-3">
+                  <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ v.players.P2.name }}</div>
+                  <div class="text-lg font-black text-emerald-300">{{ v.players.P2.hp }}/30</div>
+                </div>
+              </div>
+              <div class="mt-4 flex flex-col gap-2">
+                <button
+                  type="button"
+                  class="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 transition hover:bg-cyan-200 disabled:opacity-40"
+                  [disabled]="hasVotedRematch() || game.connection() !== 'online'"
+                  (click)="rematch()"
+                >
+                  {{ hasVotedRematch() ? 'Esperando al rival…' : 'Revancha' }}
+                  ({{ rematchVotes().length }}/2)
+                </button>
+                <div class="flex gap-2">
+                  <button
+                    type="button"
+                    class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300"
+                    (click)="logOpen.set(true)"
+                  >
+                    Ver registro
+                  </button>
+                  <button
+                    type="button"
+                    class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300"
+                    (click)="leave()"
+                  >
+                    Salir
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        }
+      }
+    }
+  }
+} @else {
+  <main class="app-shell flex min-h-[100dvh] items-center justify-center">
+    <p class="text-sm text-slate-500">Cargando partida…</p>
+  </main>
+}
+
+<app-battle-fx [battle]="fx()" />
+
+@if (logOpen()) {
+  <div class="fixed inset-0 z-[95] bg-black/65 backdrop-blur-sm" (click)="logOpen.set(false)">
+    <aside class="absolute inset-y-0 right-0 w-full max-w-md border-l border-white/10 bg-slate-950/98 shadow-2xl" (click)="$event.stopPropagation()">
+      <app-combat-log [entries]="view()?.log ?? []" (close)="logOpen.set(false)" />
+    </aside>
+  </div>
+}
+
+@if (pickerData(); as data) {
+  <div class="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" (click)="closePicker()">
+    <div class="glass fade-in w-full max-w-sm rounded-3xl p-5" (click)="$event.stopPropagation()">
+      <p class="text-[10px] font-bold uppercase tracking-[0.26em] text-emerald-300">Habilidad activa</p>
+      <h2 class="mt-1 text-lg font-black text-white">{{ data.definition.ability.name }}</h2>
+      <p class="text-xs text-slate-400">{{ data.definition.name }} · CD 3</p>
+      <p class="mt-2 text-[11px] leading-snug text-slate-400">{{ data.definition.ability.text }}</p>
+
+      <div class="mt-4 space-y-2">
+        @if (data.ownerHp < 30) {
+          <button
+            type="button"
+            class="w-full rounded-xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2.5 text-left text-xs font-bold text-emerald-200 transition hover:bg-emerald-400/20"
+            (click)="activateFromPicker({ kind: 'player' })"
+          >
+            Curar a {{ data.ownerName }} · {{ data.ownerHp }}/30
+          </button>
+        }
+        @for (ally of data.allies; track ally.instanceId) {
+          <button
+            type="button"
+            class="w-full rounded-xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2.5 text-left text-xs font-bold text-emerald-200 transition hover:bg-emerald-400/20"
+            (click)="activateFromPicker({ kind: 'card', instanceId: ally.instanceId })"
+          >
+            Curar {{ cardName(ally) }} · {{ ally.currentHp }}/{{ ally.maxHp }}
+          </button>
+        } @empty {
+          @if (data.ownerHp >= 30) {
+            <p class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-center text-[11px] text-slate-500">No hay objetivos heridos.</p>
+          }
+        }
+      </div>
+
+      <button
+        type="button"
+        class="mt-4 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300"
+        (click)="closePicker()"
+      >
+        Cancelar
+      </button>
+    </div>
+  </div>
+}
+
+<app-card-inspect [card]="inspectCard()" (close)="inspectCard.set(null)" />
+<app-rules-modal [open]="rulesOpen()" (close)="rulesOpen.set(false)" />
+
+@if (error(); as message) {
+  <div class="toast-in fixed left-1/2 top-3 z-[120] w-[92%] max-w-sm -translate-x-1/2 rounded-xl border border-rose-300/30 bg-rose-950/95 px-4 py-2.5 text-center text-xs font-semibold text-rose-100 shadow-2xl">
+    {{ message }}
+  </div>
+}

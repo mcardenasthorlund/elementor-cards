@@ -1,0 +1,266 @@
+import { Component, effect, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { OnlineGameService } from '../../core/online-game.service';
+import { RulesModalComponent } from '../../shared/components/rules-modal.component';
+
+@Component({
+  selector: 'app-online-lobby',
+  standalone: true,
+  imports: [RulesModalComponent],
+  template: `
+    <main class="app-shell flex min-h-[100dvh] flex-col">
+      <header class="flex items-center justify-between">
+        <button
+          type="button"
+          class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
+          (click)="goHome()"
+        >
+          ← Inicio
+        </button>
+        <div class="text-center">
+          <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-violet-300">Modo online</p>
+          <h1 class="text-lg font-black text-white">Salas</h1>
+        </div>
+        <button
+          type="button"
+          class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
+          (click)="rulesOpen.set(true)"
+        >
+          Reglas
+        </button>
+      </header>
+
+      <section class="flex flex-1 flex-col items-center justify-center py-6">
+        @if (restoring()) {
+          <div class="glass w-full max-w-md rounded-3xl p-6 text-center">
+            <div class="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-violet-300/30 border-t-violet-300"></div>
+            <p class="mt-4 text-sm font-bold text-white">Recuperando sesión…</p>
+            <p class="mt-1 text-xs text-slate-400">Intentando reconectar con tu sala anterior.</p>
+          </div>
+        } @else if (game.room(); as room) {
+          <div class="glass w-full max-w-md rounded-3xl p-5 sm:p-6">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-300">
+                  {{ room.status === 'WAITING' ? 'Sala creada' : 'Partida en curso' }}
+                </p>
+                <h2 class="mt-1 text-2xl font-black text-white">Código de sala</h2>
+              </div>
+              <span class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-slate-400">
+                {{ connectionLabel() }}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              class="mt-4 flex w-full items-center justify-between rounded-2xl border border-violet-300/30 bg-violet-400/10 px-4 py-4 text-left transition hover:bg-violet-400/15"
+              (click)="copyCode(room.code)"
+            >
+              <span class="font-mono text-2xl font-black tracking-[0.18em] text-white">{{ room.code }}</span>
+              <span class="text-[10px] font-bold text-violet-200">{{ copied() ? 'Copiado' : 'Copiar' }}</span>
+            </button>
+
+            <div class="mt-4 space-y-2">
+              @for (player of room.players; track player.id) {
+                <div class="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 text-[10px] font-black text-slate-200">
+                      {{ player.id === 'P1' ? '1' : '2' }}
+                    </span>
+                    <span class="text-sm font-bold text-white">{{ player.name }}</span>
+                  </div>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[9px] font-bold"
+                    [class.bg-emerald-400/15]="player.connected"
+                    [class.text-emerald-300]="player.connected"
+                    [class.bg-rose-400/15]="!player.connected"
+                    [class.text-rose-300]="!player.connected"
+                  >
+                    {{ player.connected ? 'Conectado' : 'Desconectado' }}
+                  </span>
+                </div>
+              } @empty {
+                <p class="text-xs text-slate-500">Esperando jugadores…</p>
+              }
+            </div>
+
+            @if (room.status === 'WAITING') {
+              <div class="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3 text-center">
+                <p class="text-xs font-semibold text-slate-300">Comparte el código con el segundo jugador.</p>
+                <p class="mt-1 text-[10px] text-slate-500">En cuanto entre, la partida comenzará automáticamente.</p>
+              </div>
+            } @else {
+              <p class="mt-4 text-center text-xs text-slate-400">Entrando en la partida…</p>
+            }
+
+            <button
+              type="button"
+              class="mt-4 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300 transition hover:bg-white/10"
+              (click)="leave()"
+            >
+              Salir de la sala
+            </button>
+          </div>
+        } @else {
+          <div class="glass w-full max-w-md rounded-3xl p-5 text-left sm:p-6">
+            <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-violet-300">Duelo a distancia</p>
+            <h2 class="mt-1 text-3xl font-black text-white">Jugar online</h2>
+            <p class="mt-2 text-xs leading-relaxed text-slate-400">
+              Crea una sala y comparte el código, o únete con el código de tu rival. Cada uno juega desde su
+              propio dispositivo.
+            </p>
+
+            <label class="mt-5 block">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Tu nombre</span>
+              <input
+                type="text"
+                maxlength="16"
+                [value]="name()"
+                (input)="updateName($event)"
+                class="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm font-semibold text-white outline-none transition placeholder:text-slate-500 focus:border-violet-300/60 focus:bg-white/10"
+                placeholder="Jugador"
+              />
+            </label>
+
+            <button
+              type="button"
+              class="mt-4 w-full rounded-2xl bg-gradient-to-r from-violet-300 to-fuchsia-300 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg shadow-violet-500/20 transition hover:from-violet-200 hover:to-fuchsia-200 disabled:cursor-not-allowed disabled:opacity-40"
+              [disabled]="busy()"
+              (click)="create()"
+            >
+              {{ busy() ? 'Creando…' : 'Crear sala' }}
+            </button>
+
+            <div class="my-5 flex items-center gap-3">
+              <span class="h-px flex-1 bg-white/10"></span>
+              <span class="text-[9px] font-bold uppercase tracking-widest text-slate-500">o únete</span>
+              <span class="h-px flex-1 bg-white/10"></span>
+            </div>
+
+            <div class="flex gap-2">
+              <input
+                type="text"
+                maxlength="8"
+                [value]="code()"
+                (input)="updateCode($event)"
+                class="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 font-mono text-sm font-bold uppercase tracking-[0.16em] text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-300/60 focus:bg-white/10"
+                placeholder="ELM-49K"
+                (keydown.enter)="join()"
+              />
+              <button
+                type="button"
+                class="rounded-xl bg-white px-4 py-2.5 text-xs font-black text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+                [disabled]="busy() || code().trim().length < 3"
+                (click)="join()"
+              >
+                Unirse
+              </button>
+            </div>
+
+            <p class="mt-3 text-center text-[10px] text-slate-500">
+              La conexión se realiza contra el servidor de salas. Si se cae, podrás reconectar con el mismo
+              código.
+            </p>
+          </div>
+        }
+      </section>
+
+      <footer class="pb-2 text-center text-[10px] text-slate-600">
+        Elemental Cards · online · {{ connectionLabel() }}
+      </footer>
+    </main>
+
+    @if (game.error(); as message) {
+      <div class="toast-in fixed left-1/2 top-3 z-[120] w-[92%] max-w-sm -translate-x-1/2 rounded-xl border border-rose-300/30 bg-rose-950/95 px-4 py-2.5 text-center text-xs font-semibold text-rose-100 shadow-2xl">
+        {{ message }}
+      </div>
+    }
+
+    <app-rules-modal [open]="rulesOpen()" (close)="rulesOpen.set(false)" />
+  `,
+})
+export class OnlineLobbyComponent {
+  protected readonly game = inject(OnlineGameService);
+  private readonly router = inject(Router);
+
+  protected readonly name = signal('Jugador');
+  protected readonly code = signal('');
+  protected readonly busy = signal(false);
+  protected readonly restoring = signal(false);
+  protected readonly copied = signal(false);
+  protected readonly rulesOpen = signal(false);
+
+  private copyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    const savedName =
+      typeof localStorage !== 'undefined' ? localStorage.getItem('elemental.online.name') : null;
+    if (savedName) this.name.set(savedName);
+
+    this.game.connect();
+    this.restoring.set(true);
+    void this.game.restoreSession().finally(() => this.restoring.set(false));
+
+    effect(() => {
+      const room = this.game.room();
+      const view = this.game.view();
+      if (room && view && (room.status === 'IN_PROGRESS' || room.status === 'FINISHED')) {
+        void this.router.navigate(['/online/game']);
+      }
+    });
+  }
+
+  protected updateName(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.name.set(value);
+    if (typeof localStorage !== 'undefined') localStorage.setItem('elemental.online.name', value);
+  }
+
+  protected updateCode(event: Event): void {
+    this.code.set((event.target as HTMLInputElement).value.toUpperCase());
+  }
+
+  protected async create(): Promise<void> {
+    this.busy.set(true);
+    await this.game.createRoom(this.name().trim() || 'Jugador');
+    this.busy.set(false);
+  }
+
+  protected async join(): Promise<void> {
+    const code = this.code().trim();
+    if (code.length < 3) return;
+    this.busy.set(true);
+    await this.game.joinRoom(code, this.name().trim() || 'Jugador');
+    this.busy.set(false);
+  }
+
+  protected copyCode(code: string): void {
+    const clipboard = navigator.clipboard;
+    if (clipboard) void clipboard.writeText(code).catch(() => undefined);
+    this.copied.set(true);
+    if (this.copyTimer) clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => this.copied.set(false), 1600);
+  }
+
+  protected leave(): void {
+    this.game.leave();
+  }
+
+  protected goHome(): void {
+    this.game.leave();
+    void this.router.navigate(['/']);
+  }
+
+  protected connectionLabel(): string {
+    switch (this.game.connection()) {
+      case 'online':
+        return 'Conectado';
+      case 'connecting':
+        return 'Conectando…';
+      case 'reconnecting':
+        return 'Reconectando…';
+      default:
+        return 'Desconectado';
+    }
+  }
+}

@@ -7,3 +7,6 @@ export * from './engine/abilities';
 export * from './engine/game-engine';
 export * from './engine/combat-resolver';
 export * from './engine/state-utils';
+export * from './engine/battle-fx';
+export * from './online/view';
+export * from './online/events';

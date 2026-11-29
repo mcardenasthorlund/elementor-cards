@@ -372,8 +372,15 @@ button {
   width: max-content;
   max-width: 210px;
   transform: translate(-50%, -100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.8);
+  padding: 6px 10px;
   text-align: center;
   text-shadow: 0 2px 10px rgba(2, 6, 23, 0.9);
+  box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   animation: fx-label 1s ease-out forwards;
 }
 

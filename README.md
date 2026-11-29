@@ -1,30 +1,31 @@
 # Elemental Cards
 
-Duelo táctico 1v1 de cartas elementales. Dos jugadores comparten un dispositivo
-(modo *pass-and-play*), gestionan su mano, despliegan cartas boca abajo, ganan la
-iniciativa por Valoración y alternan ataques con tiradas de `d6`, bloqueos y
-contraataques.
+Duelo táctico 1v1 de cartas elementales. Dos jugadores pueden compartir un
+dispositivo (*pass-and-play*) o jugar **online por salas** desde navegadores
+distintos, con el servidor como autoridad de reglas, dados y barajados.
 
-Este repositorio contiene el **MVP local** completo: motor de reglas puro,
-catálogo tipado de las 20 cartas, tests y aplicación Angular con PWA.
+Este repositorio contiene el **MVP local y online** completo: motor de reglas
+puro, catálogo tipado de las 20 cartas, tests, aplicación Angular con PWA,
+servidor Node/Socket.IO y Docker listo para desplegar.
 
 ---
 
-## Estado actual (MVP local)
+## Estado actual
 
 - Motor determinista en TypeScript, sin dependencias de Angular ni Node.
 - Catálogo de las 20 cartas en un único fichero fácil de editar.
-- 48 tests del motor + 14 tests de Angular (servicio, efectos y ficha).
+- 51 tests del motor + 14 de Angular + 16 del backend.
 - Angular 22 standalone + Signals + Tailwind CSS 4.
 - Modo local con pantalla de privacidad entre turnos.
+- **Modo online por salas** `ELM-XXX`, servidor autoritativo y vistas saneadas.
+- Reconexión por token, revancha por votación y desempate de iniciativa automático.
 - Tablero responsive, dados animados, historial de combate y tabla de daño.
 - Ficha de carta con giro 3D y información completa (habilidad, tabla de daño, CD).
 - Rayo y explosión en ataques y contraataques, con acierto/fallo, bloqueo y excedente.
 - PWA: manifest, iconos y service worker de producción.
+- `Dockerfile` multi-stage y `docker-compose.yml`.
 
-**Fuera de esta entrega:** modo online por salas, reconexión, Capacitor,
-sonido/vibración y arte definitivo. La estructura de `shared/` y los
-contratos de estado están preparados para añadir online sin reescribir el motor.
+**Fuera de esta entrega:** Capacitor, sonido/vibración y arte definitivo.
 
 ---
 
@@ -42,16 +43,20 @@ npm install
 npm run dev
 ```
 
-Abre `http://localhost:4200`.
+`npm run dev` levanta **Angular en `http://localhost:4200`** y el **servidor de
+salas en `http://localhost:3000`**. Para jugar online en local, abre dos pestañas
+en `http://localhost:4200/online`.
 
 ### Comandos
 
 ```bash
-npm run dev            # Angular en modo desarrollo (http://localhost:4200)
-npm run build          # build de producción + service worker
-npm test               # tests del motor + Angular
-npm run test:shared    # solo tests del motor (Vitest)
-npm run test:frontend  # solo tests de Angular
+npm run dev            # Angular + API en desarrollo
+npm run build          # build de producción (frontend + backend)
+npm start              # sirve el build y Socket.IO desde Node (puerto 3000)
+npm test               # motor + Angular + backend
+npm run test:shared    # solo motor (Vitest)
+npm run test:frontend  # solo Angular
+npm run test:backend   # solo backend
 ```
 
 ---
@@ -65,26 +70,34 @@ elemental-cards/
 │   │   ├── models/           # CardDefinition, CardInstance, GameState, eventos
 │   │   ├── data/
 │   │   │   └── cards.catalog.ts
-│   │   └── engine/
-│   │       ├── rng.ts        # PRNG con semilla (mulberry32)
-│   │       ├── deck-manager.ts
-│   │       ├── abilities.ts  # ATQ/CA efectivos, consulta de habilidades
-│   │       ├── game-engine.ts# partida, preparación, iniciativa, rondas
-│   │       ├── combat-resolver.ts # ataque, defensa, contraataque, prompts
-│   │       └── state-utils.ts# clonado, logs, fin de partida
-│   └── tests/
+│       ├── engine/
+│       │   ├── rng.ts        # PRNG con semilla (mulberry32)
+│       │   ├── deck-manager.ts
+│       │   ├── abilities.ts  # ATQ/CA efectivos, consulta de habilidades
+│       │   ├── game-engine.ts# partida, preparación, iniciativa, rondas
+│       │   ├── combat-resolver.ts # ataque, defensa, contraataque, prompts
+│       │   ├── battle-fx.ts # efecto visual compartido por local y online
+│       │   └── state-utils.ts# clonado, logs, fin de partida
+│       ├── online/
+│       │   ├── view.ts       # GameView/PlayerView y saneado por jugador
+│       │   └── events.ts     # contratos tipados de Socket.IO
+│       └── tests/
 ├── frontend/
 │   └── src/app/
 │       ├── core/
-│       │   ├── battle-fx.ts  # constructor puro del impacto visual
+│       │   ├── battle-fx.ts  # re-export del constructor compartido
 │       │   ├── local-game.service.ts
+│       │   ├── online-game.service.ts
 │       │   └── element-theme.ts
 │       ├── features/
 │       │   ├── home/
-│       │   └── game/
-│       │       ├── game-board.component.*
-│       │       ├── preparation.component.ts
-│       │       └── player-panel.component.ts
+│       │   ├── game/
+│       │   │   ├── game-board.component.*
+│       │   │   ├── preparation.component.ts
+│       │   │   └── player-panel.component.ts
+│       │   └── online/
+│       │       ├── online-lobby.component.ts
+│       │       └── online-game-board.component.*
 │       └── shared/components/
 │           ├── elemental-card.component.ts
 │           ├── element-icon.component.ts
@@ -94,7 +107,16 @@ elemental-cards/
 │           ├── combat-log.component.ts
 │           ├── privacy-screen.component.ts
 │           └── rules-modal.component.ts
-└── backend/                  # reservado para la fase online
+├── backend/
+│   ├── src/
+│   │   ├── server.ts         # arranque HTTP
+│   │   ├── create-server.ts  # Express + Socket.IO + estáticos
+│   │   ├── room-manager.ts   # salas, tokens, TTL, reconexión
+│   │   └── match-controller.ts # validación y ejecución autoritativa
+│   └── tests/
+├── Dockerfile
+├── docker-compose.yml
+└── README.md
 ```
 
 ---
@@ -234,14 +256,76 @@ evitar que el `transform` de la carta rompa el `position: fixed`.
 
 ---
 
+## Modo online
+
+### Flujo
+
+1. Un jugador entra en **Jugar online** y crea una sala.
+2. Comparte el código `ELM-XXX` con el segundo jugador.
+3. Al entrar el segundo, el servidor crea la partida y reparte.
+4. Ambos preparan a la vez desde sus dispositivos.
+5. Al confirmar los dos, se revela; si hay empate de Valoración, el servidor
+   tira el `d6` automáticamente.
+6. El combate alterna con los mismos prompts y animaciones en ambos clientes.
+7. En fin de ronda, cualquiera de los dos puede pulsar **Siguiente ronda**.
+8. Al terminar, la revancha se activa cuando votan los dos.
+
+### Privacidad y autoridad
+
+- El servidor ejecuta el motor, tira los dados y baraja.
+- Cada jugador recibe una vista saneada:
+  - Su mano completa; la rival solo como contador.
+  - Su campo completo; el rival oculto hasta la revelación.
+  - Mazos activo/usado solo como contadores.
+- Solo el jugador correspondiente puede atacar, tirar, defender o activar una
+  habilidad.
+- La sesión se guarda en `sessionStorage` para que dos pestañas del mismo equipo
+  no compartan token. Recargar la pestaña reconecta; cerrarla libera el token.
+- Las salas viven en memoria y expiran tras 2 horas sin actividad (solo se
+  eliminan si no queda ningún jugador conectado).
+
+### Códigos y reconexión
+
+- Código `ELM-` + 3 caracteres sin `0/O/1/I`.
+- Token de sesión aleatorio; el rival nunca lo recibe.
+- Al reconectar, el servidor reenvía la vista actual y la partida continúa.
+- Si un jugador se desconecta, el otro ve el aviso y espera.
+
+---
+
+## Docker
+
+La imagen sirve la PWA y Socket.IO desde el mismo origen.
+
+```bash
+docker compose up -d --build
+```
+
+o:
+
+```bash
+docker build -t elemental-cards .
+docker run -d --name elemental-cards -p 3000:3000 elemental-cards
+```
+
+Abre `http://IP-DEL-SERVIDOR:3000` en los dos dispositivos.
+
+- `PORT` (por defecto `3000`) y `ROOM_TTL_MS` (por defecto 2 horas) son
+  configurables.
+- Healthcheck en `/api/health`.
+- Las salas están en memoria: reiniciar el contenedor cierra las partidas
+  activas. Para persistencia futura se puede añadir Redis.
+- Si hay un reverse proxy (Traefik/nginx), debe permitir WebSocket en
+  `/socket.io`.
+
+---
+
 ## Siguientes fases
 
-1. **Online:** `backend/` con Socket.IO, salas por código `ELM-XXX`, tokens de
-   reconexión y servidor autoritativo reutilizando `shared/engine`.
-2. **Privacidad online:** estado saneado por jugador; nunca enviar mano ni
-   despliegue rival antes de la revelación.
-3. **Capacitor:** `npx cap add android`, apuntando a `dist/frontend/browser`.
-4. **Pulido:** sonido/vibración opcionales, arte definitivo y ajustes de balance.
+1. **Capacitor:** `npx cap add android`, apuntando a `dist/frontend/browser`.
+2. **Pulido:** sonido/vibración opcionales, arte definitivo y ajustes de balance.
+3. **Persistencia opcional:** Redis para salas y reconexión tras reinicio.
+4. **Escalado:** varios procesos Node con adaptador Redis de Socket.IO.
 
 ---
 
@@ -260,6 +344,7 @@ Cobertura actual del motor:
 - Objetivos especiales (Sombra), Torbellino, Marea, Muralla, Brasa.
 - Ciclo de mazos, reciclaje y `CD 3`.
 - Fin de partida y empate.
+- Saneado online: mano y campo rival ocultos antes de revelar.
 
 Cobertura de la interfaz:
 
@@ -268,3 +353,11 @@ Cobertura de la interfaz:
 - Estado diferido del servicio y cancelación de la animación al reiniciar.
 - Apertura, giro y cierre de la ficha de carta.
 - Componente raíz.
+
+Cobertura del backend:
+
+- Códigos de sala, unión, límite de dos jugadores y normalización.
+- Tokens, reconexión y limpieza por inactividad.
+- Integración Socket.IO: crear/unirse, ocultar la mano rival, revelar el campo,
+  rechazar acciones fuera de turno, reconectar y validar payloads.
+- Avance de ronda, bloqueo durante animaciones y revancha por votación.

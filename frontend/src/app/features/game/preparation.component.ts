@@ -1,8 +1,22 @@
 import { Component, computed, effect, input, output, signal } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
-import type { PlayerState } from '@shared/models/game-state.model';
+import type { PlayerId } from '@shared/models/game-state.model';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { ElementalCardComponent } from '../../shared/components/elemental-card.component';
+
+/** Datos comunes del modo local (PlayerState) y online (PlayerView). */
+export interface PreparationPlayerData {
+  id: PlayerId;
+  name: string;
+  hp: number;
+  hand: CardInstance[];
+  activeDeck?: CardInstance[];
+  activeDeckCount?: number;
+  usedDeck?: CardInstance[];
+  usedDeckCount?: number;
+  mulliganUsed: boolean;
+  ready: boolean;
+}
 
 type PrepStep = 'change' | 'deploy';
 
@@ -24,11 +38,23 @@ type PrepStep = 'change' | 'deploy';
               <div class="text-xl font-black text-emerald-300">{{ player().hp }}</div>
             </div>
             <div class="text-[10px] leading-tight text-slate-400">
-              <div>Mazo {{ player().activeDeck.length }}</div>
-              <div>Usadas {{ player().usedDeck.length }}</div>
+              <div>Mazo {{ activeDeckCount() }}</div>
+              <div>Usadas {{ usedDeckCount() }}</div>
             </div>
           </div>
         </div>
+        @if (roomCode(); as code) {
+          <div class="mt-2 flex items-center justify-between border-t border-white/5 pt-2">
+            <span class="font-mono text-[10px] font-bold tracking-[0.18em] text-violet-300">Sala {{ code }}</span>
+            <button
+              type="button"
+              class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[9px] font-bold text-slate-300 transition hover:bg-white/10"
+              (click)="leaveRoom.emit()"
+            >
+              Salir de la sala
+            </button>
+          </div>
+        }
       </header>
 
       <div class="mt-3 flex flex-1 flex-col">
@@ -107,14 +133,22 @@ type PrepStep = 'change' | 'deploy';
   `,
 })
 export class PreparationComponent {
-  readonly player = input.required<PlayerState>();
+  readonly player = input.required<PreparationPlayerData>();
+  readonly roomCode = input<string | null>(null);
   readonly mulligan = output<string[]>();
   readonly skipMulligan = output<void>();
   readonly deploy = output<string[]>();
+  readonly leaveRoom = output<void>();
 
   protected readonly step = signal<PrepStep>('change');
   protected readonly selected = signal<ReadonlySet<string>>(new Set<string>());
   protected readonly inspectCard = signal<CardInstance | null>(null);
+  readonly activeDeckCount = computed(
+    () => this.player().activeDeckCount ?? this.player().activeDeck?.length ?? 0,
+  );
+  readonly usedDeckCount = computed(
+    () => this.player().usedDeckCount ?? this.player().usedDeck?.length ?? 0,
+  );
 
   private lastKey = '';
 
