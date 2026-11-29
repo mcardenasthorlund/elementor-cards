@@ -1,0 +1,7 @@
+{
+  "name": "@elemental/backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Servidor autoritativo de Elemental Cards (fase online)",
+  "type": "module"
+}

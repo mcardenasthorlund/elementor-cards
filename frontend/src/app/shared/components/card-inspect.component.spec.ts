@@ -1,0 +1,69 @@
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createCardInstance } from '@shared/index';
+import { CardInspectComponent } from './card-inspect.component';
+
+describe('CardInspectComponent', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CardInspectComponent],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.style.overflow = '';
+  });
+
+  it('abre, gira automáticamente y muestra la ficha completa', () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(CardInspectComponent);
+    fixture.componentRef.setInput('card', createCardInstance('aurora_radiante', 'P1'));
+    fixture.detectChanges();
+
+    const scene = fixture.nativeElement.querySelector('.inspect-scene') as HTMLElement;
+    expect(scene).toBeTruthy();
+    expect(scene.classList.contains('is-flipped')).toBe(false);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    vi.advanceTimersByTime(180);
+    fixture.detectChanges();
+
+    expect(scene.classList.contains('is-flipped')).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Ficha completa');
+    expect(fixture.nativeElement.textContent).toContain('Daño por d6');
+    expect(fixture.nativeElement.textContent).toContain('Aurora Radiante');
+  });
+
+  it('emite close desde la X y desde el botón inferior', () => {
+    const fixture = TestBed.createComponent(CardInspectComponent);
+    fixture.componentRef.setInput('card', createCardInstance('chispa_de_tormenta', 'P1'));
+    fixture.detectChanges();
+    const close = vi.fn();
+    fixture.componentInstance.close.subscribe(close);
+
+    const closeX = fixture.nativeElement.querySelector(
+      'button[aria-label="Cerrar información de la carta"]',
+    ) as HTMLButtonElement;
+    closeX.click();
+    expect(close).toHaveBeenCalledTimes(1);
+
+    const closeButtons = Array.from(
+      fixture.nativeElement.querySelectorAll('button'),
+    ) as HTMLButtonElement[];
+    const closeBottom = closeButtons.find((button) => button.textContent?.trim() === 'Cerrar');
+    expect(closeBottom).toBeTruthy();
+    closeBottom?.click();
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it('restaura el scroll del body al cerrar', () => {
+    const fixture = TestBed.createComponent(CardInspectComponent);
+    fixture.componentRef.setInput('card', createCardInstance('brasa_ardiente', 'P1'));
+    fixture.detectChanges();
+    expect(document.body.style.overflow).toBe('hidden');
+    fixture.componentRef.setInput('card', null);
+    fixture.detectChanges();
+    expect(document.body.style.overflow).toBe('');
+  });
+});

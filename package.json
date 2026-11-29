@@ -1,0 +1,22 @@
+{
+  "name": "elemental-cards",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Elemental Cards - duelo tactico de cartas elementales",
+  "workspaces": [
+    "shared",
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "npm run start -w frontend",
+    "build": "npm run build -w frontend",
+    "test": "npm run test:shared && npm run test:frontend",
+    "test:shared": "npm run test -w @elemental/shared",
+    "test:frontend": "npm run test -w frontend -- --watch=false",
+    "test:watch": "npm run test:watch -w @elemental/shared"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.0"
+  }
+}

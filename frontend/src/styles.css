@@ -1,0 +1,596 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-deep: #070b12;
+  --bg-panel: rgba(17, 24, 39, 0.72);
+  --line: rgba(148, 163, 184, 0.18);
+  --text-muted: #94a3b8;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background:
+    radial-gradient(1100px 700px at 12% -10%, rgba(56, 189, 248, 0.18), transparent 60%),
+    radial-gradient(900px 600px at 92% 0%, rgba(168, 85, 247, 0.16), transparent 55%),
+    radial-gradient(900px 700px at 50% 120%, rgba(249, 115, 22, 0.12), transparent 60%),
+    var(--bg-deep);
+  color: #e2e8f0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button {
+  font: inherit;
+}
+
+.app-shell {
+  min-height: 100dvh;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 12px;
+}
+
+@media (min-width: 768px) {
+  .app-shell {
+    padding: 24px;
+  }
+}
+
+.glass {
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.glass-soft {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.hairline {
+  border-color: var(--line);
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 999px;
+}
+
+/* ---------- Cartas ---------- */
+
+.card-shell {
+  position: relative;
+  border-radius: 18px;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    filter 180ms ease;
+  transform: translateZ(0);
+}
+
+.card-shell.selectable {
+  cursor: pointer;
+}
+
+.card-shell.selectable:active {
+  transform: scale(0.97);
+}
+
+.card-shell.selected {
+  transform: translateY(-5px) scale(1.02);
+}
+
+.card-shell.highlight {
+  animation: card-pulse 1.8s ease-in-out infinite;
+}
+
+.card-shell.dimmed {
+  filter: grayscale(0.55) brightness(0.6);
+  opacity: 0.65;
+}
+
+.card-back {
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.14), transparent 45%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 12px),
+    linear-gradient(145deg, #111827, #1e293b 55%, #0f172a);
+}
+
+.card-back-sigil {
+  opacity: 0.45;
+  filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.5));
+}
+
+/* ---------- Animaciones ---------- */
+
+@keyframes card-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(56, 189, 248, 0);
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px) rotate(-1deg);
+  }
+  40% {
+    transform: translateX(5px) rotate(1deg);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.shake {
+  animation: shake 420ms ease;
+}
+
+@keyframes float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(1);
+  }
+}
+
+.float-up {
+  animation: float-up 1.1s ease-out forwards;
+}
+
+@keyframes dice-roll {
+  0% {
+    transform: rotate(0deg) scale(0.6);
+    opacity: 0.3;
+  }
+  55% {
+    transform: rotate(320deg) scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.dice-roll {
+  animation: dice-roll 600ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fade-in 220ms ease-out;
+}
+
+@keyframes flip-in {
+  0% {
+    transform: perspective(700px) rotateY(90deg);
+    opacity: 0.2;
+  }
+  100% {
+    transform: perspective(700px) rotateY(0deg);
+    opacity: 1;
+  }
+}
+
+.flip-in {
+  animation: flip-in 420ms ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.toast-in {
+  animation: toast-in 180ms ease-out;
+}
+
+/* ---------- Dado ---------- */
+
+.die-face {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  aspect-ratio: 1;
+  width: 74px;
+  padding: 10px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #ffffff, #dbe4f0);
+  box-shadow:
+    inset 0 -4px 10px rgba(15, 23, 42, 0.18),
+    0 14px 30px rgba(2, 6, 23, 0.45);
+}
+
+.die-pip {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: #0f172a;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25);
+  align-self: center;
+  justify-self: center;
+  max-width: 12px;
+}
+
+/* ---------- Fondo de tablero ---------- */
+
+.battlefield {
+  background:
+    radial-gradient(600px 260px at 50% 0%, rgba(56, 189, 248, 0.08), transparent 70%),
+    radial-gradient(500px 240px at 50% 100%, rgba(168, 85, 247, 0.08), transparent 70%),
+    linear-gradient(180deg, rgba(15, 23, 42, 0.4), rgba(2, 6, 23, 0.55));
+}
+
+.field-row {
+  min-height: 150px;
+}
+
+/* ---------- Efectos de combate ---------- */
+
+.battle-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.battle-fx__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.fx-beam {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation:
+    fx-draw 0.26s ease-out forwards,
+    fx-beam-fade 1s ease-out forwards;
+}
+
+.fx-beam--glow {
+  stroke-width: 10;
+  opacity: 0.55;
+  filter: url(#fx-glow);
+}
+
+.fx-beam--core {
+  stroke: #ffffff;
+  stroke-width: 2.4;
+}
+
+.fx-source {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  animation: fx-source 0.5s ease-out forwards;
+}
+
+.fx-blast {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  animation: fx-blast 0.7s ease-out forwards;
+}
+
+.fx-particle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  opacity: 0;
+  animation: fx-particle 0.65s ease-out forwards;
+}
+
+.fx-label {
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  max-width: 210px;
+  transform: translate(-50%, -100%);
+  text-align: center;
+  text-shadow: 0 2px 10px rgba(2, 6, 23, 0.9);
+  animation: fx-label 1s ease-out forwards;
+}
+
+.fx-label__title {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f8fafc;
+}
+
+.fx-label__title--fail {
+  color: #fda4af;
+}
+
+.fx-label__amount {
+  margin-top: 1px;
+  font-size: 38px;
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+
+.fx-label__extra {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fecdd3;
+}
+
+.fx-label--below {
+  transform: translate(-50%, 0);
+  animation-name: fx-label-below;
+}
+
+@keyframes fx-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fx-beam-fade {
+  0%,
+  52% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes fx-source {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.2);
+  }
+}
+
+@keyframes fx-blast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.15);
+  }
+  25% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.85);
+  }
+  55% {
+    opacity: 0.7;
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.85);
+  }
+}
+
+@keyframes fx-particle {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  20% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+
+@keyframes fx-label {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -92%) scale(0.72);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1.08);
+  }
+  30% {
+    transform: translate(-50%, -100%) scale(1);
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -112%) scale(1);
+  }
+}
+
+@keyframes fx-label-below {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10%) scale(0.72);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.08);
+  }
+  30% {
+    transform: translate(-50%, 0) scale(1);
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8%) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-beam,
+  .fx-source,
+  .fx-blast,
+  .fx-particle,
+  .fx-label {
+    animation: none !important;
+  }
+
+  .fx-beam {
+    stroke-dashoffset: 0;
+    opacity: 0.8;
+  }
+
+  .fx-particle {
+    display: none;
+  }
+
+  .fx-label {
+    opacity: 1;
+  }
+}
+
+/* ---------- Ficha de carta ---------- */
+
+.inspect-scene {
+  perspective: 1200px;
+}
+
+.inspect-card {
+  position: relative;
+  width: 100%;
+  height: min(72dvh, 540px);
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.inspect-scene.is-flipped .inspect-card {
+  transform: rotateY(180deg);
+}
+
+.inspect-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: #0b1120;
+}
+
+.inspect-face--back {
+  overflow-y: auto;
+  transform: rotateY(180deg);
+  scrollbar-width: thin;
+}
+
+.inspect-face--front {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inspect-card {
+    transition: none;
+  }
+}
+
+
+@media (max-width: 420px) {
+  .die-face {
+    width: 62px;
+    padding: 8px;
+  }
+}
