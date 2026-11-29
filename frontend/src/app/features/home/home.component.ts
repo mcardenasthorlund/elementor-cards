@@ -28,13 +28,15 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
       </header>
 
       <section class="fade-in flex flex-1 flex-col items-center justify-center py-6 text-center">
-        <div class="relative">
-          <div class="absolute inset-0 -z-10 rounded-full bg-cyan-400/20 blur-3xl"></div>
-          <img
-            src="assets/icon-512.png"
-            alt="Elemental Cards"
-            class="h-36 w-36 rounded-[2rem] border border-white/10 object-cover shadow-2xl sm:h-44 sm:w-44"
-          />
+        <div class="relative w-[290px] sm:w-[360px]">
+          <div class="absolute -inset-4 -z-10 rounded-[2.5rem] bg-cyan-400/20 blur-3xl"></div>
+          <div class="overflow-hidden rounded-[1.75rem] border border-white/20 bg-white p-1.5 shadow-2xl sm:p-2">
+            <img
+              src="assets/logo.png"
+              alt="Elemental Cards"
+              class="h-auto w-full rounded-[1.4rem] object-contain"
+            />
+          </div>
         </div>
         <p class="mt-6 text-[10px] font-bold uppercase tracking-[0.38em] text-cyan-300">Duelos primordiales</p>
         <h1 class="mt-2 text-5xl font-black leading-[0.95] tracking-tight text-white sm:text-6xl">
