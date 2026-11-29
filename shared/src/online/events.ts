@@ -49,13 +49,12 @@ export type RoomAck =
   | { ok: false; error: SocketError };
 
 export type GameAction =
-  | { type: 'mulligan'; instanceIds: string[] }
-  | { type: 'deploy'; instanceIds: string[] }
-  | { type: 'attack'; attackerInstanceId: string; targetInstanceId: string | null }
+  | { type: 'prepare'; instanceIds: string[] }
+  | { type: 'swap'; instanceIds: string[] }
+  | { type: 'attack'; attackerInstanceId: string; targetInstanceId: string }
   | { type: 'respond'; accept: boolean }
   | { type: 'roll' }
   | { type: 'activateAbility'; instanceId: string; target: AbilityTarget }
-  | { type: 'nextRound' }
   | { type: 'rematch' };
 
 export interface GameActionAck {

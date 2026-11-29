@@ -11,15 +11,16 @@ function startedRoom() {
 }
 
 describe('MatchController', () => {
-  it('permite avanzar de ronda al primero que pulse', () => {
+  it('procesa la preparación y empieza la partida', () => {
     const { room, controller } = startedRoom();
     if (!room.state) throw new Error('Sin estado');
-    room.state.phase = 'ROUND_END';
 
-    const result = controller.handle(room, 'P1', { type: 'nextRound' });
+    controller.handle(room, 'P1', { type: 'prepare', instanceIds: [] });
+    expect(room.state.players.P1.ready).toBe(true);
 
-    expect(result.events).toEqual([{ type: 'round', round: 2 }]);
-    expect(room.state.phase).toBe('PREPARE');
+    controller.handle(room, 'P2', { type: 'prepare', instanceIds: [] });
+    expect(room.state.phase).toBe('PLAY');
+    expect(room.state.activePlayer).toBeTruthy();
     expect(room.version).toBeGreaterThan(1);
   });
 
@@ -47,7 +48,7 @@ describe('MatchController', () => {
     room.actionLockUntil = Date.now() + 5000;
 
     expect(() =>
-      controller.handle(room, 'P1', { type: 'mulligan', instanceIds: [] }),
+      controller.handle(room, 'P1', { type: 'prepare', instanceIds: [] }),
     ).toThrow('Espera a que termine la animación');
   });
 

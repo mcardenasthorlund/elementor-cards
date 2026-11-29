@@ -54,20 +54,20 @@ const joinSchema = z.object({ code: codeSchema, name: nameSchema });
 const reconnectSchema = z.object({ code: codeSchema, token: z.string().min(8) });
 
 const abilityTargetSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('player') }),
+  z.object({ kind: z.literal('self') }),
   z.object({ kind: z.literal('card'), instanceId: z.string().min(1) }),
 ]);
 
 const actionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('mulligan'), instanceIds: z.array(z.string().min(1)).max(3) }),
+  z.object({ type: z.literal('prepare'), instanceIds: z.array(z.string().min(1)).max(3) }),
   z.object({
-    type: z.literal('deploy'),
+    type: z.literal('swap'),
     instanceIds: z.array(z.string().min(1)).min(1).max(3),
   }),
   z.object({
     type: z.literal('attack'),
     attackerInstanceId: z.string().min(1),
-    targetInstanceId: z.string().min(1).nullable(),
+    targetInstanceId: z.string().min(1),
   }),
   z.object({ type: z.literal('respond'), accept: z.boolean() }),
   z.object({ type: z.literal('roll') }),
@@ -76,7 +76,6 @@ const actionSchema = z.discriminatedUnion('type', [
     instanceId: z.string().min(1),
     target: abilityTargetSchema,
   }),
-  z.object({ type: z.literal('nextRound') }),
   z.object({ type: z.literal('rematch') }),
 ]);
 

@@ -2,15 +2,14 @@ import {
   activateActiveAbility,
   buildBattleFx,
   declareAttack,
-  deploy,
   getAttackPrompt,
-  mulligan,
-  nextRound,
+  prepare,
   resolveReroll,
   respondToPrompt,
   rollAttack,
   rollCounter,
   rollInitiative,
+  swapCards,
   type ActionResult,
   type AttackPrompt,
   type BattleFx,
@@ -90,30 +89,26 @@ export class MatchController {
     let forceFx = false;
 
     switch (action.type) {
-      case 'mulligan':
-        result = mulligan(preState, playerId, action.instanceIds);
-        break;
-
-      case 'deploy': {
-        const deployed = deploy(preState, playerId, action.instanceIds);
-        if (deployed.state.phase === 'INITIATIVE_TIE') {
-          const initiative = rollInitiative(deployed.state);
+      case 'prepare': {
+        const prepared = prepare(preState, playerId, action.instanceIds);
+        if (prepared.state.phase === 'INITIATIVE_TIE') {
+          const initiative = rollInitiative(prepared.state);
           result = {
             state: initiative.state,
-            events: [...deployed.events, ...initiative.events],
+            events: [...prepared.events, ...initiative.events],
           };
         } else {
-          result = deployed;
+          result = prepared;
         }
         break;
       }
 
+      case 'swap':
+        result = swapCards(preState, playerId, action.instanceIds);
+        break;
+
       case 'attack':
-        result = declareAttack(
-          preState,
-          action.attackerInstanceId,
-          action.targetInstanceId,
-        );
+        result = declareAttack(preState, action.attackerInstanceId, action.targetInstanceId);
         break;
 
       case 'respond': {
@@ -121,15 +116,10 @@ export class MatchController {
         if (!prompt || prompt.playerId !== playerId) {
           throw new MatchError('NOT_YOUR_ACTION', 'No es tu decisión.');
         }
-        if (
-          prompt.kind !== 'preAttack' &&
-          prompt.kind !== 'onRoll6' &&
-          prompt.kind !== 'onKill' &&
-          prompt.kind !== 'defense'
-        ) {
+        if (prompt.kind !== 'defense') {
           throw new MatchError('INVALID_ACTION', 'Esa acción no se responde con una habilidad.');
         }
-        kind = prompt.kind === 'onKill' ? 'direct' : 'attack';
+        kind = 'attack';
         result = respondToPrompt(preState, action.accept);
         break;
       }
@@ -159,14 +149,7 @@ export class MatchController {
         if (!preState.players[playerId].field.some((card) => card.instanceId === action.instanceId)) {
           throw new MatchError('INVALID_ACTION', 'Esa carta no está en tu campo.');
         }
-        result = activateActiveAbility(preState, action.instanceId, action.target);
-        break;
-
-      case 'nextRound':
-        if (preState.phase !== 'ROUND_END') {
-          throw new MatchError('INVALID_ACTION', 'La ronda no ha terminado.');
-        }
-        result = nextRound(preState);
+        result = activateActiveAbility(preState, playerId, action.instanceId, action.target);
         break;
 
       default: {

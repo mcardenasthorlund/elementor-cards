@@ -57,6 +57,13 @@ export const ELEMENT_THEME: Record<Element, ElementTheme> = {
     soft: 'rgba(251, 146, 60, 0.18)',
     gradient: 'linear-gradient(135deg, rgba(251, 146, 60, 0.26), rgba(15, 23, 42, 0.92))',
   },
+  arcoiris: {
+    label: ELEMENT_LABELS.arcoiris,
+    color: '#f0abfc',
+    soft: 'rgba(240, 171, 252, 0.18)',
+    gradient:
+      'linear-gradient(135deg, rgba(248,113,113,.28), rgba(250,204,21,.24), rgba(74,222,128,.22), rgba(56,189,248,.24), rgba(192,132,252,.28), rgba(15,23,42,.92))',
+  },
 };
 
 export function themeFor(element: Element): ElementTheme {

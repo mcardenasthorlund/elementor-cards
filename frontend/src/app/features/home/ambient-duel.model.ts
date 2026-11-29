@@ -1,5 +1,25 @@
 import type { Element } from '@shared/models/card.model';
-import { CARD_IDS, getCardDefinition } from '@shared/data/cards.catalog';
+
+interface AmbientCardDefinition {
+  cardId: string;
+  name: string;
+  element: Element;
+  val: number;
+}
+
+/** Cartas decorativas de la home. No participan en el motor. */
+export const AMBIENT_CARDS: AmbientCardDefinition[] = [
+  { cardId: 'amb-chispa', name: 'Chispa de Tormenta', element: 'rayo', val: 1 },
+  { cardId: 'amb-rafaga', name: 'Ráfaga Cortante', element: 'viento', val: 2 },
+  { cardId: 'amb-marea', name: 'Marea Creciente', element: 'agua', val: 3 },
+  { cardId: 'amb-aurora', name: 'Aurora Radiante', element: 'luz', val: 3 },
+  { cardId: 'amb-eco', name: 'Eco Nocturno', element: 'oscuridad', val: 3 },
+  { cardId: 'amb-muralla', name: 'Muralla de Granito', element: 'tierra', val: 4 },
+  { cardId: 'amb-ventisca', name: 'Ventisca Glaciar', element: 'hielo', val: 4 },
+  { cardId: 'amb-brasa', name: 'Brasa Ardiente', element: 'fuego', val: 3 },
+];
+
+const AMBIENT_CARD_IDS = AMBIENT_CARDS.map((card) => card.cardId);
 
 export type AmbientSide = 'left' | 'right' | 'top' | 'bottom';
 
@@ -86,7 +106,7 @@ function makeCard(
   side: AmbientSide,
   random: () => number,
 ): AmbientDuelCard {
-  const definition = getCardDefinition(cardId);
+  const definition = AMBIENT_CARDS.find((card) => card.cardId === cardId) ?? AMBIENT_CARDS[0]!;
   const position = positionFor(side, random);
   return {
     cardId,
@@ -114,12 +134,12 @@ export function createAmbientDuel(
     random,
   );
 
-  const attackerId = pick(CARD_IDS, random);
-  let targetId = pick(CARD_IDS, random);
+  const attackerId = pick(AMBIENT_CARD_IDS, random);
+  let targetId = pick(AMBIENT_CARD_IDS, random);
   if (targetId === attackerId) {
-    const attackerIndex = CARD_IDS.indexOf(attackerId);
-    const offset = 1 + Math.floor(random() * (CARD_IDS.length - 1));
-    targetId = CARD_IDS[(attackerIndex + offset) % CARD_IDS.length]!;
+    const attackerIndex = AMBIENT_CARD_IDS.indexOf(attackerId);
+    const offset = 1 + Math.floor(random() * (AMBIENT_CARD_IDS.length - 1));
+    targetId = AMBIENT_CARD_IDS[(attackerIndex + offset) % AMBIENT_CARD_IDS.length]!;
   }
 
   const attacker = makeCard(attackerId, attackerSide, random);

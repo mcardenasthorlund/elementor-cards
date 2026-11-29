@@ -155,8 +155,6 @@ export class BattleFxComponent {
         return '¡Contraataque!';
       case 'counter-miss':
         return 'Contraataque fallido';
-      case 'direct':
-        return 'Daño directo';
       default:
         return '¡Acierto!';
     }
@@ -171,8 +169,6 @@ export class BattleFxComponent {
         return '0';
       case 'blocked':
         return battle.damage > 0 ? `-${battle.damage}` : '0';
-      case 'direct':
-        return `+${battle.direct}`;
       default:
         return `-${battle.damage}`;
     }
@@ -180,15 +176,9 @@ export class BattleFxComponent {
 
   protected readonly secondary = computed<string[]>(() => {
     const battle = this.battle();
-    if (!battle || battle.outcome === 'direct') return [];
+    if (!battle) return [];
     const lines: string[] = [];
-    if (battle.overflow > 0) lines.push(`${battle.overflow} a la vida`);
-    if (battle.direct > 0) lines.push(`+${battle.direct} directo`);
-    if (battle.blocked > 0 && battle.outcome === 'hit') lines.push(`Bloqueado ${battle.blocked}`);
-    if (battle.outcome === 'blocked' && battle.blocked > 0) {
-      lines.push(`Bloqueado ${battle.blocked}`);
-    }
-    if (battle.targetInstanceId === null && battle.damage > 0) lines.push('a la vida');
+    if (battle.blocked > 0) lines.push(`Bloqueado ${battle.blocked}`);
     return lines;
   });
 

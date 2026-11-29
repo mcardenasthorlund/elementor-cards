@@ -10,7 +10,6 @@ import {
   viewChild,
 } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
-import { getCardDefinition } from '@shared/data/cards.catalog';
 import { damageForCard } from '@shared/index';
 import { themeFor } from '../../core/element-theme';
 import { ElementIconComponent } from './element-icon.component';
@@ -89,12 +88,12 @@ import { ElementIconComponent } from './element-icon.component';
 
                     <div class="mt-4 rounded-2xl border border-white/10 bg-slate-950/55 p-3">
                       <div class="flex items-center justify-between gap-2">
-                        <div class="text-sm font-black" [style.color]="th.color">{{ def.ability.name }}</div>
+                        <div class="text-sm font-black" [style.color]="th.color">{{ abilityName() }}</div>
                         <span class="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold text-slate-300">
                           {{ cdLabel() }}
                         </span>
                       </div>
-                      <p class="mt-1.5 text-[12px] leading-relaxed text-slate-300">{{ def.ability.text }}</p>
+                      <p class="mt-1.5 text-[12px] leading-relaxed text-slate-300">{{ abilityText() }}</p>
                     </div>
 
                     <div class="mt-auto pt-4 text-center">
@@ -135,21 +134,32 @@ import { ElementIconComponent } from './element-icon.component';
                       </div>
                     </div>
 
-                    @if (c.atkModifier !== 0) {
-                      <p class="mt-1.5 text-[9px] text-amber-300">
-                        ATQ base {{ def.atk }} con modificador {{ c.atkModifier > 0 ? '+' : '' }}{{ c.atkModifier }}.
-                      </p>
-                    }
-
                     <div class="mt-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
                       <div class="text-[9px] font-bold uppercase tracking-[0.2em] text-slate-500">
-                        Habilidad · {{ def.ability.name }}
+                        Pasiva
                       </div>
-                      <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ def.ability.text }}</p>
-                      <div class="mt-1.5 text-[9px] font-semibold text-slate-500">
-                        {{ def.ability.cooldown === 0 ? 'Pasiva, siempre activa.' : 'Activable · enfriamiento CD 3.' }}
-                      </div>
+                      @if (def.passive; as passive) {
+                        <div class="mt-0.5 text-[11px] font-bold text-white">{{ passive.name }}</div>
+                        <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ passive.text }}</p>
+                      } @else {
+                        <p class="mt-1 text-[11px] leading-relaxed text-slate-400">
+                          Esta carta no tiene pasiva. Su fuerza está en sus estadísticas.
+                        </p>
+                      }
                     </div>
+
+                    @if (def.active; as active) {
+                      <div class="mt-2 rounded-xl border border-violet-300/20 bg-violet-400/5 p-3">
+                        <div class="flex items-center justify-between">
+                          <div class="text-[9px] font-bold uppercase tracking-[0.2em] text-violet-300">
+                            Activa · {{ active.timing === 'onDefend' ? 'Defensa' : 'Turno propio' }}
+                          </div>
+                          <div class="text-[9px] font-semibold text-slate-500">CD 3</div>
+                        </div>
+                        <div class="mt-0.5 text-[11px] font-bold text-white">{{ active.name }}</div>
+                        <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ active.text }}</p>
+                      </div>
+                    }
 
                     <div class="mt-3">
                       <div class="flex items-center justify-between">
@@ -213,10 +223,7 @@ export class CardInspectComponent {
   protected readonly flipped = signal(false);
   private readonly closeBtn = viewChild<ElementRef<HTMLButtonElement>>('closeBtn');
 
-  readonly definition = computed(() => {
-    const card = this.card();
-    return card ? getCardDefinition(card.cardId) : null;
-  });
+  readonly definition = computed(() => this.card()?.definition ?? null);
 
   readonly theme = computed(() => {
     const definition = this.definition();
@@ -225,9 +232,8 @@ export class CardInspectComponent {
 
   readonly effectiveAtk = computed(() => {
     const card = this.card();
-    const definition = this.definition();
-    if (!card || !definition) return 0;
-    return Math.max(0, definition.atk + card.atkModifier);
+    if (!card) return 0;
+    return Math.max(0, card.definition.atk + card.atkModifier);
   });
 
   readonly effectiveCa = computed(() => Math.max(0, Math.ceil(this.effectiveAtk() / 2)));
@@ -238,12 +244,22 @@ export class CardInspectComponent {
     return [1, 2, 3, 4, 5, 6].map((roll) => ({ roll, damage: damageForCard(card, roll) }));
   });
 
+  readonly abilityName = computed(
+    () => this.definition()?.active?.name ?? this.definition()?.passive?.name ?? 'Arcoíris',
+  );
+
+  readonly abilityText = computed(
+    () =>
+      this.definition()?.active?.text ??
+      this.definition()?.passive?.text ??
+      'Carta especial sin habilidad. Pura fuerza primordial.',
+  );
+
   readonly cdLabel = computed(() => {
     const card = this.card();
-    const definition = this.definition();
-    if (!card || !definition) return '';
+    const active = this.definition()?.active;
+    if (!card || !active) return 'Pasiva';
     if (card.cooldownRemaining > 0) return `CD ${card.cooldownRemaining}`;
-    if (definition.ability.cooldown === 0) return 'Pasiva';
     return 'Lista';
   });
 

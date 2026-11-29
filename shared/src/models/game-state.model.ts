@@ -2,37 +2,29 @@ import type { CardInstance } from './card.model';
 
 export type PlayerId = 'P1' | 'P2';
 
+export const MAX_PLAYER_HP = 10;
+export const STARTING_PLAYER_HP = 10;
+export const STARTING_FIELD_SIZE = 3;
+export const DECK_SIZE = 20;
+
 export type GamePhase =
   | 'PREPARE'
   | 'REVEAL'
   | 'INITIATIVE_TIE'
-  | 'COMBAT'
-  | 'ROUND_END'
+  | 'PLAY'
   | 'GAME_OVER';
 
-export type AttackStage =
-  | 'PRE_ATTACK'
-  | 'ROLL'
-  | 'ON_ROLL6'
-  | 'DEFENSE'
-  | 'REROLL'
-  | 'COUNTER'
-  | 'ON_KILL';
+export type AttackStage = 'ROLL' | 'DEFENSE' | 'REROLL' | 'COUNTER';
 
 export interface PendingAttack {
   attackerInstanceId: string;
-  /** null = ataque directo a la vida del jugador rival. */
-  targetInstanceId: string | null;
+  targetInstanceId: string;
   stage: AttackStage;
   roll: number | null;
   /** Daño base calculado para el ataque (antes de bloqueos). */
   damage: number;
   /** Daño bloqueado por habilidades defensivas. */
   blocked: number;
-  /** El excedente de este ataque no pasa a la vida del jugador. */
-  preventOverflow: boolean;
-  /** Daño directo adicional (Furia, Eclipse). */
-  directDamage: number;
   counterRoll: number | null;
   rerolled: boolean;
 }
@@ -41,13 +33,14 @@ export interface PlayerState {
   id: PlayerId;
   name: string;
   hp: number;
-  hand: CardInstance[];
-  activeDeck: CardInstance[];
-  usedDeck: CardInstance[];
+  /** Siempre 3 cartas mientras la partida está en curso. */
   field: CardInstance[];
+  /** Mazo restante (17 al empezar). */
+  deck: CardInstance[];
   ready: boolean;
   mulliganUsed: boolean;
-  attacksThisRound: number;
+  /** Ya usó una habilidad activa en este turno. */
+  activeUsedThisTurn: boolean;
 }
 
 export type LogKind =
@@ -60,12 +53,13 @@ export type LogKind =
   | 'heal'
   | 'ability'
   | 'death'
-  | 'round'
+  | 'turn'
+  | 'swap'
   | 'game';
 
 export interface LogEntry {
   id: string;
-  round: number;
+  turn: number;
   kind: LogKind;
   text: string;
   playerId?: PlayerId;
@@ -75,10 +69,10 @@ export interface LogEntry {
 
 export interface GameState {
   gameId: string;
-  round: number;
+  turnNumber: number;
   phase: GamePhase;
   players: Record<PlayerId, PlayerState>;
-  currentAttacker: PlayerId | null;
+  activePlayer: PlayerId | null;
   initiativeWinner: PlayerId | null;
   valSums: Record<PlayerId, number> | null;
   pendingAttack: PendingAttack | null;
@@ -92,18 +86,19 @@ export type GameEvent =
   | { type: 'dice'; purpose: 'attack' | 'counter' | 'initiative' | 'reroll'; value: number }
   | {
       type: 'damage';
-      target: 'card' | 'player';
+      target: 'card';
       playerId: PlayerId;
-      instanceId?: string;
+      instanceId: string;
       amount: number;
       blocked: number;
-      overflow: number;
     }
+  | { type: 'life'; playerId: PlayerId; amount: number }
   | { type: 'heal'; playerId: PlayerId; instanceId?: string; amount: number }
   | { type: 'death'; playerId: PlayerId; instanceId: string; cardName: string }
+  | { type: 'replace'; playerId: PlayerId; instanceId: string; cardName: string }
   | { type: 'ability'; playerId: PlayerId; instanceId: string; abilityName: string }
   | { type: 'reveal'; playerId: PlayerId; instanceIds: string[] }
-  | { type: 'round'; round: number }
+  | { type: 'turn'; turn: number; playerId: PlayerId }
   | { type: 'gameover'; winner: PlayerId | 'draw' };
 
 export interface ActionResult {
@@ -118,14 +113,12 @@ export interface NewGameConfig {
   gameId?: string;
 }
 
-export type AbilityTarget =
-  | { kind: 'player' }
-  | { kind: 'card'; instanceId: string };
+export type AbilityTarget = { kind: 'self' } | { kind: 'card'; instanceId: string };
 
 /** Prompt que la UI debe mostrar durante un ataque. */
 export type AttackPrompt =
   | {
-      kind: 'preAttack' | 'onRoll6' | 'onKill' | 'defense';
+      kind: 'defense';
       playerId: PlayerId;
       instanceId: string;
       cardName: string;
@@ -133,7 +126,7 @@ export type AttackPrompt =
       abilityText: string;
     }
   | {
-      kind: 'rollAttack' | 'rollReroll' | 'rollCounter';
+      kind: 'rollAttack' | 'rollCounter' | 'rollReroll';
       playerId: PlayerId;
       instanceId: string;
     };

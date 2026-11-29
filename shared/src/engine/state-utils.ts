@@ -1,5 +1,11 @@
 import type { CardInstance } from '../models/card.model';
-import type { GameEvent, GameState, LogKind, PlayerId, PlayerState } from '../models/game-state.model';
+import type {
+  GameEvent,
+  GameState,
+  LogKind,
+  PlayerId,
+  PlayerState,
+} from '../models/game-state.model';
 
 export class GameError extends Error {
   constructor(message: string) {
@@ -24,41 +30,34 @@ export function findCardInField(player: PlayerState, instanceId: string): CardIn
   return player.field.find((card) => card.instanceId === instanceId);
 }
 
-export function findCardInHand(player: PlayerState, instanceId: string): CardInstance | undefined {
-  return player.hand.find((card) => card.instanceId === instanceId);
+export function findCardInDeck(player: PlayerState, instanceId: string): CardInstance | undefined {
+  return player.deck.find((card) => card.instanceId === instanceId);
 }
 
 export function findCardAnywhere(player: PlayerState, instanceId: string): CardInstance | undefined {
-  return (
-    player.field.find((card) => card.instanceId === instanceId) ??
-    player.hand.find((card) => card.instanceId === instanceId) ??
-    player.activeDeck.find((card) => card.instanceId === instanceId) ??
-    player.usedDeck.find((card) => card.instanceId === instanceId)
-  );
+  return findCardInField(player, instanceId) ?? findCardInDeck(player, instanceId);
+}
+
+export interface LogExtra {
+  playerId?: PlayerId;
+  cardName?: string;
+  value?: number;
 }
 
 export function appendLog(
   state: GameState,
   kind: LogKind,
   text: string,
-  extra: Omit<Partial<GameEventLog>, 'kind' | 'text'> = {},
+  extra: LogExtra = {},
 ): void {
   state.log.push({
     id: `log-${state.nextLogId}`,
-    round: state.round,
+    turn: state.turnNumber,
     kind,
     text,
     ...extra,
   });
   state.nextLogId += 1;
-}
-
-interface GameEventLog {
-  kind: LogKind;
-  text: string;
-  playerId?: PlayerId;
-  cardName?: string;
-  value?: number;
 }
 
 /**
@@ -74,10 +73,13 @@ export function applyGameOverIfNeeded(state: GameState, events: GameEvent[]): bo
   state.phase = 'GAME_OVER';
   state.winner = winner;
   state.pendingAttack = null;
-  state.currentAttacker = null;
+  state.activePlayer = null;
   state.initiativeWinner = null;
 
-  const text = winner === 'draw' ? 'La partida termina en empate.' : `La partida termina. Gana ${state.players[winner].name}.`;
+  const text =
+    winner === 'draw'
+      ? 'La partida termina en empate.'
+      : `La partida termina. Gana ${state.players[winner].name}.`;
   appendLog(state, 'game', text);
   events.push({ type: 'gameover', winner });
   return true;

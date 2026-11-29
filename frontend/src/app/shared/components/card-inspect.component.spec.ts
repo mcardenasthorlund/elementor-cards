@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createCardInstance } from '@shared/index';
+import { createGame } from '@shared/index';
 import { CardInspectComponent } from './card-inspect.component';
+
+function sampleCard() {
+  return createGame({ seed: 21 }).players.P1.field[0]!;
+}
 
 describe('CardInspectComponent', () => {
   beforeEach(async () => {
@@ -17,8 +21,9 @@ describe('CardInspectComponent', () => {
 
   it('abre, gira automáticamente y muestra la ficha completa', () => {
     vi.useFakeTimers();
+    const card = sampleCard();
     const fixture = TestBed.createComponent(CardInspectComponent);
-    fixture.componentRef.setInput('card', createCardInstance('aurora_radiante', 'P1'));
+    fixture.componentRef.setInput('card', card);
     fixture.detectChanges();
 
     const scene = fixture.nativeElement.querySelector('.inspect-scene') as HTMLElement;
@@ -32,12 +37,12 @@ describe('CardInspectComponent', () => {
     expect(scene.classList.contains('is-flipped')).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Ficha completa');
     expect(fixture.nativeElement.textContent).toContain('Daño por d6');
-    expect(fixture.nativeElement.textContent).toContain('Aurora Radiante');
+    expect(fixture.nativeElement.textContent).toContain(card.definition.name);
   });
 
   it('emite close desde la X y desde el botón inferior', () => {
     const fixture = TestBed.createComponent(CardInspectComponent);
-    fixture.componentRef.setInput('card', createCardInstance('chispa_de_tormenta', 'P1'));
+    fixture.componentRef.setInput('card', sampleCard());
     fixture.detectChanges();
     const close = vi.fn();
     fixture.componentInstance.close.subscribe(close);
@@ -59,7 +64,7 @@ describe('CardInspectComponent', () => {
 
   it('restaura el scroll del body al cerrar', () => {
     const fixture = TestBed.createComponent(CardInspectComponent);
-    fixture.componentRef.setInput('card', createCardInstance('brasa_ardiente', 'P1'));
+    fixture.componentRef.setInput('card', sampleCard());
     fixture.detectChanges();
     expect(document.body.style.overflow).toBe('hidden');
     fixture.componentRef.setInput('card', null);

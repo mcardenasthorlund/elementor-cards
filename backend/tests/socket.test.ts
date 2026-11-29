@@ -97,8 +97,35 @@ async function createAndJoin(): Promise<{
   return { a, b, created, joined, gameForA: updateA, gameForB: updateB };
 }
 
+async function prepareBoth(
+  a: ClientSocket,
+  b: ClientSocket,
+  gameForA: GameUpdate,
+  gameForB: GameUpdate,
+): Promise<{ viewA: GameUpdate; viewB: GameUpdate }> {
+  const p1Ids = gameForA.view.players.P1.field.map((card) => card.instanceId);
+  const p2Ids = gameForB.view.players.P2.field.map((card) => card.instanceId);
+
+  const updateA1 = nextGame(a);
+  const updateB1 = nextGame(b);
+  const first = await request<GameActionAck>((callback) =>
+    a.emit('game:action', { type: 'prepare', instanceIds: p1Ids.slice(0, 1) }, callback),
+  );
+  expect(first.ok).toBe(true);
+  await Promise.all([updateA1, updateB1]);
+
+  const updateA2 = nextGame(a);
+  const updateB2 = nextGame(b);
+  const second = await request<GameActionAck>((callback) =>
+    b.emit('game:action', { type: 'prepare', instanceIds: p2Ids.slice(0, 1) }, callback),
+  );
+  expect(second.ok).toBe(true);
+  const [viewA, viewB] = await Promise.all([updateA2, updateB2]);
+  return { viewA, viewB };
+}
+
 describe('online sockets', () => {
-  it('crea una sala, se une P2 y mantiene la mano rival oculta', async () => {
+  it('crea una sala, se une P2 y oculta el campo rival', async () => {
     const { created, joined, gameForA, gameForB } = await createAndJoin();
     expect(created.room.status).toBe('WAITING');
     expect(joined.room.status).toBe('IN_PROGRESS');
@@ -108,89 +135,49 @@ describe('online sockets', () => {
     const viewA = gameForA.view;
     expect(viewA.viewerId).toBe('P1');
     expect(viewA.phase).toBe('PREPARE');
-    expect(viewA.players.P1.hand).toHaveLength(3);
-    expect(viewA.players.P2.hand).toHaveLength(0);
-    expect(viewA.players.P2.handCount).toBe(3);
+    expect(viewA.players.P1.field).toHaveLength(3);
     expect(viewA.players.P2.field).toHaveLength(0);
+    expect(viewA.players.P2.fieldCount).toBe(3);
+    expect(viewA.players.P1.deckCount).toBe(17);
+    expect('hand' in viewA.players.P1).toBe(false);
 
     const viewB = gameForB.view;
     expect(viewB.viewerId).toBe('P2');
-    expect(viewB.players.P2.hand).toHaveLength(3);
-    expect(viewB.players.P1.hand).toHaveLength(0);
-    expect(viewB.players.P1.handCount).toBe(3);
+    expect(viewB.players.P2.field).toHaveLength(3);
+    expect(viewB.players.P1.field).toHaveLength(0);
   });
 
-  it('oculta el campo rival hasta que ambos despliegan', async () => {
+  it('revela el campo cuando ambos confirman y empieza el turno', async () => {
     const { a, b, gameForA, gameForB } = await createAndJoin();
+    const { viewA, viewB } = await prepareBoth(a, b, gameForA, gameForB);
 
-    const p1Card = gameForA.view.players.P1.hand[0]!.instanceId;
-    const updateA1 = nextGame(a);
-    const updateB1 = nextGame(b);
-    const deployA = await request<GameActionAck>((callback) =>
-      a.emit('game:action', { type: 'deploy', instanceIds: [p1Card] }, callback),
-    );
-    expect(deployA.ok).toBe(true);
-    const [viewA1, viewB1] = await Promise.all([updateA1, updateB1]);
-
-    expect(viewA1.view.phase).toBe('PREPARE');
-    expect(viewA1.view.players.P1.field).toHaveLength(1);
-    expect(viewA1.view.players.P2.field).toHaveLength(0);
-    expect(viewB1.view.players.P1.field).toHaveLength(0);
-    expect(viewB1.view.players.P1.fieldCount).toBe(1);
-    expect(viewB1.view.players.P2.field).toHaveLength(0);
-
-    const p2Card = gameForB.view.players.P2.hand[0]!.instanceId;
-    const updateA2 = nextGame(a);
-    const updateB2 = nextGame(b);
-    const deployB = await request<GameActionAck>((callback) =>
-      b.emit('game:action', { type: 'deploy', instanceIds: [p2Card] }, callback),
-    );
-    expect(deployB.ok).toBe(true);
-    const [viewA2, viewB2] = await Promise.all([updateA2, updateB2]);
-
-    expect(viewA2.view.phase).toBe('COMBAT');
-    expect(viewA2.view.players.P1.field).toHaveLength(1);
-    expect(viewA2.view.players.P2.field).toHaveLength(1);
-    expect(viewA2.view.initiativeWinner).toBeTruthy();
-    expect(viewB2.view.currentAttacker).toBe(viewA2.view.currentAttacker);
+    expect(viewA.view.phase).toBe('PLAY');
+    expect(viewA.view.players.P1.field).toHaveLength(3);
+    expect(viewA.view.players.P2.field).toHaveLength(3);
+    expect(viewA.view.activePlayer).toBeTruthy();
+    expect(viewB.view.activePlayer).toBe(viewA.view.activePlayer);
   });
 
-  it('rechaza acciones fuera de turno y no acepta dados del cliente', async () => {
+  it('rechaza acciones fuera de turno y acepta el ataque del jugador activo', async () => {
     const { a, b, gameForA, gameForB } = await createAndJoin();
-    const p1Card = gameForA.view.players.P1.hand[0]!.instanceId;
-    const p2Card = gameForB.view.players.P2.hand[0]!.instanceId;
+    const { viewA, viewB } = await prepareBoth(a, b, gameForA, gameForB);
 
-    const updateA1 = nextGame(a);
-    const updateB1 = nextGame(b);
-    await request<GameActionAck>((callback) =>
-      a.emit('game:action', { type: 'deploy', instanceIds: [p1Card] }, callback),
-    );
-    await Promise.all([updateA1, updateB1]);
-
-    const updateA2 = nextGame(a);
-    const updateB2 = nextGame(b);
-    await request<GameActionAck>((callback) =>
-      b.emit('game:action', { type: 'deploy', instanceIds: [p2Card] }, callback),
-    );
-    const [viewA, viewB] = await Promise.all([updateA2, updateB2]);
-
-    const current = viewA.view.currentAttacker;
-    expect(current).toBeTruthy();
-    const currentId = current === 'P1' ? 'P1' : 'P2';
-    const nonCurrentId = currentId === 'P1' ? 'P2' : 'P1';
+    const currentId = viewA.view.activePlayer;
+    expect(currentId).toBeTruthy();
     const currentSocket = currentId === 'P1' ? a : b;
-    const nonCurrentSocket = nonCurrentId === 'P1' ? a : b;
+    const nonCurrentSocket = currentId === 'P1' ? b : a;
     const currentView = currentId === 'P1' ? viewA : viewB;
+    const rivalId = currentId === 'P1' ? 'P2' : 'P1';
 
-    const attacker = currentView.view.players[currentId].field[0]!;
-    const target = currentView.view.players[nonCurrentId].field[0]!;
+    const attacker = currentView.view.players[currentId!].field[0]!;
+    const target = currentView.view.players[rivalId].field[0]!;
 
     const illegalAttack = await request<GameActionAck>((callback) =>
       nonCurrentSocket.emit(
         'game:action',
         {
           type: 'attack',
-          attackerInstanceId: currentView.view.players[nonCurrentId].field[0]!.instanceId,
+          attackerInstanceId: currentView.view.players[rivalId].field[0]!.instanceId,
           targetInstanceId: attacker.instanceId,
         },
         callback,
@@ -220,6 +207,27 @@ describe('online sockets', () => {
     expect(illegalRoll.ok).toBe(false);
   });
 
+  it('permite cambiar cartas y pasa el turno', async () => {
+    const { a, b, gameForA, gameForB } = await createAndJoin();
+    const { viewA, viewB } = await prepareBoth(a, b, gameForA, gameForB);
+
+    const currentId = viewA.view.activePlayer!;
+    const currentSocket = currentId === 'P1' ? a : b;
+    const currentView = currentId === 'P1' ? viewA : viewB;
+    const cardId = currentView.view.players[currentId].field[0]!.instanceId;
+
+    const updateA = nextGame(a);
+    const updateB = nextGame(b);
+    const swap = await request<GameActionAck>((callback) =>
+      currentSocket.emit('game:action', { type: 'swap', instanceIds: [cardId] }, callback),
+    );
+    expect(swap.ok).toBe(true);
+    const [afterA, afterB] = await Promise.all([updateA, updateB]);
+    expect(afterA.view.activePlayer).not.toBe(currentId);
+    expect(afterA.view.turnNumber).toBe(2);
+    expect(afterB.view.players[currentId].field).toHaveLength(3);
+  });
+
   it('reconecta con el token y recupera la vista', async () => {
     const { a, b, created, joined, gameForA } = await createAndJoin();
     const token = joined.ok ? joined.playerToken : '';
@@ -239,8 +247,8 @@ describe('online sockets', () => {
     expect(reconnected.ok).toBe(true);
     const game = await gameUpdate;
     expect(game.view.viewerId).toBe('P2');
-    expect(game.view.players.P2.hand).toHaveLength(3);
-    expect(gameForA.view.players.P2.hand).toHaveLength(0);
+    expect(game.view.players.P2.field).toHaveLength(3);
+    expect(gameForA.view.players.P2.field).toHaveLength(0);
   });
 
   it('rechaza payloads inválidos', async () => {
@@ -248,7 +256,7 @@ describe('online sockets', () => {
     const response = await request<GameActionAck>((callback) =>
       socket.emit(
         'game:action',
-        { type: 'deploy', instanceIds: [] } as never,
+        { type: 'swap', instanceIds: [] } as never,
         callback,
       ),
     );

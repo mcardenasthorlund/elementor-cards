@@ -1,7 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { NgClass } from '@angular/common';
 import type { CardInstance } from '@shared/models/card.model';
-import { getCardDefinition } from '@shared/data/cards.catalog';
 import { themeFor } from '../../core/element-theme';
 import { ElementIconComponent } from './element-icon.component';
 
@@ -71,12 +70,12 @@ import { ElementIconComponent } from './element-icon.component';
           <div class="mt-1.5 rounded-md border border-white/5 bg-slate-900/55 px-1.5 py-1">
             <div class="flex items-center justify-between gap-1">
               <span class="truncate text-[8px] font-bold sm:text-[9px]" [style.color]="theme().color">
-                {{ definition().ability.name }}
+                {{ abilityName() }}
               </span>
               <button
                 type="button"
                 class="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-white/20 text-[8px] font-black text-slate-300 transition hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300"
-                [title]="definition().ability.text"
+                [title]="abilityHint()"
                 [attr.aria-label]="'Ver información completa de ' + definition().name"
                 (click)="openInspect($event)"
                 (keydown.enter)="openInspect($event)"
@@ -85,7 +84,7 @@ import { ElementIconComponent } from './element-icon.component';
               </button>
             </div>
             <p class="line-clamp-2 text-[7px] leading-[1.15] text-slate-400 sm:text-[8px]">
-              {{ definition().ability.text }}
+              {{ abilityText() }}
             </p>
           </div>
 
@@ -114,8 +113,12 @@ import { ElementIconComponent } from './element-icon.component';
             </span>
           </div>
 
-          @if (card().abilityUsedThisRound && card().cooldownRemaining > 0) {
-            <div class="pointer-events-none absolute inset-0 rounded-[16px] ring-1 ring-inset ring-amber-300/30"></div>
+          @if (card().actedThisTurn) {
+            <div class="pointer-events-none absolute inset-0 flex items-start justify-end rounded-[16px] bg-slate-950/35 p-1.5">
+              <span class="rounded-full bg-amber-300 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-wider text-slate-950">
+                Agotada
+              </span>
+            </div>
           }
         </div>
       }
@@ -140,16 +143,27 @@ export class ElementalCardComponent {
       : 'w-[150px] h-[216px] sm:w-[176px] sm:h-[252px]',
   );
 
-  readonly definition = computed(() => getCardDefinition(this.card().cardId));
+  readonly definition = computed(() => this.card().definition);
   readonly theme = computed(() => themeFor(this.definition().element));
   readonly isDead = computed(() => this.card().currentHp <= 0);
   readonly atk = computed(() => Math.max(0, this.definition().atk + this.card().atkModifier));
   readonly ca = computed(() => Math.max(0, Math.ceil(this.atk() / 2)));
 
+  readonly abilityName = computed(
+    () => this.definition().active?.name ?? this.definition().passive?.name ?? 'Arcoíris',
+  );
+  readonly abilityText = computed(
+    () =>
+      this.definition().active?.text ??
+      this.definition().passive?.text ??
+      'Carta especial sin habilidad. Pura fuerza primordial.',
+  );
+
   readonly cdLabel = computed(() => {
     const card = this.card();
+    const active = this.definition().active;
+    if (!active) return 'Pasiva';
     if (card.cooldownRemaining > 0) return `CD ${card.cooldownRemaining}`;
-    if (this.definition().ability.cooldown === 0) return 'Pasiva';
     return 'Lista';
   });
 
@@ -160,10 +174,9 @@ export class ElementalCardComponent {
   );
 
   readonly abilityHint = computed(() => {
-    const ability = this.definition().ability;
-    return ability.cooldown === 0
-      ? ability.text
-      : `${ability.text} (enfriamiento: ${ability.cooldown} rondas)`;
+    const passive = this.definition().passive;
+    const active = this.definition().active;
+    return [passive?.text, active ? `${active.text} (CD 3)` : null].filter(Boolean).join(' ');
   });
 
   protected openInspect(event: Event): void {

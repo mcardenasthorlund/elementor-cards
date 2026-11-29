@@ -1,15 +1,5 @@
 import { Component, input, output } from '@angular/core';
 
-const DAMAGE_ROWS: Array<{ atk: number; values: number[]; ca: number }> = [
-  { atk: 2, values: [0, 1, 1, 1, 2, 2], ca: 1 },
-  { atk: 3, values: [0, 1, 1, 2, 2, 3], ca: 2 },
-  { atk: 4, values: [0, 1, 2, 2, 3, 4], ca: 2 },
-  { atk: 5, values: [0, 1, 2, 3, 4, 5], ca: 3 },
-  { atk: 6, values: [0, 1, 2, 4, 5, 6], ca: 3 },
-  { atk: 7, values: [0, 1, 3, 4, 6, 7], ca: 4 },
-  { atk: 8, values: [0, 2, 3, 5, 6, 8], ca: 4 },
-];
-
 @Component({
   selector: 'app-rules-modal',
   standalone: true,
@@ -38,76 +28,69 @@ const DAMAGE_ROWS: Array<{ atk: number; values: number[]; ca: number }> = [
             <div class="glass-soft rounded-2xl p-3">
               <h3 class="text-sm font-bold text-white">Objetivo</h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                Reduce a 0 la vida del rival. Cada jugador empieza con 30 de vida y un mazo de 20 cartas
-                elementales identico.
+                Deja al rival a 0 de vida. Cada jugador empieza con 10 puntos de vida y pierde 1 cada vez
+                que una de sus cartas es eliminada.
+              </p>
+            </div>
+            <div class="glass-soft rounded-2xl p-3">
+              <h3 class="text-sm font-bold text-white">Mazo y mesa</h3>
+              <p class="mt-1 text-xs leading-relaxed text-slate-400">
+                Cada jugador recibe 20 cartas aleatorias: 3 en mesa y 17 en el mazo. Cuando una carta
+                muere, vuelve al mazo y se roba un reemplazo inmediato.
               </p>
             </div>
             <div class="glass-soft rounded-2xl p-3">
               <h3 class="text-sm font-bold text-white">Iniciativa</h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                Despliega 1-3 cartas boca abajo. Quien sume menos Valoración ataca primero. Empate: d6 par
-                para el Jugador 1, impar para el Jugador 2.
+                Al revelar se suman las Valoraciones. Empieza quien tenga la suma más baja. Empate: d6
+                par para el Jugador 1, impar para el Jugador 2.
               </p>
             </div>
             <div class="glass-soft rounded-2xl p-3">
-              <h3 class="text-sm font-bold text-white">Combate alterno</h3>
+              <h3 class="text-sm font-bold text-white">Turno</h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                Cada carta ataca una vez por ronda. Si sobrevive, contraataca con d6: 4, 5 o 6 aplica su CA.
-                El daño que supere la vida de una carta pasa al jugador rival.
+                En tu turno puedes cambiar 1-3 cartas de tu mesa, o atacar con una carta lista. Si
+                cambias cartas, se barajan y robas la misma cantidad. Después el turno pasa al rival.
+              </p>
+            </div>
+            <div class="glass-soft rounded-2xl p-3">
+              <h3 class="text-sm font-bold text-white">Ataque y contraataque</h3>
+              <p class="mt-1 text-xs leading-relaxed text-slate-400">
+                La carta atacante tira un d6 y aplica su tabla de daño. La carta atacante queda agotada
+                hasta tu próximo turno. Si el defensor sobrevive, contraataca con 4, 5 o 6.
               </p>
             </div>
             <div class="glass-soft rounded-2xl p-3">
               <h3 class="text-sm font-bold text-white">Habilidades y CD 3</h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                Las pasivas se aplican solas. Las habilidades con CD 3 se activan manualmente y no vuelven
-                hasta que la carta pasa por el mazo activo y se descuenta el contador.
+                Cada carta tiene una pasiva. Algunas además tienen una activa CD 3: las de soporte se
+                usan en tu turno (una por turno) y las defensivas se ofrecen al ser atacada.
+              </p>
+            </div>
+            <div class="glass-soft rounded-2xl p-3">
+              <h3 class="text-sm font-bold text-white">Carta especial</h3>
+              <p class="mt-1 text-xs leading-relaxed text-slate-400">
+                Hay un 1 % de probabilidad por mazo de que aparezca el Prisma Arcoíris: 11 de vida y
+                ATQ 10. No está garantizado.
+              </p>
+            </div>
+            <div class="glass-soft rounded-2xl p-3">
+              <h3 class="text-sm font-bold text-white">Daño y dados</h3>
+              <p class="mt-1 text-xs leading-relaxed text-slate-400">
+                El ATQ base de cada carta es aleatorio entre 2 y 7. La tabla de daño usa el 20 %, 40 %,
+                60 %, 80 % y 100 % del ATQ para d6 = 2..6. El CA es la mitad del ATQ redondeada hacia
+                arriba.
               </p>
             </div>
           </div>
 
-          <div class="mt-5">
-            <h3 class="text-sm font-bold text-white">Tabla de daño por d6</h3>
-            <p class="mt-1 text-[11px] text-slate-500">
-              Porcentaje del ATQ base: 1 = 0%, 2 = 20%, 3 = 40%, 4 = 60%, 5 = 80%, 6 = 100%.
+          <div class="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+            <h3 class="text-sm font-bold text-white">Recordatorio</h3>
+            <p class="mt-1 text-xs leading-relaxed text-slate-400">
+              La partida termina cuando un jugador llega a 0 de vida. Si ambos caen en el mismo golpe,
+              es empate. En online, la revancha se activa cuando votan los dos jugadores.
             </p>
-            <div class="mt-2 overflow-x-auto">
-              <table class="w-full min-w-[520px] border-collapse text-center text-xs">
-                <thead>
-                  <tr class="text-[10px] uppercase tracking-wider text-slate-500">
-                    <th class="px-2 py-2 text-left">ATQ</th>
-                    <th class="px-2 py-2">1</th>
-                    <th class="px-2 py-2">2</th>
-                    <th class="px-2 py-2">3</th>
-                    <th class="px-2 py-2">4</th>
-                    <th class="px-2 py-2">5</th>
-                    <th class="px-2 py-2">6</th>
-                    <th class="px-2 py-2">CA</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of rows; track row.atk) {
-                    <tr class="border-t border-white/5">
-                      <td class="px-2 py-1.5 text-left font-black text-white">{{ row.atk }}</td>
-                      @for (value of row.values; track $index) {
-                        <td class="px-2 py-1.5" [class.text-slate-600]="value === 0" [class.text-slate-300]="value > 0">
-                          {{ value }}
-                        </td>
-                      }
-                      <td class="px-2 py-1.5 font-bold text-amber-300">{{ row.ca }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
           </div>
-
-          <button
-            type="button"
-            class="mt-5 w-full rounded-2xl bg-white px-4 py-3 text-sm font-black text-slate-950 hover:bg-slate-200"
-            (click)="close.emit()"
-          >
-            Entendido
-          </button>
         </div>
       </div>
     }
@@ -116,5 +99,4 @@ const DAMAGE_ROWS: Array<{ atk: number; values: number[]; ca: number }> = [
 export class RulesModalComponent {
   readonly open = input(false);
   readonly close = output<void>();
-  protected readonly rows = DAMAGE_ROWS;
 }

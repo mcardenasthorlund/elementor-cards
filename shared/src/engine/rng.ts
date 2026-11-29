@@ -18,6 +18,16 @@ export function randomInt(state: GameState, maxExclusive: number): number {
   return Math.floor(nextRandom(state) * maxExclusive);
 }
 
+/** Entero en [min, max] ambos inclusive. */
+export function randomBetween(state: GameState, min: number, max: number): number {
+  return min + randomInt(state, max - min + 1);
+}
+
+/** true con probabilidad `chance` (0..1). */
+export function randomChance(state: GameState, chance: number): boolean {
+  return nextRandom(state) < chance;
+}
+
 /** d6 en [1, 6]. */
 export function rollD6(state: GameState): number {
   return 1 + randomInt(state, 6);

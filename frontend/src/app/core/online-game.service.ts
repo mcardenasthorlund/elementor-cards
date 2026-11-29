@@ -169,15 +169,15 @@ export class OnlineGameService {
     }
   }
 
-  mulligan(instanceIds: string[]): void {
-    this.action({ type: 'mulligan', instanceIds });
+  prepare(instanceIds: string[]): void {
+    this.action({ type: 'prepare', instanceIds });
   }
 
-  deploy(instanceIds: string[]): void {
-    this.action({ type: 'deploy', instanceIds });
+  swap(instanceIds: string[]): void {
+    this.action({ type: 'swap', instanceIds });
   }
 
-  attack(attackerInstanceId: string, targetInstanceId: string | null): void {
+  attack(attackerInstanceId: string, targetInstanceId: string): void {
     this.action({ type: 'attack', attackerInstanceId, targetInstanceId });
   }
 
@@ -187,10 +187,6 @@ export class OnlineGameService {
 
   roll(): void {
     this.action({ type: 'roll' });
-  }
-
-  nextRound(): void {
-    this.action({ type: 'nextRound' });
   }
 
   rematch(): void {

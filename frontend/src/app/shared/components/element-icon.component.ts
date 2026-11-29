@@ -47,6 +47,12 @@ import type { Element } from '@shared/models/card.model';
         @case ('fuego') {
           <path d="M12 2.5c.8 3.8 5 5.2 5 9.2a5 5 0 0 1-10 0c0-2.1 1.1-3.4 2.1-5 .1 1.9.9 3.1 1.9 3.4.9-2.1 1-4.3 1-7.6Z" fill="currentColor" fill-opacity="0.16" />
         }
+        @case ('arcoiris') {
+          <path d="M2.5 17a9.5 9.5 0 0 1 19 0" />
+          <path d="M5.5 17a6.5 6.5 0 0 1 13 0" />
+          <path d="M8.5 17a3.5 3.5 0 0 1 7 0" />
+          <circle cx="12" cy="19.5" r="1.2" fill="currentColor" />
+        }
       }
     </svg>
   `,

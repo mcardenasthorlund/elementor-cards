@@ -1,35 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameState } from '@shared/models/game-state.model';
-import { createCardInstance, createGame } from '@shared/index';
+import { createGame } from '@shared/index';
 import { LocalGameService } from './local-game.service';
 
-function combatState(targetCardId = 'marea_creciente'): GameState {
+function playableState(): { state: GameState; attackerId: string; targetId: string } {
   const state = createGame({ seed: 1 });
-  const attacker = createCardInstance('chispa_de_tormenta', 'P1');
-  const defender = createCardInstance(targetCardId, 'P2');
-  state.phase = 'COMBAT';
-  state.currentAttacker = 'P1';
+  state.phase = 'PLAY';
+  state.activePlayer = 'P1';
   state.initiativeWinner = 'P1';
-  state.players.P1.field = [attacker];
-  state.players.P2.field = [defender];
-  state.players.P1.hand = [];
-  state.players.P2.hand = [];
-  state.pendingAttack = {
-    attackerInstanceId: attacker.instanceId,
-    targetInstanceId: defender.instanceId,
-    stage: 'ROLL',
-    roll: null,
-    damage: 0,
-    blocked: 0,
-    preventOverflow: false,
-    directDamage: 0,
-    counterRoll: null,
-    rerolled: false,
-  };
-  return state;
+  const attacker = state.players.P1.field[0]!;
+  const target = state.players.P2.field[0]!;
+  // Evita que la defensa aleatoria abra una ventana antes del impacto.
+  target.definition.active = null;
+  target.currentHp = 10;
+  target.maxHp = 10;
+  return { state, attackerId: attacker.instanceId, targetId: target.instanceId };
 }
 
-describe('LocalGameService: animacion de impacto', () => {
+describe('LocalGameService: animación de impacto', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -38,38 +26,30 @@ describe('LocalGameService: animacion de impacto', () => {
     vi.useRealTimers();
   });
 
-  it('retrasa la actualizacion del estado hasta que termina el impacto', () => {
+  it('retrasa la actualización del estado hasta que termina el impacto', () => {
     const service = new LocalGameService();
-    const state = combatState();
+    const { state, attackerId, targetId } = playableState();
     service.state.set(state);
+    service.attack(attackerId, targetId);
+    const pendingState = service.state();
 
     service.rollCurrent();
 
     expect(service.animating()).toBe(true);
     expect(service.fx()?.kind).toBe('attack');
-    expect(service.state()).toBe(state);
+    expect(service.state()).toBe(pendingState);
 
     vi.advanceTimersByTime(1000);
     expect(service.animating()).toBe(false);
-    expect(service.state()).not.toBe(state);
+    expect(service.state()).not.toBe(pendingState);
     expect(service.state()?.pendingAttack?.stage).not.toBe('ROLL');
   });
 
-  it('no anima cuando el ataque abre una ventana de defensa', () => {
+  it('cancela la animación al reiniciar', () => {
     const service = new LocalGameService();
-    const state = combatState('guijarro_firme');
+    const { state, attackerId, targetId } = playableState();
     service.state.set(state);
-
-    service.rollCurrent();
-
-    expect(service.animating()).toBe(false);
-    expect(service.fx()).toBeNull();
-    expect(service.state()?.pendingAttack?.stage).toBe('DEFENSE');
-  });
-
-  it('cancela la animacion al reiniciar', () => {
-    const service = new LocalGameService();
-    service.state.set(combatState());
+    service.attack(attackerId, targetId);
     service.rollCurrent();
     expect(service.animating()).toBe(true);
 

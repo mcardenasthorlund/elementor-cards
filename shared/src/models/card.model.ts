@@ -6,7 +6,8 @@ export type Element =
   | 'oscuridad'
   | 'tierra'
   | 'hielo'
-  | 'fuego';
+  | 'fuego'
+  | 'arcoiris';
 
 export const ELEMENT_LABELS: Record<Element, string> = {
   rayo: 'Rayo',
@@ -17,42 +18,41 @@ export const ELEMENT_LABELS: Record<Element, string> = {
   tierra: 'Tierra',
   hielo: 'Hielo',
   fuego: 'Fuego',
+  arcoiris: 'Arcoíris',
 };
 
 /**
  * Momento en el que se puede activar una habilidad.
  *
- * - passive:    siempre activa mientras la carta esta en mesa (sin CD).
- * - preAttack:  se ofrece al declarar un ataque, antes de tirar el d6.
- * - onRoll6:    se ofrece justo después de sacar un 6 en el dado de ataque.
- * - onKill:     se ofrece justo después de derrotar una carta rival.
- * - onDefend:   se ofrece al ser atacada, después de ver el d6 del atacante.
- * - active:     el dueño puede activarla durante el combate (curas/buffs).
+ * - passive:   siempre activa mientras la carta esta en mesa.
+ * - active:    el dueño puede usarla en su turno como acción gratuita (CD 3).
+ * - onDefend:  se ofrece al ser atacada, después de ver el d6 (CD 3).
  */
-export type AbilityTiming =
-  | 'passive'
-  | 'preAttack'
-  | 'onRoll6'
-  | 'onKill'
-  | 'onDefend'
-  | 'active';
+export type AbilityTiming = 'passive' | 'active' | 'onDefend';
 
 export type AbilityEffect =
+  /** Bonos de daño condicionados por la tirada. */
   | { type: 'bonusDamageIfRoll'; rolls: number[]; amount: number }
   | { type: 'bonusDamageVsElement'; element: Element; amount: number }
   | { type: 'minRollVsElement'; element: Element; min: number }
-  | { type: 'blockDamage'; amount: number; preventOverflow?: boolean }
-  | { type: 'blockAllDamage'; preventOverflow?: boolean }
-  | { type: 'heal'; amount: number; target: 'ally' | 'player' | 'allyOrPlayer' }
-  | { type: 'modifyAtk'; amount: number; target: 'attacker' | 'defender' }
-  | { type: 'modifyNextRoll'; amount: number }
-  | { type: 'forceRerollIfRoll'; rolls: number[] }
-  | { type: 'directDamageOnKill'; amount: number }
-  | { type: 'directDamageOnRoll'; roll: number; amount: number }
+  /** Contraataque. */
   | { type: 'bonusCounterIfSurvived'; amount: number }
   | { type: 'bonusCounterDamage'; amount: number }
-  | { type: 'preventOverflow' }
-  | { type: 'untargetableFirst' };
+  | { type: 'modifyNextRoll'; amount: number }
+  /** Defensa pasiva / activa. */
+  | { type: 'damageReduction'; amount: number }
+  | { type: 'blockDamage'; amount: number }
+  | { type: 'blockAllDamage' }
+  | { type: 'forceRerollIfRoll'; rolls: number[] }
+  /** Soporte. */
+  | { type: 'heal'; amount: number; target: 'self' | 'ally' }
+  | { type: 'modifyAtk'; amount: number; target: 'self' | 'defender' }
+  | { type: 'directCardDamage'; amount: number }
+  /** Pasivas nuevas. */
+  | { type: 'regen'; amount: number }
+  | { type: 'bonusDamageIfLowHp'; amount: number }
+  | { type: 'lifesteal'; amount: number }
+  | { type: 'untargetableWhileAlly' };
 
 export interface CardAbility {
   name: string;
@@ -67,39 +67,43 @@ export interface CardDefinition {
   id: string;
   name: string;
   element: Element;
-  /** Valoración 1-5. */
+  /** Valoración 1-5 para la iniciativa. */
   val: number;
   /** Vida maxima. */
   hp: number;
-  /** Ataque base. El catálogo oficial no lo lista: se deduce de la tabla de daño. */
+  /** Ataque base (2-7; la especial 10). */
   atk: number;
-  /** Daño para d6 = 1, 2, 3, 4, 5, 6. Tabla exacta del reglamento. */
+  /** Daño para d6 = 1..6, derivado del ATQ. */
   damage: readonly [number, number, number, number, number, number];
-  /** Contraataque fijo (50% del ATQ base redondeado hacia arriba). */
+  /** Contraataque fijo (ceil(ATQ / 2)). */
   ca: number;
-  ability: CardAbility;
+  /** Pasiva de la carta. La especial arcoíris no tiene. */
+  passive: CardAbility | null;
+  /** Habilidad manual CD 3, si la carta la tiene. */
+  active: CardAbility | null;
 }
 
 /**
  * Instancia concreta de una carta dentro de una partida.
- * Se clona en cada accion, por lo que el motor no muta el estado anterior.
+ * La definición generada vive en la propia instancia: ya no hay catálogo fijo.
  */
 export interface CardInstance {
   instanceId: string;
-  cardId: string;
+  definition: CardDefinition;
   currentHp: number;
   maxHp: number;
   /** 0 = habilidad disponible. */
   cooldownRemaining: number;
-  /** Modificador temporal de ATQ (se limpia al cerrar la ronda). */
+  /** Modificador temporal de ATQ (se limpia al cerrar el turno). */
   atkModifier: number;
-  /** Modificador para el próximo d6 de ataque de esta carta (Marea). */
+  /** Modificador para el próximo d6 de ataque de esta carta. */
   nextRollModifier: number;
-  attackedThisRound: boolean;
-  /** Numero de ataques recibidos en la ronda (para "primer ataque"). */
-  attacksReceivedThisRound: number;
-  abilityUsedThisRound: boolean;
-  survivedAttackThisRound: boolean;
-  /** Solo tiene sentido para cartas desplegadas: boca abajo hasta la revelación. */
+  /** Ya atacó en este turno y queda agotada hasta el siguiente. */
+  actedThisTurn: boolean;
+  /** Numero de ataques recibidos en el turno actual. */
+  attacksReceived: number;
+  /** Sobrevivió al último ataque recibido (para contraataques). */
+  survivedAttack: boolean;
+  /** Boca abajo durante la preparación. */
   revealed: boolean;
 }

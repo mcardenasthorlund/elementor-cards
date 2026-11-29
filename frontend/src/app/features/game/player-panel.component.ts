@@ -1,7 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import type { GamePhase, PlayerId } from '@shared/models/game-state.model';
-import { getCardDefinition } from '@shared/data/cards.catalog';
 import { ElementalCardComponent } from '../../shared/components/elemental-card.component';
 
 /** Datos comunes del modo local (PlayerState) y online (PlayerView). */
@@ -9,13 +8,11 @@ export interface PlayerPanelData {
   id: PlayerId;
   name: string;
   hp: number;
-  hand: CardInstance[];
-  handCount?: number;
-  activeDeck?: CardInstance[];
-  activeDeckCount?: number;
-  usedDeck?: CardInstance[];
-  usedDeckCount?: number;
+  maxHp?: number;
   field: CardInstance[];
+  deck?: CardInstance[];
+  deckCount?: number;
+  activeUsedThisTurn?: boolean;
 }
 
 @Component({
@@ -25,8 +22,8 @@ export interface PlayerPanelData {
   template: `
     <section
       class="glass rounded-2xl px-3 py-2.5 transition"
-      [class.ring-1]="isCurrent() && phase() === 'COMBAT'"
-      [class.ring-cyan-300]="isCurrent() && phase() === 'COMBAT'"
+      [class.ring-1]="isCurrent() && phase() === 'PLAY'"
+      [class.ring-cyan-300]="isCurrent() && phase() === 'PLAY'"
       [attr.data-player-panel]="player().id"
     >
       <div class="flex items-center justify-between gap-2">
@@ -42,21 +39,19 @@ export interface PlayerPanelData {
           <div class="min-w-0">
             <h2 class="truncate text-sm font-black text-white">{{ player().name }}</h2>
             <div class="flex flex-wrap items-center gap-1 text-[9px] font-semibold text-slate-400">
-              <span>Mano {{ handCount() }}</span>
+              <span>Mazo {{ deckCount() }}</span>
               <span class="text-slate-600">·</span>
-              <span>Mazo {{ activeDeckCount() }}</span>
-              <span class="text-slate-600">·</span>
-              <span>Usadas {{ usedDeckCount() }}</span>
+              <span>Campo {{ player().field.length }}/3</span>
             </div>
           </div>
         </div>
         <div class="flex items-center gap-2">
           @if (hasInitiative()) {
-            <span class="rounded-full border border-cyan-300/30 bg-cyan-400/10 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-cyan-200">
+            <span class="hidden rounded-full border border-cyan-300/30 bg-cyan-400/10 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-cyan-200 sm:inline">
               Iniciativa
             </span>
           }
-          @if (isCurrent() && phase() === 'COMBAT') {
+          @if (isCurrent() && phase() === 'PLAY') {
             <span class="animate-pulse rounded-full bg-cyan-300 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950">
               Turno
             </span>
@@ -64,7 +59,7 @@ export interface PlayerPanelData {
           <div class="text-right" [attr.data-player-hp]="player().id">
             <div class="text-[8px] uppercase tracking-widest text-slate-500">Vida</div>
             <div class="text-lg font-black leading-none" [style.color]="hpColor()">
-              {{ player().hp }}<span class="text-[9px] text-slate-500">/30</span>
+              {{ player().hp }}<span class="text-[9px] text-slate-500">/{{ maxHp() }}</span>
             </div>
           </div>
         </div>
@@ -84,8 +79,8 @@ export interface PlayerPanelData {
             <app-elemental-card
               [card]="card"
               [selectable]="isSelectable(card)"
-              [selected]="selectedAttackerId() === card.instanceId"
-              [highlight]="controllable() && isCurrent() && phase() === 'COMBAT' && !pending() && card.currentHp > 0 && !card.attackedThisRound"
+              [selected]="selectedIds().has(card.instanceId)"
+              [highlight]="isHighlighted(card)"
               (cardClick)="fieldCardClick.emit(card)"
               (inspect)="inspect.emit($event)"
             />
@@ -99,7 +94,7 @@ export interface PlayerPanelData {
         }
       </div>
 
-      @if (showAbilities() && phase() === 'COMBAT' && !pending() && activeCards().length > 0) {
+      @if (showAbilities() && phase() === 'PLAY' && !pending() && activeCards().length > 0) {
         <div class="mt-1.5 flex flex-wrap justify-center gap-1.5">
           @for (card of activeCards(); track card.instanceId) {
             <button
@@ -107,7 +102,7 @@ export interface PlayerPanelData {
               class="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold text-emerald-200 transition hover:bg-emerald-400/20"
               (click)="useAbility.emit(card)"
             >
-              {{ abilityName(card) }} · {{ cardName(card) }}
+              {{ abilityName(card) }} · {{ card.definition.name }}
             </button>
           }
         </div>
@@ -119,25 +114,25 @@ export class PlayerPanelComponent {
   readonly player = input.required<PlayerPanelData>();
   readonly isCurrent = input(false);
   readonly hasInitiative = input(false);
-  readonly currentAttackerId = input<PlayerId | null>(null);
   readonly selectedAttackerId = input<string | null>(null);
+  readonly selectedIds = input<ReadonlySet<string>>(new Set<string>());
   readonly pending = input(false);
   readonly phase = input<GamePhase>('PREPARE');
   readonly targetableIds = input<ReadonlySet<string>>(new Set<string>());
   readonly showAbilities = input(true);
   readonly controllable = input(true);
+  readonly swapMode = input(false);
 
   readonly fieldCardClick = output<CardInstance>();
   readonly useAbility = output<CardInstance>();
   readonly inspect = output<CardInstance>();
 
-  readonly hpPercent = computed(() => Math.max(0, Math.min(100, (this.player().hp / 30) * 100)));
-  readonly handCount = computed(() => this.player().handCount ?? this.player().hand.length);
-  readonly activeDeckCount = computed(
-    () => this.player().activeDeckCount ?? this.player().activeDeck?.length ?? 0,
+  readonly maxHp = computed(() => this.player().maxHp ?? 10);
+  readonly hpPercent = computed(() =>
+    Math.max(0, Math.min(100, (this.player().hp / this.maxHp()) * 100)),
   );
-  readonly usedDeckCount = computed(
-    () => this.player().usedDeckCount ?? this.player().usedDeck?.length ?? 0,
+  readonly deckCount = computed(
+    () => this.player().deckCount ?? this.player().deck?.length ?? 0,
   );
   readonly hpColor = computed(() => {
     const pct = this.hpPercent();
@@ -150,27 +145,36 @@ export class PlayerPanelComponent {
     this.player().id === 'P1' ? 'rgba(103,232,249,.12)' : 'rgba(196,181,253,.12)',
   );
 
-  readonly activeCards = computed(() =>
-    this.player().field.filter((card) => {
-      if (card.currentHp <= 0 || card.cooldownRemaining > 0 || card.abilityUsedThisRound) return false;
-      return getCardDefinition(card.cardId).ability.timing === 'active';
-    }),
-  );
+  readonly activeCards = computed(() => {
+    if (this.player().activeUsedThisTurn) return [];
+    return this.player().field.filter(
+      (card) =>
+        card.currentHp > 0 &&
+        card.cooldownRemaining === 0 &&
+        card.definition.active?.timing === 'active',
+    );
+  });
 
   isSelectable(card: CardInstance): boolean {
-    if (this.pending() || this.phase() !== 'COMBAT') return false;
+    if (this.pending() || this.phase() !== 'PLAY') return false;
     if (card.currentHp <= 0) return false;
-    if (this.player().id === this.currentAttackerId()) {
-      return this.controllable() && !card.attackedThisRound;
+    if (this.swapMode()) return this.controllable() && this.isCurrent();
+    if (this.isCurrent()) {
+      return this.controllable() && !card.actedThisTurn;
     }
     return this.targetableIds().has(card.instanceId);
   }
 
-  protected cardName(card: CardInstance): string {
-    return getCardDefinition(card.cardId).name;
+  isHighlighted(card: CardInstance): boolean {
+    if (!this.controllable() || !this.isCurrent() || this.phase() !== 'PLAY' || this.pending()) {
+      return false;
+    }
+    if (card.currentHp <= 0) return false;
+    if (this.swapMode()) return true;
+    return !card.actedThisTurn;
   }
 
   protected abilityName(card: CardInstance): string {
-    return getCardDefinition(card.cardId).ability.name;
+    return card.definition.active?.name ?? '';
   }
 }

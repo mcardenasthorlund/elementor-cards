@@ -26,7 +26,7 @@ import type { LogEntry } from '@shared/models/game-state.model';
           <div class="rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-2" [ngClass]="rowClass(entry)">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[9px] font-bold uppercase tracking-wider text-slate-500">
-                Ronda {{ entry.round }} · {{ kindLabel(entry) }}
+                Turno {{ entry.turn }} · {{ kindLabel(entry) }}
               </span>
               @if (entry.value !== undefined) {
                 <span class="rounded-full bg-white/5 px-1.5 py-0.5 text-[9px] font-bold text-slate-300">
@@ -71,7 +71,8 @@ export class CombatLogComponent {
       heal: 'Curación',
       ability: 'Habilidad',
       death: 'Derrota',
-      round: 'Ronda',
+      turn: 'Turno',
+      swap: 'Cambio',
       game: 'Partida',
     };
     return labels[entry.kind] ?? entry.kind;

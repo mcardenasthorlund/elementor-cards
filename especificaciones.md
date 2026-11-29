@@ -2,6 +2,8 @@
 
 Este documento define la arquitectura, el stack tecnológico, los modelos de datos, el flujo de estados y los requisitos de implementación para construir la aplicación web, PWA y móvil de **Elemental Cards**.
 
+> **Nota de versión:** este documento conserva la especificación original. El MVP actual usa el **modo tablero sin rondas**, mazos de 20 cartas aleatorias, 10 puntos de vida y carta especial arcoíris. La fuente de verdad vigente es `README.md`.
+
 > **Nota sobre las reglas de negocio:** Las reglas detalladas de combate, tiradas de dado, contraataques, enfriamientos (`CD 3`) y el catálogo de las 20 cartas elementales se encuentran en el documento `reglamento_elemental_cards.md`. El agente de código debe implementar exactamente dicha lógica sin alterar sus fórmulas ni valores.
 
 ---

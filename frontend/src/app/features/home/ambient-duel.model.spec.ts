@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_IDS } from '@shared/index';
-import { createAmbientDuel } from './ambient-duel.model';
+import { AMBIENT_CARDS, createAmbientDuel } from './ambient-duel.model';
 
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
@@ -17,8 +16,8 @@ describe('createAmbientDuel', () => {
 
       expect(duel.attacker.side).not.toBe(duel.target.side);
       expect(duel.attacker.cardId).not.toBe(duel.target.cardId);
-      expect(CARD_IDS).toContain(duel.attacker.cardId);
-      expect(CARD_IDS).toContain(duel.target.cardId);
+      expect(AMBIENT_CARDS.map((card) => card.cardId)).toContain(duel.attacker.cardId);
+      expect(AMBIENT_CARDS.map((card) => card.cardId)).toContain(duel.target.cardId);
 
       for (const card of [duel.attacker, duel.target]) {
         expect(card.x).toBeGreaterThanOrEqual(0);

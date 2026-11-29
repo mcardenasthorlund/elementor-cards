@@ -10,15 +10,14 @@ import {
   activateActiveAbility,
   createGame,
   declareAttack,
-  deploy,
   getAttackPrompt,
-  mulligan,
-  nextRound,
+  prepare,
   resolveReroll,
   respondToPrompt,
   rollAttack,
   rollCounter,
   rollInitiative,
+  swapCards,
 } from '@shared/index';
 import type { DicePurpose } from '../shared/components/dice-roller.component';
 import { buildBattleFx, type BattleFx, type BattleFxKind } from './battle-fx';
@@ -49,7 +48,8 @@ export class LocalGameService {
     return state ? getAttackPrompt(state) : null;
   });
 
-  readonly isMyTurn = computed(() => this.state()?.phase === 'COMBAT');
+  readonly isMyTurn = computed(() => this.state()?.phase === 'PLAY');
+  readonly activePlayer = computed(() => this.state()?.activePlayer ?? null);
 
   private diceSeq = 0;
   private fxSeq = 0;
@@ -76,30 +76,28 @@ export class LocalGameService {
     this.lastEvents.set([]);
   }
 
-  mulligan(playerId: PlayerId, instanceIds: string[]): void {
-    this.run(() => mulligan(this.requireState(), playerId, instanceIds));
+  prepare(playerId: PlayerId, instanceIds: string[]): void {
+    this.run(() => prepare(this.requireState(), playerId, instanceIds));
   }
 
-  skipMulligan(playerId: PlayerId): void {
-    this.run(() => mulligan(this.requireState(), playerId, []));
-  }
-
-  deploy(playerId: PlayerId, instanceIds: string[]): void {
-    this.run(() => deploy(this.requireState(), playerId, instanceIds));
+  swap(instanceIds: string[]): void {
+    const state = this.requireState();
+    const active = state.activePlayer;
+    if (!active) return;
+    this.run(() => swapCards(state, active, instanceIds));
   }
 
   rollInitiative(): void {
     this.run(() => rollInitiative(this.requireState()));
   }
 
-  attack(attackerInstanceId: string, targetInstanceId: string | null): void {
+  attack(attackerInstanceId: string, targetInstanceId: string): void {
     this.run(() => declareAttack(this.requireState(), attackerInstanceId, targetInstanceId));
   }
 
   respond(accept: boolean): void {
     const state = this.requireState();
-    const kind: BattleFxKind = state.pendingAttack?.stage === 'ON_KILL' ? 'direct' : 'attack';
-    this.run(() => respondToPrompt(state, accept), kind);
+    this.run(() => respondToPrompt(state, accept), 'attack');
   }
 
   rollCurrent(): void {
@@ -111,12 +109,11 @@ export class LocalGameService {
     else this.run(() => respondToPrompt(state, true), 'attack');
   }
 
-  nextRound(): void {
-    this.run(() => nextRound(this.requireState()));
-  }
-
   activateAbility(instanceId: string, target: AbilityTarget): void {
-    this.run(() => activateActiveAbility(this.requireState(), instanceId, target));
+    const state = this.requireState();
+    const active = state.activePlayer;
+    if (!active) return;
+    this.run(() => activateActiveAbility(state, active, instanceId, target));
   }
 
   clearError(): void {

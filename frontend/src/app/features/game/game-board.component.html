@@ -5,9 +5,7 @@
     <main class="app-shell">
       <app-preparation
         [player]="s.players[preparing()]"
-        (mulligan)="onMulligan($event)"
-        (skipMulligan)="onSkipMulligan()"
-        (deploy)="onDeploy($event)"
+        (prepare)="onPrepare($event)"
       />
     </main>
   } @else {
@@ -23,7 +21,7 @@
           </button>
           <div class="text-center">
             <div class="text-[9px] font-bold uppercase tracking-[0.24em] text-slate-500">
-              Ronda {{ s.round }}
+              Turno {{ s.turnNumber }}
             </div>
             <div class="text-sm font-black leading-tight text-white">{{ phaseLabel() }}</div>
           </div>
@@ -48,8 +46,8 @@
           @if (s.initiativeWinner) {
             <span>Iniciativa: <b class="text-slate-200">{{ playerName(s.initiativeWinner) }}</b></span>
           }
-          @if (s.currentAttacker) {
-            <span class="text-cyan-300">Turno de <b>{{ playerName(s.currentAttacker) }}</b></span>
+          @if (s.activePlayer) {
+            <span class="text-cyan-300">Turno de <b>{{ playerName(s.activePlayer) }}</b></span>
           }
         </div>
       </header>
@@ -57,13 +55,16 @@
       <div class="mt-2 grid gap-2">
         <app-player-panel
           [player]="s.players.P2"
-          [isCurrent]="s.currentAttacker === 'P2'"
+          [isCurrent]="s.activePlayer === 'P2'"
           [hasInitiative]="s.initiativeWinner === 'P2'"
-          [currentAttackerId]="s.currentAttacker"
           [selectedAttackerId]="selectedId()"
+          [selectedIds]="selectedSwap()"
           [pending]="!!s.pendingAttack"
           [phase]="s.phase"
           [targetableIds]="targetableIds()"
+          [showAbilities]="s.activePlayer === 'P2'"
+          [controllable]="s.activePlayer === 'P2'"
+          [swapMode]="swapMode()"
           (fieldCardClick)="onFieldCardClick('P2', $event)"
           (useAbility)="openPicker('P2', $event)"
           (inspect)="inspectCard.set($event)"
@@ -74,7 +75,7 @@
             <div class="fade-in py-3 text-center">
               <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Impacto</div>
               <p class="mt-1 text-sm font-black text-white">Resolviendo ataque…</p>
-              <p class="mt-1 text-[10px] text-slate-500">La vida se actualizará al terminar la explosión.</p>
+              <p class="mt-1 text-[10px] text-slate-500">La mesa se actualizará al terminar la explosión.</p>
             </div>
           } @else if (s.phase === 'INITIATIVE_TIE') {
             <div class="fade-in text-center">
@@ -93,7 +94,7 @@
                 </div>
               </div>
               <p class="mx-auto mt-2 max-w-xs text-[11px] leading-snug text-slate-400">
-                Un d6 decide la iniciativa: par para {{ s.players.P1.name }}, impar para
+                Un d6 decide quién empieza: par para {{ s.players.P1.name }}, impar para
                 {{ s.players.P2.name }}.
               </p>
               <button
@@ -150,7 +151,7 @@
                 <div class="fade-in rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-[9px] font-bold uppercase tracking-[0.2em] text-violet-300">
-                      {{ p.kind === 'defense' ? 'Defensa' : 'Habilidad' }} · {{ playerName(p.playerId) }}
+                      Defensa · {{ playerName(p.playerId) }}
                     </span>
                     <span class="rounded-full bg-white/5 px-2 py-0.5 text-[9px] font-bold text-slate-400">
                       CD 3
@@ -165,7 +166,7 @@
                       class="flex-1 rounded-lg bg-emerald-300 px-3 py-2 text-[11px] font-black text-slate-950 transition hover:bg-emerald-200"
                       (click)="respond(true)"
                     >
-                      Activar habilidad
+                      Activar defensa
                     </button>
                     <button
                       type="button"
@@ -177,44 +178,66 @@
                   </div>
                 </div>
               }
+            } @else if (swapMode()) {
+              <div class="fade-in text-center">
+                <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">Cambio de cartas</div>
+                <p class="mt-1 text-xs text-slate-300">
+                  Selecciona 1-3 cartas de tu mesa. Se barajan y robas la misma cantidad.
+                </p>
+                <p class="mt-1 text-[10px] text-slate-500">Seleccionadas: {{ selectedSwap().size }}/3</p>
+                <div class="mt-2 flex justify-center gap-2">
+                  <button
+                    type="button"
+                    class="rounded-xl bg-amber-300 px-5 py-2.5 text-xs font-black text-slate-950 transition hover:bg-amber-200 disabled:opacity-40"
+                    [disabled]="selectedSwap().size === 0 || selectedSwap().size > 3"
+                    (click)="confirmSwap()"
+                  >
+                    Confirmar cambio
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-slate-300"
+                    (click)="cancelSwap()"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
             } @else if (selectedAttacker(); as atk) {
               <div class="fade-in text-center">
                 <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Atacante seleccionado</div>
                 <div class="mt-1 text-sm font-black text-white">{{ cardName(atk) }}</div>
                 <p class="mt-1 text-[11px] text-slate-400">
-                  @if (canDirectAttack()) {
-                    El rival no tiene cartas vivas. Ataca directamente.
-                  } @else {
-                    Toca una carta rival para atacar. Las cartas marcadas son objetivos validos.
-                  }
+                  Toca una carta rival para atacar. Las cartas marcadas son objetivos válidos.
                 </p>
-                @if (canDirectAttack()) {
+              </div>
+            } @else if (s.phase === 'PLAY') {
+              <div class="fade-in text-center">
+                <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">
+                  {{ s.activePlayer ? playerName(s.activePlayer) : '' }}
+                </div>
+                <p class="mt-1 text-xs text-slate-300">
+                  Elige una carta para atacar o cambia cartas de tu mesa.
+                </p>
+                <div class="mt-2 flex flex-wrap justify-center gap-2">
+                  <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[10px] font-bold text-slate-300">
+                    Toca una carta para atacar
+                  </span>
                   <button
                     type="button"
-                    class="mt-2 rounded-xl bg-rose-300 px-5 py-2.5 text-xs font-black text-slate-950 transition hover:bg-rose-200 active:scale-[0.98]"
-                    (click)="attackDirectly()"
+                    class="rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1.5 text-[10px] font-bold text-amber-200 transition hover:bg-amber-400/20"
+                    (click)="toggleSwapMode()"
                   >
-                    Atacar a {{ playerName(opponent(s.currentAttacker)) }}
+                    Cambiar cartas
                   </button>
-                }
-              </div>
-            } @else if (s.phase === 'COMBAT') {
-              <div class="fade-in text-center">
-                <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">Combate alterno</div>
-                <p class="mt-1 text-xs text-slate-300">
-                  @if (s.currentAttacker) {
-                    {{ playerName(s.currentAttacker) }}, selecciona una de tus cartas para atacar.
-                  } @else {
-                    Resolviendo combate...
-                  }
-                </p>
+                </div>
                 <p class="mt-1 text-[10px] text-slate-500">
-                  Cada carta ataca una vez por ronda. Elige atacante y después objetivo.
+                  Una carta ataca una vez por turno. Al atacar queda agotada hasta tu próximo turno.
                 </p>
               </div>
             } @else {
               <div class="text-center">
-                <p class="text-xs text-slate-400">Ronda terminada. Las cartas vuelven al mazo de usadas.</p>
+                <p class="text-xs text-slate-400">Resolviendo la partida…</p>
               </div>
             }
           }
@@ -226,13 +249,16 @@
 
         <app-player-panel
           [player]="s.players.P1"
-          [isCurrent]="s.currentAttacker === 'P1'"
+          [isCurrent]="s.activePlayer === 'P1'"
           [hasInitiative]="s.initiativeWinner === 'P1'"
-          [currentAttackerId]="s.currentAttacker"
           [selectedAttackerId]="selectedId()"
+          [selectedIds]="selectedSwap()"
           [pending]="!!s.pendingAttack"
           [phase]="s.phase"
           [targetableIds]="targetableIds()"
+          [showAbilities]="s.activePlayer === 'P1'"
+          [controllable]="s.activePlayer === 'P1'"
+          [swapMode]="swapMode()"
           (fieldCardClick)="onFieldCardClick('P1', $event)"
           (useAbility)="openPicker('P1', $event)"
           (inspect)="inspectCard.set($event)"
@@ -240,64 +266,25 @@
       </div>
     </main>
 
-    @if (s.phase === 'ROUND_END') {
-      <div class="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-        <div class="glass fade-in w-full max-w-md rounded-3xl p-5 text-center">
-          <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-cyan-300">Ronda {{ s.round }} completada</p>
-          <h2 class="mt-1 text-2xl font-black text-white">Fin de la ronda</h2>
-          <div class="mt-4 grid grid-cols-2 gap-2">
-            <div class="glass-soft rounded-2xl p-3">
-              <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ s.players.P1.name }}</div>
-              <div class="text-xl font-black text-emerald-300">{{ s.players.P1.hp }}<span class="text-[10px] text-slate-500">/30</span></div>
-            </div>
-            <div class="glass-soft rounded-2xl p-3">
-              <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ s.players.P2.name }}</div>
-              <div class="text-xl font-black text-emerald-300">{{ s.players.P2.hp }}<span class="text-[10px] text-slate-500">/30</span></div>
-            </div>
-          </div>
-          <p class="mx-auto mt-3 max-w-xs text-[11px] leading-snug text-slate-400">
-            Las cartas jugadas pasan al mazo de usadas con la vida restaurada. El CD 3 solo empieza a bajar
-            cuando están en el mazo activo.
-          </p>
-          <div class="mt-4 flex gap-2">
-            <button
-              type="button"
-              class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300"
-              (click)="logOpen.set(true)"
-            >
-              Ver registro
-            </button>
-            <button
-              type="button"
-              class="flex-1 rounded-xl bg-cyan-300 px-3 py-2.5 text-xs font-black text-slate-950 transition hover:bg-cyan-200"
-              (click)="nextRound()"
-            >
-              Siguiente ronda
-            </button>
-          </div>
-        </div>
-      </div>
-    }
-
     @if (s.phase === 'GAME_OVER') {
       <div class="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
         <div class="glass fade-in w-full max-w-md rounded-3xl p-6 text-center">
           <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-300">Partida finalizada</p>
           @if (s.winner === 'draw') {
             <h2 class="mt-2 text-4xl font-black text-white">Empate</h2>
-            <p class="mt-2 text-sm text-slate-400">Ambos invocadores han caido al mismo tiempo.</p>
+            <p class="mt-2 text-sm text-slate-400">Ambos invocadores han caído al mismo tiempo.</p>
           } @else {
             <h2 class="mt-2 text-4xl font-black text-white">{{ winnerName() }}</h2>
-            <p class="mt-2 text-sm text-slate-400">ha reducido a 0 la vida del rival.</p>
+            <p class="mt-2 text-sm text-slate-400">ha dejado al rival sin vida.</p>
           }
           <div class="mt-4 grid grid-cols-2 gap-2">
             <div class="glass-soft rounded-2xl p-3">
               <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ s.players.P1.name }}</div>
-              <div class="text-lg font-black text-emerald-300">{{ s.players.P1.hp }}/30</div>
+              <div class="text-lg font-black text-emerald-300">{{ s.players.P1.hp }}/10</div>
             </div>
             <div class="glass-soft rounded-2xl p-3">
               <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ s.players.P2.name }}</div>
-              <div class="text-lg font-black text-emerald-300">{{ s.players.P2.hp }}/30</div>
+              <div class="text-lg font-black text-emerald-300">{{ s.players.P2.hp }}/10</div>
             </div>
           </div>
           <div class="mt-4 flex flex-col gap-2">
@@ -352,34 +339,23 @@
   <div class="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" (click)="closePicker()">
     <div class="glass fade-in w-full max-w-sm rounded-3xl p-5" (click)="$event.stopPropagation()">
       <p class="text-[10px] font-bold uppercase tracking-[0.26em] text-emerald-300">Habilidad activa</p>
-      <h2 class="mt-1 text-lg font-black text-white">{{ data.definition.ability.name }}</h2>
-      <p class="text-xs text-slate-400">{{ data.definition.name }} · CD 3</p>
-      <p class="mt-2 text-[11px] leading-snug text-slate-400">{{ data.definition.ability.text }}</p>
+      <h2 class="mt-1 text-lg font-black text-white">{{ data.ability.name }}</h2>
+      <p class="text-xs text-slate-400">{{ data.card.definition.name }} · CD 3</p>
+      <p class="mt-2 text-[11px] leading-snug text-slate-400">{{ data.ability.text }}</p>
 
       <div class="mt-4 space-y-2">
-        @if (data.ownerHp < 30) {
+        @for (option of data.targets; track option.label) {
           <button
             type="button"
             class="w-full rounded-xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2.5 text-left text-xs font-bold text-emerald-200 transition hover:bg-emerald-400/20"
-            (click)="activateFromPicker({ kind: 'player' })"
+            (click)="activateFromPicker(option.target)"
           >
-            Curar a {{ data.ownerName }} · {{ data.ownerHp }}/30
-          </button>
-        }
-        @for (ally of data.allies; track ally.instanceId) {
-          <button
-            type="button"
-            class="w-full rounded-xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2.5 text-left text-xs font-bold text-emerald-200 transition hover:bg-emerald-400/20"
-            (click)="activateFromPicker({ kind: 'card', instanceId: ally.instanceId })"
-          >
-            Curar {{ cardName(ally) }} · {{ ally.currentHp }}/{{ ally.maxHp }}
+            {{ option.label }}
           </button>
         } @empty {
-          @if (data.ownerHp >= 30) {
-            <p class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-center text-[11px] text-slate-500">
-              No hay objetivos heridos.
-            </p>
-          }
+          <p class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-center text-[11px] text-slate-500">
+            No hay objetivos válidos para esta habilidad.
+          </p>
         }
       </div>
 

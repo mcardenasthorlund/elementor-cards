@@ -1,59 +1,95 @@
-import { expect } from 'vitest';
-import type { CardInstance } from '../src/models/card.model';
+import { caForAtk, damageTableForAtk } from '../src/engine/damage';
+import { createGame } from '../src/engine/game-engine';
+import type {
+  CardAbility,
+  CardDefinition,
+  CardInstance,
+  Element,
+} from '../src/models/card.model';
 import type { GameState, PlayerId } from '../src/models/game-state.model';
-import {
-  createCardInstance,
-  createGame,
-  declareAttack,
-  respondPreAttack,
-  rollAttack,
-  type ActionResult,
-} from '../src/index';
 
-export function makeCard(cardId: string, playerId: PlayerId): CardInstance {
-  const card = createCardInstance(cardId, playerId);
-  card.revealed = true;
-  return card;
+let counter = 0;
+
+export interface MakeCardOptions {
+  playerId?: PlayerId;
+  name?: string;
+  element?: Element;
+  hp?: number;
+  atk?: number;
+  val?: number;
+  passive?: CardAbility | null;
+  active?: CardAbility | null;
+  instanceId?: string;
 }
 
-export function setupCombat(
-  p1Cards: string[],
-  p2Cards: string[],
-  first: PlayerId = 'P1',
+export function makeCard(options: MakeCardOptions = {}): CardInstance {
+  counter += 1;
+  const atk = options.atk ?? 4;
+  const hp = options.hp ?? 6;
+  const definition: CardDefinition = {
+    id: `test-${counter}`,
+    name: options.name ?? `Carta ${counter}`,
+    element: options.element ?? 'rayo',
+    val: options.val ?? 3,
+    hp,
+    atk,
+    damage: damageTableForAtk(atk),
+    ca: caForAtk(atk),
+    passive: options.passive ?? null,
+    active: options.active ?? null,
+  };
+  return {
+    instanceId: options.instanceId ?? `${options.playerId ?? 'P1'}-${counter}`,
+    definition,
+    currentHp: hp,
+    maxHp: hp,
+    cooldownRemaining: 0,
+    atkModifier: 0,
+    nextRollModifier: 0,
+    actedThisTurn: false,
+    attacksReceived: 0,
+    survivedAttack: false,
+    revealed: true,
+  };
+}
+
+export function makeBattleState(
+  p1Cards: CardInstance[],
+  p2Cards: CardInstance[],
+  active: PlayerId = 'P1',
 ): GameState {
-  const state = createGame({ seed: 1, p1Name: 'Jugador 1', p2Name: 'Jugador 2' });
-  state.phase = 'COMBAT';
-  state.round = 1;
-  state.currentAttacker = first;
-  state.initiativeWinner = first;
-  state.players.P1.hand = [];
-  state.players.P2.hand = [];
-  state.players.P1.activeDeck = [];
-  state.players.P2.activeDeck = [];
-  state.players.P1.usedDeck = [];
-  state.players.P2.usedDeck = [];
-  state.players.P1.field = p1Cards.map((cardId) => makeCard(cardId, 'P1'));
-  state.players.P2.field = p2Cards.map((cardId) => makeCard(cardId, 'P2'));
+  const state = createGame({ seed: 12345 });
+  state.phase = 'PLAY';
+  state.activePlayer = active;
+  state.initiativeWinner = active;
+  state.turnNumber = 1;
   state.pendingAttack = null;
+  state.winner = null;
+  state.players.P1.hp = 10;
+  state.players.P2.hp = 10;
+  state.players.P1.field = p1Cards;
+  state.players.P2.field = p2Cards;
+  state.players.P1.deck = [
+    makeCard({ playerId: 'P1', name: 'Reserva P1 A' }),
+    makeCard({ playerId: 'P1', name: 'Reserva P1 B' }),
+    makeCard({ playerId: 'P1', name: 'Reserva P1 C' }),
+  ];
+  state.players.P2.deck = [
+    makeCard({ playerId: 'P2', name: 'Reserva P2 A' }),
+    makeCard({ playerId: 'P2', name: 'Reserva P2 B' }),
+    makeCard({ playerId: 'P2', name: 'Reserva P2 C' }),
+  ];
   return state;
 }
 
-export function attackAndRoll(
-  state: GameState,
-  attackerId: string,
-  targetId: string | null,
-  roll: number,
-): ActionResult {
-  let result = declareAttack(state, attackerId, targetId);
-  if (result.state.pendingAttack?.stage === 'PRE_ATTACK') {
-    result = respondPreAttack(result.state, false);
-  }
-  expect(result.state.pendingAttack?.stage).toBe('ROLL');
-  return rollAttack(result.state, roll);
+export function passive(effects: CardAbility['effects'], name = 'Pasiva de prueba'): CardAbility {
+  return { name, text: name, timing: 'passive', cooldown: 0, effects };
 }
 
-export function fieldId(state: GameState, playerId: PlayerId, index = 0): string {
-  const card = state.players[playerId].field[index];
-  expect(card).toBeDefined();
-  return card!.instanceId;
+export function active(
+  effects: CardAbility['effects'],
+  timing: 'active' | 'onDefend' = 'active',
+  name = 'Activa de prueba',
+): CardAbility {
+  return { name, text: name, timing, cooldown: 3, effects };
 }
