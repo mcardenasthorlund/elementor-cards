@@ -2,6 +2,7 @@
 node_modules/
 
 # Builds
+frontend/public/ngsw-worker.js
 dist/
 frontend/dist/
 shared/dist/

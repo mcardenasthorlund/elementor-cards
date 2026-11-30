@@ -118,6 +118,16 @@ function allowedOrigins(): string[] {
 
 export function createElementalServer(options: ElementalServerOptions = {}): ElementalServer {
   const app = express();
+
+  // Sin cache HTTP: cada carga debe pedir la version desplegada al servidor.
+  // El service worker tampoco guarda respuestas en Cache Storage.
+  app.use((_request, response, next) => {
+    response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    response.setHeader('Pragma', 'no-cache');
+    response.setHeader('Expires', '0');
+    next();
+  });
+
   const origins = allowedOrigins();
   app.use(cors({ origin: origins, credentials: false }));
   app.use(express.json({ limit: '32kb' }));
@@ -133,7 +143,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         path.resolve(import.meta.dirname, '../../frontend/dist/frontend/browser'));
 
   if (publicDir && existsSync(publicDir)) {
-    app.use(express.static(publicDir));
+    app.use(express.static(publicDir, { cacheControl: false, etag: false, lastModified: false }));
     app.use((request, response, next) => {
       if (
         request.method !== 'GET' ||
@@ -143,7 +153,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         next();
         return;
       }
-      response.sendFile(path.join(publicDir, 'index.html'));
+      response.sendFile(path.join(publicDir, 'index.html'), { cacheControl: false });
     });
   }
 
