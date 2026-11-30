@@ -594,6 +594,171 @@ button {
   }
 }
 
+/* ---------- Fondo ambiental continuo ---------- */
+
+.ambient-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ambient-backdrop__aurora {
+  position: absolute;
+  border-radius: 999px;
+  opacity: 0.9;
+  will-change: transform;
+}
+
+.ambient-backdrop__aurora--cyan {
+  left: -25vmax;
+  top: -30vmax;
+  width: 75vmax;
+  height: 75vmax;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.15), transparent 62%);
+  animation: ambient-aurora-drift-a 26s ease-in-out infinite;
+}
+
+.ambient-backdrop__aurora--violet {
+  right: -22vmax;
+  bottom: -28vmax;
+  width: 62vmax;
+  height: 62vmax;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.14), transparent 62%);
+  animation: ambient-aurora-drift-b 32s ease-in-out infinite;
+}
+
+.ambient-backdrop__aurora--amber {
+  left: 30%;
+  top: 42%;
+  width: 46vmax;
+  height: 46vmax;
+  background: radial-gradient(circle, rgba(251, 146, 60, 0.09), transparent 64%);
+  animation: ambient-aurora-drift-c 22s ease-in-out infinite;
+}
+
+.ambient-backdrop__sweep {
+  position: absolute;
+  top: -25%;
+  left: -35%;
+  width: 24%;
+  height: 150%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(125, 211, 252, 0.06) 38%,
+    rgba(196, 181, 253, 0.1) 50%,
+    rgba(125, 211, 252, 0.06) 62%,
+    transparent
+  );
+  opacity: 0;
+  transform: translate3d(-60vw, 0, 0) rotate(14deg);
+  animation: ambient-backdrop-sweep 18s ease-in-out 5s infinite;
+}
+
+.ambient-backdrop__particles {
+  position: absolute;
+  inset: 0;
+}
+
+.ambient-backdrop__particle {
+  position: absolute;
+  border-radius: 999px;
+  opacity: 0;
+  animation-name: ambient-particle-rise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes ambient-aurora-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(5vw, 4vh, 0) scale(1.1);
+  }
+}
+
+@keyframes ambient-aurora-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-5vw, -5vh, 0) scale(0.96);
+  }
+}
+
+@keyframes ambient-aurora-drift-c {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.98);
+  }
+  50% {
+    transform: translate3d(-4vw, 5vh, 0) scale(1.08);
+  }
+}
+
+@keyframes ambient-backdrop-sweep {
+  0%,
+  72% {
+    opacity: 0;
+    transform: translate3d(-60vw, 0, 0) rotate(14deg);
+  }
+  78% {
+    opacity: 0.8;
+  }
+  92% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(150vw, 0, 0) rotate(14deg);
+  }
+}
+
+@keyframes ambient-particle-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.6);
+  }
+  12% {
+    opacity: var(--particle-opacity, 0.3);
+  }
+  70% {
+    opacity: var(--particle-opacity, 0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--particle-drift, 0), calc(-1 * var(--particle-rise, 24vh)), 0)
+      scale(1.1);
+  }
+}
+
+@media (max-width: 639px) {
+  .ambient-backdrop__particle:nth-child(n + 15) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-backdrop__aurora,
+  .ambient-backdrop__sweep,
+  .ambient-backdrop__particle {
+    animation: none !important;
+  }
+
+  .ambient-backdrop__sweep {
+    display: none;
+  }
+
+  .ambient-backdrop__particle {
+    opacity: var(--particle-opacity, 0.3);
+  }
+}
+
 /* ---------- Duelo ambiental de fondo ---------- */
 
 .ambient-duel {

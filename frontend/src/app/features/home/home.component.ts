@@ -3,13 +3,15 @@ import { Router } from '@angular/router';
 import { LocalGameService } from '../../core/local-game.service';
 import { OnlineGameService } from '../../core/online-game.service';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
+import { AmbientBackdropComponent } from './ambient-backdrop.component';
 import { AmbientDuelComponent } from './ambient-duel.component';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [AmbientDuelComponent, RulesModalComponent],
+  imports: [AmbientBackdropComponent, AmbientDuelComponent, RulesModalComponent],
   template: `
+    <app-ambient-backdrop />
     <app-ambient-duel />
     <main class="app-shell relative z-10 flex min-h-[100dvh] flex-col">
       <header class="flex items-center justify-between">
