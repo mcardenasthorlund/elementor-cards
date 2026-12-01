@@ -7,6 +7,7 @@ export type Element =
   | 'tierra'
   | 'hielo'
   | 'fuego'
+  | 'gravedad'
   | 'arcoiris';
 
 export const ELEMENT_LABELS: Record<Element, string> = {
@@ -18,6 +19,7 @@ export const ELEMENT_LABELS: Record<Element, string> = {
   tierra: 'Tierra',
   hielo: 'Hielo',
   fuego: 'Fuego',
+  gravedad: 'Gravedad',
   arcoiris: 'Arcoíris',
 };
 
@@ -98,8 +100,14 @@ export interface CardInstance {
   atkModifier: number;
   /** Modificador para el próximo d6 de ataque de esta carta. */
   nextRollModifier: number;
-  /** Ya atacó en este turno y queda agotada hasta el siguiente. */
+  /** La carta está agotada y no puede atacar. */
   actedThisTurn: boolean;
+  /**
+   * Turno global a partir del cual la carta vuelve a estar disponible.
+   * Tras atacar se fija a turnoActual + 3: sigue agotada durante el turno
+   * del rival y durante tu siguiente turno.
+   */
+  exhaustedUntilTurn: number;
   /** Numero de ataques recibidos en el turno actual. */
   attacksReceived: number;
   /** Sobrevivió al último ataque recibido (para contraataques). */

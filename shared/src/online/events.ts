@@ -62,6 +62,17 @@ export interface GameActionAck {
   error?: SocketError;
 }
 
+/** Intención efímera de selección. No forma parte del estado autoritativo. */
+export type PlayerIntent =
+  | { type: 'idle' }
+  | { type: 'attack'; attackerId: string; targetId: string | null }
+  | { type: 'swap'; instanceIds: string[] };
+
+export interface IntentUpdate {
+  playerId: PlayerId;
+  intent: PlayerIntent;
+}
+
 export interface ClientToServerEvents {
   'room:create': (payload: { name: string }, ack: (response: RoomAck) => void) => void;
   'room:join': (
@@ -74,11 +85,13 @@ export interface ClientToServerEvents {
   ) => void;
   'room:leave': () => void;
   'game:action': (action: GameAction, ack: (response: GameActionAck) => void) => void;
+  'game:intent': (intent: PlayerIntent, ack?: (response: GameActionAck) => void) => void;
 }
 
 export interface ServerToClientEvents {
   'room:update': (room: RoomView) => void;
   'game:update': (update: GameUpdate) => void;
+  'game:intent': (update: IntentUpdate) => void;
   'game:error': (error: SocketError) => void;
   'room:closed': (reason: string) => void;
 }

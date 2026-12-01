@@ -56,8 +56,10 @@ import { Component, input, output } from '@angular/core';
             <div class="glass-soft rounded-2xl p-3">
               <h3 class="text-sm font-bold text-white">Ataque y contraataque</h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                La carta atacante tira un d6 y aplica su tabla de daño. La carta atacante queda agotada
-                hasta tu próximo turno. Si el defensor sobrevive, contraataca con 4, 5 o 6.
+                Elegí una carta atacante, después una rival y confirmá el ataque. La carta atacante tira
+                un d6 y aplica su tabla de daño. Queda agotada durante el turno del rival y durante tu
+                siguiente turno; se reactiva en tu turno posterior. Si el defensor sobrevive, contraataca
+                con 4, 5 o 6.
               </p>
             </div>
             <div class="glass-soft rounded-2xl p-3">
@@ -77,9 +79,9 @@ import { Component, input, output } from '@angular/core';
             <div class="glass-soft rounded-2xl p-3">
               <h3 class="text-sm font-bold text-white">Daño y dados</h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                El ATQ base de cada carta es aleatorio entre 2 y 7. La tabla de daño usa el 20 %, 40 %,
-                60 %, 80 % y 100 % del ATQ para d6 = 2..6. El CA es la mitad del ATQ redondeada hacia
-                arriba.
+                El ATQ base de cada carta es aleatorio entre 2 y 7. El daño según el d6 es: 1 → 50 %,
+                2 → 60 %, 3 → 75 %, 4 → 90 %, 5 → 100 % y 6 → 100 % + 1. El CA es la mitad del ATQ
+                redondeada hacia arriba.
               </p>
             </div>
           </div>

@@ -10,6 +10,7 @@ const PARTICLE_ELEMENTS: Element[] = [
   'tierra',
   'hielo',
   'fuego',
+  'gravedad',
 ];
 
 export interface AmbientParticle {

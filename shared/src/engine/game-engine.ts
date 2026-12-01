@@ -129,7 +129,7 @@ export function prepare(
     for (let index = 0; index < cards.length; index += 1) {
       const replacement = drawOne(player);
       assert(replacement, 'No quedan cartas en el mazo.');
-      resetCardForField(replacement);
+      resetCardForField(replacement, state.turnNumber);
       replacement.revealed = false;
       player.field.push(replacement);
     }
@@ -211,7 +211,7 @@ function startPlay(state: GameState, winner: PlayerId, events: GameEvent[]): voi
   for (const player of Object.values(state.players)) {
     player.activeUsedThisTurn = false;
     for (const card of player.field) {
-      card.actedThisTurn = false;
+      card.actedThisTurn = state.turnNumber < card.exhaustedUntilTurn;
       card.attacksReceived = 0;
       card.survivedAttack = false;
       card.atkModifier = 0;
@@ -274,7 +274,7 @@ export function swapCards(input: GameState, playerId: PlayerId, instanceIds: str
   for (let index = 0; index < cards.length; index += 1) {
     const replacement = drawOne(player);
     assert(replacement, 'No quedan cartas en el mazo.');
-    resetCardForField(replacement);
+    resetCardForField(replacement, state.turnNumber);
     player.field.push(replacement);
   }
 
@@ -329,13 +329,14 @@ export function handleCardDeath(
     playerId: ownerId,
     cardName: card.definition.name,
   });
+  card.exhaustedUntilTurn = 0;
   resetCardForDeck(card);
   player.deck.push(card);
   shuffleDeck(state, player.deck);
 
   const replacement = drawOne(player);
   if (replacement) {
-    resetCardForField(replacement);
+    resetCardForField(replacement, state.turnNumber);
     player.field.push(replacement);
     events.push({
       type: 'replace',
@@ -380,7 +381,7 @@ function beginTurn(state: GameState, events: GameEvent[]): void {
   player.activeUsedThisTurn = false;
 
   for (const card of player.field) {
-    card.actedThisTurn = false;
+    card.actedThisTurn = state.turnNumber < card.exhaustedUntilTurn;
   }
   tickCooldowns(player);
 

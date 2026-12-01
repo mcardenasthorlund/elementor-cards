@@ -10,6 +10,7 @@ import { CombatLogComponent } from '../../shared/components/combat-log.component
 import { DiceRollerComponent } from '../../shared/components/dice-roller.component';
 import { PrivacyScreenComponent } from '../../shared/components/privacy-screen.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
+import { SelectionArrowComponent } from '../../shared/components/selection-arrow.component';
 import { PreparationComponent } from './preparation.component';
 import { PlayerPanelComponent } from './player-panel.component';
 
@@ -33,6 +34,7 @@ interface PickerTarget {
     DiceRollerComponent,
     PrivacyScreenComponent,
     RulesModalComponent,
+    SelectionArrowComponent,
     PreparationComponent,
     PlayerPanelComponent,
   ],
@@ -52,6 +54,8 @@ export class GameBoardComponent {
   readonly privacyFor = signal<PlayerId | null>(null);
   readonly preparing = signal<PlayerId>('P1');
   readonly selectedAttackerId = signal<string | null>(null);
+  readonly selectedTargetId = signal<string | null>(null);
+  readonly hoverTargetId = signal<string | null>(null);
   readonly selectedSwap = signal<ReadonlySet<string>>(new Set<string>());
   readonly swapMode = signal(false);
   readonly inspectCard = signal<CardInstance | null>(null);
@@ -79,6 +83,25 @@ export class GameBoardComponent {
   });
 
   readonly selectedId = computed(() => this.selectedAttacker()?.instanceId ?? null);
+
+  readonly selectedTarget = computed<CardInstance | null>(() => {
+    const state = this.state();
+    const targetId = this.selectedTargetId();
+    const attacker = this.selectedAttacker();
+    if (!state || !targetId || !attacker || state.phase !== 'PLAY' || state.pendingAttack) {
+      return null;
+    }
+    const defenderId = this.opponent(state.activePlayer);
+    const card = state.players[defenderId].field.find(
+      (candidate) => candidate.instanceId === targetId,
+    );
+    if (!card || card.currentHp <= 0 || !this.targetableIds().has(targetId)) return null;
+    return card;
+  });
+
+  readonly displayTargetId = computed(
+    () => this.selectedTarget()?.instanceId ?? this.hoverTargetId() ?? null,
+  );
 
   readonly targetableIds = computed<ReadonlySet<string>>(() => {
     const state = this.state();
@@ -248,7 +271,7 @@ export class GameBoardComponent {
       this.privacyFor.set(next);
     } else {
       this.privacyFor.set(null);
-      this.selectedAttackerId.set(null);
+      this.clearAttackSelection();
     }
   }
 
@@ -262,7 +285,7 @@ export class GameBoardComponent {
     const state = this.state();
     if (!state || state.phase !== 'PLAY' || state.pendingAttack || !state.activePlayer) return;
     this.swapMode.update((value) => !value);
-    this.selectedAttackerId.set(null);
+    this.clearAttackSelection();
     this.selectedSwap.set(new Set<string>());
   }
 
@@ -285,16 +308,46 @@ export class GameBoardComponent {
 
     if (ownerId === state.activePlayer) {
       if (card.currentHp <= 0 || card.actedThisTurn) return;
-      this.selectedAttackerId.set(
-        this.selectedAttackerId() === card.instanceId ? null : card.instanceId,
-      );
+      const same = this.selectedAttackerId() === card.instanceId;
+      this.selectedAttackerId.set(same ? null : card.instanceId);
+      this.selectedTargetId.set(null);
+      this.hoverTargetId.set(null);
       return;
     }
+
     if (!this.targetableIds().has(card.instanceId)) return;
+    if (!this.selectedAttacker()) return;
+    this.selectedTargetId.set(card.instanceId);
+    this.hoverTargetId.set(null);
+  }
+
+  protected onHoverCard(ownerId: PlayerId, card: CardInstance | null): void {
+    const state = this.state();
+    if (!state || state.phase !== 'PLAY' || state.pendingAttack || !state.activePlayer) {
+      this.hoverTargetId.set(null);
+      return;
+    }
+    if (!card || ownerId === state.activePlayer) {
+      this.hoverTargetId.set(null);
+      return;
+    }
+    this.hoverTargetId.set(
+      this.targetableIds().has(card.instanceId) ? card.instanceId : null,
+    );
+  }
+
+  protected confirmAttack(): void {
+    if (this.animating()) return;
     const attacker = this.selectedAttacker();
-    if (!attacker) return;
-    this.game.attack(attacker.instanceId, card.instanceId);
-    this.selectedAttackerId.set(null);
+    const target = this.selectedTarget();
+    if (!attacker || !target) return;
+    this.game.attack(attacker.instanceId, target.instanceId);
+    if (this.game.error()) return;
+    this.clearAttackSelection();
+  }
+
+  protected cancelAttack(): void {
+    this.clearAttackSelection();
   }
 
   protected confirmSwap(): void {
@@ -309,6 +362,12 @@ export class GameBoardComponent {
   protected cancelSwap(): void {
     this.swapMode.set(false);
     this.selectedSwap.set(new Set<string>());
+  }
+
+  private clearAttackSelection(): void {
+    this.selectedAttackerId.set(null);
+    this.selectedTargetId.set(null);
+    this.hoverTargetId.set(null);
   }
 
   protected rollCurrent(): void {
@@ -351,7 +410,7 @@ export class GameBoardComponent {
     this.rulesOpen.set(false);
     this.picker.set(null);
     this.game.startGame(state.players.P1.name, state.players.P2.name);
-    this.selectedAttackerId.set(null);
+    this.clearAttackSelection();
     this.swapMode.set(false);
     this.selectedSwap.set(new Set<string>());
     this.preparing.set('P1');
@@ -362,6 +421,9 @@ export class GameBoardComponent {
     this.logOpen.set(false);
     this.rulesOpen.set(false);
     this.picker.set(null);
+    this.clearAttackSelection();
+    this.swapMode.set(false);
+    this.selectedSwap.set(new Set<string>());
     this.game.reset();
     void this.router.navigate(['/']);
   }

@@ -179,7 +179,7 @@ import { ElementIconComponent } from './element-icon.component';
                         }
                       </div>
                       <p class="mt-1 text-[8px] leading-snug text-slate-500">
-                        1 = 0%, 2 = 20%, 3 = 40%, 4 = 60%, 5 = 80%, 6 = 100% del ATQ.
+                        1 = 50 %, 2 = 60 %, 3 = 75 %, 4 = 90 %, 5 = 100 %, 6 = 100 % + 1.
                       </p>
                     </div>
 

@@ -1,10 +1,12 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { io as ioClient, type Socket } from 'socket.io-client';
+import { canBeTargeted } from '../../shared/src/index';
 import type {
   ClientToServerEvents,
   GameActionAck,
   GameUpdate,
+  IntentUpdate,
   RoomAck,
   RoomView,
   ServerToClientEvents,
@@ -158,6 +160,56 @@ describe('online sockets', () => {
     expect(viewB.view.activePlayer).toBe(viewA.view.activePlayer);
   });
 
+  it('retransmite la intención de selección al rival y no al emisor', async () => {
+    const { a, b, gameForA, gameForB } = await createAndJoin();
+    const { viewA, viewB } = await prepareBoth(a, b, gameForA, gameForB);
+
+    const currentId = viewA.view.activePlayer!;
+    const currentSocket = currentId === 'P1' ? a : b;
+    const rivalSocket = currentId === 'P1' ? b : a;
+    const currentView = currentId === 'P1' ? viewA : viewB;
+    const rivalId = currentId === 'P1' ? 'P2' : 'P1';
+    const attacker = currentView.view.players[currentId].field[0]!;
+    const rivalField = currentView.view.players[rivalId].field;
+    const alive = rivalField.filter((card) => card.currentHp > 0);
+    const valid = alive.filter((card) => canBeTargeted(card, alive));
+    const target = (valid[0] ?? alive[0])!;
+    const intent = {
+      type: 'attack' as const,
+      attackerId: attacker.instanceId,
+      targetId: target.instanceId,
+    };
+
+    let senderReceived = false;
+    const senderListener = (update: IntentUpdate): void => {
+      if (update.intent.type === 'attack') senderReceived = true;
+    };
+    currentSocket.on('game:intent', senderListener);
+    const received = new Promise<IntentUpdate>((resolve) => {
+      const handler = (update: IntentUpdate): void => {
+        if (update.intent.type !== 'attack') return;
+        rivalSocket.off('game:intent', handler);
+        resolve(update);
+      };
+      rivalSocket.on('game:intent', handler);
+    });
+
+    const ack = await request<GameActionAck>((callback) =>
+      currentSocket.emit('game:intent', intent, callback),
+    );
+    expect(ack.ok).toBe(true);
+    const update = await received;
+    expect(update.playerId).toBe(currentId);
+    expect(update.intent).toEqual(intent);
+    expect(senderReceived).toBe(false);
+
+    const illegal = await request<GameActionAck>((callback) =>
+      rivalSocket.emit('game:intent', { type: 'idle' }, callback),
+    );
+    expect(illegal.ok).toBe(false);
+    currentSocket.off('game:intent', senderListener);
+  });
+
   it('rechaza acciones fuera de turno y acepta el ataque del jugador activo', async () => {
     const { a, b, gameForA, gameForB } = await createAndJoin();
     const { viewA, viewB } = await prepareBoth(a, b, gameForA, gameForB);
@@ -170,7 +222,10 @@ describe('online sockets', () => {
     const rivalId = currentId === 'P1' ? 'P2' : 'P1';
 
     const attacker = currentView.view.players[currentId!].field[0]!;
-    const target = currentView.view.players[rivalId].field[0]!;
+    const rivalField = currentView.view.players[rivalId].field;
+    const alive = rivalField.filter((card) => card.currentHp > 0);
+    const validTargets = alive.filter((card) => canBeTargeted(card, alive));
+    const target = (validTargets[0] ?? alive[0])!;
 
     const illegalAttack = await request<GameActionAck>((callback) =>
       nonCurrentSocket.emit(

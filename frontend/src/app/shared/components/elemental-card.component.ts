@@ -4,6 +4,14 @@ import type { CardInstance } from '@shared/models/card.model';
 import { themeFor } from '../../core/element-theme';
 import { ElementIconComponent } from './element-icon.component';
 
+export type CardSelectionState =
+  | 'attacker'
+  | 'target'
+  | 'swap'
+  | 'rival-attacker'
+  | 'rival-target'
+  | 'rival-swap';
+
 @Component({
   selector: 'app-elemental-card',
   standalone: true,
@@ -16,6 +24,11 @@ import { ElementIconComponent } from './element-icon.component';
       [class.selected]="selected()"
       [class.highlight]="highlight()"
       [class.dimmed]="dimmed() || isDead()"
+      [class.attacker-selected]="isAttacker()"
+      [class.target-selected]="isTarget()"
+      [class.swap-selected]="isSwap()"
+      [class.rival-selected]="isRival()"
+      [class.target-valid]="targetable() && !isTarget()"
       [attr.data-card-id]="card().instanceId"
       [attr.role]="selectable() ? 'button' : null"
       [attr.tabindex]="selectable() ? 0 : null"
@@ -109,7 +122,7 @@ import { ElementIconComponent } from './element-icon.component';
               </button>
             </div>
             <span class="text-[6px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[7px]">
-              {{ theme().label }}
+              Elemental
             </span>
           </div>
 
@@ -118,6 +131,12 @@ import { ElementIconComponent } from './element-icon.component';
               <span class="rounded-full bg-amber-300 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-wider text-slate-950">
                 Agotada
               </span>
+            </div>
+          }
+
+          @if (selectionBadge(); as badge) {
+            <div class="selection-badge" [ngClass]="badgeClass()">
+              {{ badge }}
             </div>
           }
         </div>
@@ -133,6 +152,8 @@ export class ElementalCardComponent {
   readonly selected = input(false);
   readonly highlight = input(false);
   readonly dimmed = input(false);
+  readonly targetable = input(false);
+  readonly selection = input<CardSelectionState | null>(null);
 
   readonly cardClick = output<CardInstance>();
   readonly inspect = output<CardInstance>();
@@ -148,6 +169,49 @@ export class ElementalCardComponent {
   readonly isDead = computed(() => this.card().currentHp <= 0);
   readonly atk = computed(() => Math.max(0, this.definition().atk + this.card().atkModifier));
   readonly ca = computed(() => Math.max(0, Math.ceil(this.atk() / 2)));
+
+  readonly isAttacker = computed(
+    () => this.selection() === 'attacker' || this.selection() === 'rival-attacker',
+  );
+  readonly isTarget = computed(
+    () => this.selection() === 'target' || this.selection() === 'rival-target',
+  );
+  readonly isSwap = computed(
+    () => this.selection() === 'swap' || this.selection() === 'rival-swap',
+  );
+  readonly isRival = computed(() => this.selection()?.startsWith('rival-') ?? false);
+
+  readonly selectionBadge = computed<string | null>(() => {
+    switch (this.selection()) {
+      case 'attacker':
+        return 'Atacante';
+      case 'target':
+        return 'Objetivo';
+      case 'swap':
+        return 'Cambio';
+      case 'rival-attacker':
+        return 'Rival ataca';
+      case 'rival-target':
+        return 'Objetivo rival';
+      case 'rival-swap':
+        return 'Rival cambia';
+      default:
+        return null;
+    }
+  });
+
+  readonly badgeClass = computed(() => {
+    switch (this.selection()) {
+      case 'attacker':
+        return 'selection-badge--cyan';
+      case 'target':
+        return 'selection-badge--rose';
+      case 'swap':
+        return 'selection-badge--amber';
+      default:
+        return 'selection-badge--violet';
+    }
+  });
 
   readonly abilityName = computed(
     () => this.definition().active?.name ?? this.definition().passive?.name ?? 'Arcoíris',

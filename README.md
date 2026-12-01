@@ -19,7 +19,7 @@ Node/Socket.IO y Docker listo para desplegar.
 - **Carta especial Prisma Arcoíris** con un 1 % de probabilidad por mazo.
 - **Modo tablero sin rondas**: 3 cartas en mesa, 10 puntos de vida y turnos
   alternos.
-- **28 tests del motor + 16 de Angular + 17 del backend**.
+- **31 tests del motor + 31 de Angular + 18 del backend**.
 - Angular 22 standalone + Signals + Tailwind CSS 4.
 - Modo local con pantalla de privacidad en la preparación.
 - **Modo online por salas** `ELM-XXX`, servidor autoritativo y vistas saneadas.
@@ -151,10 +151,21 @@ En tu turno eliges **una** de estas acciones:
 - **Cambiar cartas**: seleccionas 1-3 cartas de tu mesa, vuelven al mazo y robas
   la misma cantidad.
 - **Atacar**: seleccionas una carta lista y un objetivo rival. La carta atacante
-  tira `d6`, aplica su tabla de daño y queda **agotada** hasta tu próximo turno.
+  tira `d6`, aplica su tabla de daño y queda **agotada** durante el turno del
+  rival y durante tu siguiente turno. Se reactiva en tu turno posterior.
 
 Las habilidades activas de soporte son gratuitas, pero solo puedes usar **una
 por turno**. Las defensivas se ofrecen al ser atacada.
+
+### Selección y objetivo
+
+- Para atacar: tocá una carta propia, después una rival y confirmá con
+  **Confirmar ataque**.
+- La carta atacante muestra el badge **ATACANTE**; la rival, **OBJETIVO**, y una
+  flecha une ambas cartas.
+- Al cambiar cartas, las seleccionadas muestran el badge **CAMBIO**.
+- En online, el rival ve en vivo el atacante, el objetivo y las cartas marcadas
+  para cambio. Es información efímera: no se guarda en el estado de la partida.
 
 ### Muerte y reemplazo
 
@@ -166,8 +177,9 @@ por turno**. Las defensivas se ofrecen al ser atacada.
 
 ### Combate
 
-- Tabla de daño: `d6 = 1` → 0 %; 2 → 20 %; 3 → 40 %; 4 → 60 %; 5 → 80 %;
-  6 → 100 % del ATQ (mínimo 1 en los porcentajes positivos).
+- Tabla de daño: `d6 = 1` → 50 %; 2 → 60 %; 3 → 75 %; 4 → 90 %; 5 → 100 %;
+  6 → 100 % del ATQ **+ 1**. El resultado se redondea al entero más cercano y
+  nunca baja de 1 en los resultados 1-5.
 - CA = `ceil(ATQ efectivo / 2)`.
 - Si el defensor sobrevive, contraataca con `d6`: 4, 5 o 6 aplican su CA.
 - Las pasivas y activas se resuelven en `shared/src/engine/combat-resolver.ts`.
@@ -183,10 +195,16 @@ Todo el catálogo se genera en `shared/src/data/card-factory.ts`:
 | Vida | 5 → 10 %, 6 → 25 %, 7 → 35 %, 8 → 20 %, 9 → 6 %, 10 → 3 % |
 | ATQ | Uniforme entre 2 y 7 |
 | VAL | Uniforme entre 1 y 5 |
-| Elemento | Uniforme entre los 8 elementos |
+| Elemento | Uniforme entre los 9 elementos |
 | Pasiva | Siempre una, sorteada del pool |
 | Activa CD 3 | ~35 % de las cartas |
 | Prisma Arcoíris | 1 % por mazo (11 VID, ATQ 10, sin habilidad) |
+
+Los nombres de las cartas normales son exactamente su elemento: **Agua, Fuego,
+Luz, Oscuridad, Hielo, Viento, Tierra, Gravedad y Rayo**. Cada mazo garantiza al
+menos una carta de cada uno de los 9 elementos; el resto se reparte al azar. Se
+permiten nombres repetidos: cada carta mantiene sus propios atributos, pasiva y
+activa.
 
 Las cartas especiales no están garantizadas: el 1 % decide si el Prisma existe
 en ese mazo y, si sale, ocupa una posición aleatoria entre las 20.

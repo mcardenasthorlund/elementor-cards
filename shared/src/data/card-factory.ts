@@ -8,7 +8,7 @@ import {
 } from '../models/card.model';
 import { DECK_SIZE, type GameState, type PlayerId } from '../models/game-state.model';
 import { caForAtk, damageTableForAtk } from '../engine/damage';
-import { randomBetween, randomChance, randomInt } from '../engine/rng';
+import { randomBetween, randomChance, randomInt, shuffleInPlace } from '../engine/rng';
 
 export const BASE_ELEMENTS: Element[] = [
   'rayo',
@@ -19,42 +19,8 @@ export const BASE_ELEMENTS: Element[] = [
   'tierra',
   'hielo',
   'fuego',
+  'gravedad',
 ];
-
-const ELEMENT_NAMES: Record<Exclude<Element, 'arcoiris'>, { prefixes: string[]; suffixes: string[] }> = {
-  rayo: {
-    prefixes: ['Chispa', 'Centella', 'Furia', 'Relámpago', 'Trueno'],
-    suffixes: ['de Tormenta', 'del Cielo', 'de Cumbre', 'Errante', 'Ardiente'],
-  },
-  viento: {
-    prefixes: ['Brisa', 'Ráfaga', 'Vendaval', 'Susurro', 'Aliento'],
-    suffixes: ['Errante', 'Cortante', 'de Cumbre', 'del Alba', 'Veloz'],
-  },
-  agua: {
-    prefixes: ['Gota', 'Marea', 'Abismo', 'Corriente', 'Ola'],
-    suffixes: ['de Manantial', 'Creciente', 'Marino', 'Profunda', 'Serena'],
-  },
-  luz: {
-    prefixes: ['Destello', 'Aurora', 'Sol', 'Alba', 'Rayo'],
-    suffixes: ['del Alba', 'Radiante', 'del Cenit', 'Puro', 'Eterno'],
-  },
-  oscuridad: {
-    prefixes: ['Sombra', 'Eco', 'Eclipse', 'Manto', 'Susurro'],
-    suffixes: ['Susurrante', 'Nocturno', 'Profundo', 'Oculto', 'Sombrío'],
-  },
-  tierra: {
-    prefixes: ['Guijarro', 'Muralla', 'Roca', 'Coloso', 'Cimiento'],
-    suffixes: ['Firme', 'de Granito', 'Ancestral', 'Sólido', 'Eterno'],
-  },
-  hielo: {
-    prefixes: ['Escarcha', 'Ventisca', 'Bloque', 'Cristal', 'Aliento'],
-    suffixes: ['Cortante', 'Glaciar', 'Gélido', 'Polar', 'Helado'],
-  },
-  fuego: {
-    prefixes: ['Brasa', 'Llama', 'Ascua', 'Pira', 'Fulgor'],
-    suffixes: ['Ardiente', 'Viva', 'Incandescente', 'Feroz', 'Eterna'],
-  },
-};
 
 type PassiveFactory = (state: GameState, element: Element) => CardAbility;
 
@@ -270,26 +236,11 @@ function createInstance(
     atkModifier: 0,
     nextRollModifier: 0,
     actedThisTurn: false,
+    exhaustedUntilTurn: 0,
     attacksReceived: 0,
     survivedAttack: false,
     revealed: false,
   };
-}
-
-function cardName(state: GameState, element: Element, used: Set<string>): string {
-  const parts = ELEMENT_NAMES[element as Exclude<Element, 'arcoiris'>];
-  const prefix = parts.prefixes[randomInt(state, parts.prefixes.length)]!;
-  const suffix = parts.suffixes[randomInt(state, parts.suffixes.length)]!;
-  let base = `${prefix} ${suffix}`;
-  if (!used.has(base)) {
-    used.add(base);
-    return base;
-  }
-  let index = 2;
-  while (used.has(`${base} ${index}`)) index += 1;
-  base = `${base} ${index}`;
-  used.add(base);
-  return base;
 }
 
 export const SPECIAL_CARD_NAME = 'Prisma Arcoíris';
@@ -313,9 +264,8 @@ function generateNormalCard(
   state: GameState,
   playerId: PlayerId,
   slot: number,
-  usedNames: Set<string>,
+  element: Element,
 ): CardInstance {
-  const element = BASE_ELEMENTS[randomInt(state, BASE_ELEMENTS.length)]!;
   const hp = rollCardHp(state);
   const atk = randomBetween(state, 2, 7);
   const val = randomBetween(state, 1, 5);
@@ -323,12 +273,11 @@ function generateNormalCard(
   const active = randomChance(state, 0.35)
     ? ACTIVE_FACTORIES[randomInt(state, ACTIVE_FACTORIES.length)]!(state)
     : null;
-  const name = cardName(state, element, usedNames);
   const definition = buildDefinition(
     playerId,
     slot,
     element,
-    name,
+    ELEMENT_LABELS[element],
     hp,
     atk,
     val,
@@ -339,18 +288,43 @@ function generateNormalCard(
 }
 
 /**
+ * Reparte los 20 elementos del mazo: garantiza al menos una carta de cada uno
+ * de los 9 elementos y completa el resto al azar. Así Gravedad (y cualquier
+ * otro elemento) siempre existe en la partida.
+ */
+function buildElementBag(state: GameState): Element[] {
+  const elements: Element[] = [...BASE_ELEMENTS];
+  while (elements.length < DECK_SIZE) {
+    elements.push(BASE_ELEMENTS[randomInt(state, BASE_ELEMENTS.length)]!);
+  }
+  return shuffleInPlace(state, elements);
+}
+
+/**
  * Genera un mazo de 20 cartas. Tira un único 1 % para decidir si la carta
- * especial arcoíris existe en ese mazo; si sale, ocupa una posición aleatoria.
+ * especial arcoíris existe en ese mazo; si sale, sustituye una carta de un
+ * elemento repetido para no dejar ningún elemento fuera.
  */
 export function generateDeck(state: GameState, playerId: PlayerId): CardInstance[] {
-  const specialSlot = randomChance(state, 0.01) ? randomInt(state, DECK_SIZE) : -1;
-  const usedNames = new Set<string>();
+  const elements = buildElementBag(state);
+  let specialSlot = -1;
+  if (randomChance(state, 0.01)) {
+    const counts = new Map<Element, number>();
+    for (const element of elements) {
+      counts.set(element, (counts.get(element) ?? 0) + 1);
+    }
+    const candidates = elements
+      .map((element, index) => ({ element, index }))
+      .filter(({ element }) => (counts.get(element) ?? 0) > 1);
+    specialSlot = candidates[randomInt(state, candidates.length)]?.index ?? -1;
+  }
+
   const deck: CardInstance[] = [];
   for (let slot = 0; slot < DECK_SIZE; slot += 1) {
     deck.push(
       slot === specialSlot
         ? createSpecial(playerId, slot)
-        : generateNormalCard(state, playerId, slot, usedNames),
+        : generateNormalCard(state, playerId, slot, elements[slot]!),
     );
   }
   return deck;

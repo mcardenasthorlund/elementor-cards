@@ -7,12 +7,14 @@ import { Server } from 'socket.io';
 import type { DefaultEventsMap, Socket } from 'socket.io';
 import { z } from 'zod';
 import {
+  canBeTargeted,
   getAttackPrompt,
   toGameView,
   type ClientToServerEvents,
   type GameAction,
   type GameUpdate,
   type PlayerId,
+  type PlayerIntent,
   type RoomAck,
   type ServerToClientEvents,
   type SocketError,
@@ -77,6 +79,19 @@ const actionSchema = z.discriminatedUnion('type', [
     target: abilityTargetSchema,
   }),
   z.object({ type: z.literal('rematch') }),
+]);
+
+const intentSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('idle') }),
+  z.object({
+    type: z.literal('attack'),
+    attackerId: z.string().min(1),
+    targetId: z.string().min(1).nullable(),
+  }),
+  z.object({
+    type: z.literal('swap'),
+    instanceIds: z.array(z.string().min(1)).min(1).max(3),
+  }),
 ]);
 
 function socketError(code: string, message: string): SocketError {
@@ -293,6 +308,66 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
       socket.data.playerId = undefined;
     });
 
+    socket.on('game:intent', (payload, ack) => {
+      const code = socket.data.roomCode;
+      const playerId = socket.data.playerId;
+      if (!code || !playerId) {
+        ack?.({ ok: false, error: socketError('NOT_IN_ROOM', 'No estás en una sala.') });
+        return;
+      }
+      const room = rooms.get(code);
+      if (!room || room.status !== 'IN_PROGRESS' || !room.state) {
+        ack?.({ ok: false, error: socketError('ROOM_NOT_ACTIVE', 'La partida no está en curso.') });
+        return;
+      }
+      const parsed = intentSchema.safeParse(payload);
+      if (!parsed.success) {
+        ack?.({ ok: false, error: socketError('INVALID_PAYLOAD', 'Intención no válida.') });
+        return;
+      }
+      const intent = parsed.data as PlayerIntent;
+      const state = room.state;
+      if (state.phase !== 'PLAY' || state.pendingAttack || state.activePlayer !== playerId) {
+        ack?.({ ok: false, error: socketError('NOT_YOUR_TURN', 'No es tu turno.') });
+        return;
+      }
+
+      const ownField = state.players[playerId].field;
+      const ownIds = new Set(ownField.map((card) => card.instanceId));
+      if (intent.type === 'attack') {
+        const attacker = ownField.find(
+          (card) =>
+            card.instanceId === intent.attackerId &&
+            card.currentHp > 0 &&
+            !card.actedThisTurn &&
+            state.turnNumber >= card.exhaustedUntilTurn,
+        );
+        if (!attacker) {
+          ack?.({ ok: false, error: socketError('INVALID_ACTION', 'El atacante no es válido.') });
+          return;
+        }
+        if (intent.targetId) {
+          const rivalId = playerId === 'P1' ? 'P2' : 'P1';
+          const rivalField = state.players[rivalId].field;
+          const target = rivalField.find(
+            (card) => card.instanceId === intent.targetId && card.currentHp > 0,
+          );
+          if (!target || !canBeTargeted(target, rivalField)) {
+            ack?.({ ok: false, error: socketError('INVALID_ACTION', 'El objetivo no es válido.') });
+            return;
+          }
+        }
+      }
+      if (intent.type === 'swap' && !intent.instanceIds.every((id) => ownIds.has(id))) {
+        ack?.({ ok: false, error: socketError('INVALID_ACTION', 'Las cartas no son tuyas.') });
+        return;
+      }
+
+      // Es efímero: solo lo ve el rival, nunca se guarda en GameState.
+      socket.to(room.code).emit('game:intent', { playerId, intent });
+      ack?.({ ok: true });
+    });
+
     socket.on('game:action', (action, ack) => {
       const code = socket.data.roomCode;
       const playerId = socket.data.playerId;
@@ -322,6 +397,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
           broadcastRoom(room);
           broadcastGame(room, result.events, result.fx);
         }
+        io.to(room.code).emit('game:intent', { playerId, intent: { type: 'idle' } });
         ack?.({ ok: true });
       } catch (error) {
         ack?.({ ok: false, error: toSocketError(error) });
@@ -330,7 +406,13 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
 
     socket.on('disconnect', () => {
       const room = rooms.disconnect(socket.id);
-      if (room) broadcastRoom(room);
+      if (room) {
+        const playerId = socket.data.playerId;
+        if (playerId) {
+          io.to(room.code).emit('game:intent', { playerId, intent: { type: 'idle' } });
+        }
+        broadcastRoom(room);
+      }
     });
   });
 

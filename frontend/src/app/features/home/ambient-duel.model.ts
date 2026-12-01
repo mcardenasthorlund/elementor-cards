@@ -9,14 +9,15 @@ interface AmbientCardDefinition {
 
 /** Cartas decorativas de la home. No participan en el motor. */
 export const AMBIENT_CARDS: AmbientCardDefinition[] = [
-  { cardId: 'amb-chispa', name: 'Chispa de Tormenta', element: 'rayo', val: 1 },
-  { cardId: 'amb-rafaga', name: 'Ráfaga Cortante', element: 'viento', val: 2 },
-  { cardId: 'amb-marea', name: 'Marea Creciente', element: 'agua', val: 3 },
-  { cardId: 'amb-aurora', name: 'Aurora Radiante', element: 'luz', val: 3 },
-  { cardId: 'amb-eco', name: 'Eco Nocturno', element: 'oscuridad', val: 3 },
-  { cardId: 'amb-muralla', name: 'Muralla de Granito', element: 'tierra', val: 4 },
-  { cardId: 'amb-ventisca', name: 'Ventisca Glaciar', element: 'hielo', val: 4 },
-  { cardId: 'amb-brasa', name: 'Brasa Ardiente', element: 'fuego', val: 3 },
+  { cardId: 'amb-agua', name: 'Agua', element: 'agua', val: 3 },
+  { cardId: 'amb-fuego', name: 'Fuego', element: 'fuego', val: 3 },
+  { cardId: 'amb-luz', name: 'Luz', element: 'luz', val: 3 },
+  { cardId: 'amb-oscuridad', name: 'Oscuridad', element: 'oscuridad', val: 3 },
+  { cardId: 'amb-hielo', name: 'Hielo', element: 'hielo', val: 4 },
+  { cardId: 'amb-viento', name: 'Viento', element: 'viento', val: 2 },
+  { cardId: 'amb-tierra', name: 'Tierra', element: 'tierra', val: 4 },
+  { cardId: 'amb-gravedad', name: 'Gravedad', element: 'gravedad', val: 4 },
+  { cardId: 'amb-rayo', name: 'Rayo', element: 'rayo', val: 1 },
 ];
 
 const AMBIENT_CARD_IDS = AMBIENT_CARDS.map((card) => card.cardId);

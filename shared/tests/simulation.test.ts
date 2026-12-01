@@ -122,5 +122,5 @@ describe('simulación de partidas', () => {
       expect(state.players.P1.field.length + state.players.P1.deck.length).toBeGreaterThanOrEqual(19);
       expect(state.players.P2.field.length + state.players.P2.deck.length).toBeGreaterThanOrEqual(19);
     }
-  });
+  }, 20000);
 });

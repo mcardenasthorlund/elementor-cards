@@ -1,7 +1,10 @@
 import { Component, computed, input, output } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import type { GamePhase, PlayerId } from '@shared/models/game-state.model';
-import { ElementalCardComponent } from '../../shared/components/elemental-card.component';
+import {
+  ElementalCardComponent,
+  type CardSelectionState,
+} from '../../shared/components/elemental-card.component';
 
 /** Datos comunes del modo local (PlayerState) y online (PlayerView). */
 export interface PlayerPanelData {
@@ -75,11 +78,16 @@ export interface PlayerPanelData {
 
       <div class="field-row mt-2 flex flex-wrap justify-center gap-1.5 sm:gap-2">
         @for (card of player().field; track card.instanceId) {
-          <div class="flip-in">
+          <div
+            class="flip-in"
+            (mouseenter)="hoverCard.emit(card)"
+            (mouseleave)="hoverCard.emit(null)"
+          >
             <app-elemental-card
               [card]="card"
               [selectable]="isSelectable(card)"
-              [selected]="selectedIds().has(card.instanceId)"
+              [selection]="selectionFor(card)"
+              [targetable]="isTargetable(card)"
               [highlight]="isHighlighted(card)"
               (cardClick)="fieldCardClick.emit(card)"
               (inspect)="inspect.emit($event)"
@@ -116,6 +124,8 @@ export class PlayerPanelComponent {
   readonly hasInitiative = input(false);
   readonly selectedAttackerId = input<string | null>(null);
   readonly selectedIds = input<ReadonlySet<string>>(new Set<string>());
+  readonly targetId = input<string | null>(null);
+  readonly selectionOwner = input<'self' | 'rival' | null>(null);
   readonly pending = input(false);
   readonly phase = input<GamePhase>('PREPARE');
   readonly targetableIds = input<ReadonlySet<string>>(new Set<string>());
@@ -126,6 +136,7 @@ export class PlayerPanelComponent {
   readonly fieldCardClick = output<CardInstance>();
   readonly useAbility = output<CardInstance>();
   readonly inspect = output<CardInstance>();
+  readonly hoverCard = output<CardInstance | null>();
 
   readonly maxHp = computed(() => this.player().maxHp ?? 10);
   readonly hpPercent = computed(() =>
@@ -170,8 +181,31 @@ export class PlayerPanelComponent {
       return false;
     }
     if (card.currentHp <= 0) return false;
-    if (this.swapMode()) return true;
+    if (this.swapMode()) return false;
+    if (this.selectedAttackerId() || this.selectedIds().size > 0 || this.targetId()) {
+      return false;
+    }
     return !card.actedThisTurn;
+  }
+
+  isTargetable(card: CardInstance): boolean {
+    return (
+      this.targetableIds().has(card.instanceId) &&
+      card.instanceId !== this.targetId()
+    );
+  }
+
+  selectionFor(card: CardInstance): CardSelectionState | null {
+    if (card.instanceId === this.selectedAttackerId()) {
+      return this.selectionOwner() === 'rival' ? 'rival-attacker' : 'attacker';
+    }
+    if (card.instanceId === this.targetId()) {
+      return this.selectionOwner() === 'rival' ? 'rival-target' : 'target';
+    }
+    if (this.selectedIds().has(card.instanceId)) {
+      return this.selectionOwner() === 'rival' ? 'rival-swap' : 'swap';
+    }
+    return null;
   }
 
   protected abilityName(card: CardInstance): string {

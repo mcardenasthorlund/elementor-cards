@@ -3,6 +3,8 @@ import {
   activateActiveAbility,
   canCardAttack,
   createGame,
+  damageForAtk,
+  ELEMENT_LABELS,
   declareAttack,
   endTurn,
   generateDeck,
@@ -108,7 +110,7 @@ describe('turnos y cambios', () => {
     expect(canCardAttack(fieldCard(result.state, 'P1', attacker.instanceId))).toBe(false);
   });
 
-  it('reactiva la carta al volver a empezar su turno', () => {
+  it('mantiene la carta agotada durante el turno rival y el siguiente turno propio', () => {
     const attacker = makeCard({ playerId: 'P1', atk: 4, hp: 6 });
     const target = makeCard({ playerId: 'P2', atk: 2, hp: 10 });
     const state = makeBattleState(
@@ -119,10 +121,32 @@ describe('turnos y cambios', () => {
     result = rollAttack(result.state, 6);
     result = rollCounter(result.state, 1);
 
-    const p2Card = result.state.players.P2.field[0]!.instanceId;
-    const swapped = swapCards(result.state, 'P2', [p2Card]);
-    expect(swapped.state.activePlayer).toBe('P1');
-    expect(fieldCard(swapped.state, 'P1', attacker.instanceId).actedThisTurn).toBe(false);
+    expect(fieldCard(result.state, 'P1', attacker.instanceId).exhaustedUntilTurn).toBe(4);
+
+    // Turno del rival: sigue agotada.
+    result = swapCards(result.state, 'P2', [result.state.players.P2.field[0]!.instanceId]);
+    expect(result.state.turnNumber).toBe(3);
+    expect(fieldCard(result.state, 'P1', attacker.instanceId).actedThisTurn).toBe(true);
+    expect(() =>
+      declareAttack(
+        result.state,
+        attacker.instanceId,
+        result.state.players.P2.field[0]!.instanceId,
+      ),
+    ).toThrow('agotada');
+
+    // Su siguiente turno propio: todavía agotada.
+    result = swapCards(result.state, 'P1', [result.state.players.P1.field[1]!.instanceId]);
+    result = swapCards(result.state, 'P2', [result.state.players.P2.field[0]!.instanceId]);
+    expect(result.state.turnNumber).toBe(5);
+    expect(fieldCard(result.state, 'P1', attacker.instanceId).actedThisTurn).toBe(false);
+    expect(() =>
+      declareAttack(
+        result.state,
+        attacker.instanceId,
+        result.state.players.P2.field[0]!.instanceId,
+      ),
+    ).not.toThrow();
   });
 
   it('baja el CD al inicio de cada turno propio', () => {
@@ -132,6 +156,20 @@ describe('turnos y cambios', () => {
     state.activePlayer = 'P2';
     endTurn(state, []);
     expect(card.cooldownRemaining).toBe(2);
+  });
+});
+
+describe('tabla de daño', () => {
+  it('aplica los porcentajes del d6 y el punto extra del 6', () => {
+    expect([1, 2, 3, 4, 5, 6].map((roll) => damageForAtk(10, roll))).toEqual([
+      5, 6, 8, 9, 10, 11,
+    ]);
+    expect([1, 2, 3, 4, 5, 6].map((roll) => damageForAtk(4, roll))).toEqual([
+      2, 2, 3, 4, 4, 5,
+    ]);
+    expect([1, 2, 3, 4, 5, 6].map((roll) => damageForAtk(2, roll))).toEqual([
+      1, 1, 2, 2, 2, 3,
+    ]);
   });
 });
 
@@ -204,7 +242,7 @@ describe('pasivas', () => {
       [target, makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
     );
     const result = rollAttack(declareAttack(state, attacker.instanceId, target.instanceId).state, 6);
-    expect(fieldCard(result.state, 'P2', target.instanceId).currentHp).toBe(4);
+    expect(fieldCard(result.state, 'P2', target.instanceId).currentHp).toBe(3);
   });
 
   it('reduce el daño recibido', () => {
@@ -219,7 +257,7 @@ describe('pasivas', () => {
       [target, makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
     );
     const result = rollAttack(declareAttack(state, attacker.instanceId, target.instanceId).state, 6);
-    expect(fieldCard(result.state, 'P2', target.instanceId).currentHp).toBe(7);
+    expect(fieldCard(result.state, 'P2', target.instanceId).currentHp).toBe(6);
   });
 
   it('Manto impide ser objetivo si hay otra aliada viva', () => {
@@ -326,7 +364,7 @@ describe('defensa', () => {
     let result = rollAttack(declareAttack(state, attacker.instanceId, target.instanceId).state, 6);
     expect(result.state.pendingAttack?.stage).toBe('DEFENSE');
     result = respondDefense(result.state, true);
-    expect(fieldCard(result.state, 'P2', target.instanceId).currentHp).toBe(8);
+    expect(fieldCard(result.state, 'P2', target.instanceId).currentHp).toBe(7);
     expect(fieldCard(result.state, 'P2', target.instanceId).cooldownRemaining).toBe(3);
   });
 
@@ -362,7 +400,7 @@ describe('defensa', () => {
     result = respondDefense(result.state, true);
     expect(result.state.pendingAttack?.stage).toBe('REROLL');
     result = resolveReroll(result.state, 2);
-    expect(fieldCard(result.state, 'P2', target.instanceId).currentHp).toBe(9);
+    expect(fieldCard(result.state, 'P2', target.instanceId).currentHp).toBe(8);
   });
 });
 
@@ -407,6 +445,58 @@ describe('generación aleatoria', () => {
     expect(ratio(9)).toBeLessThan(0.09);
     expect(ratio(10)).toBeGreaterThan(0.015);
     expect(ratio(10)).toBeLessThan(0.05);
+  });
+
+  it('usa solo los 9 nombres de elemento y permite repetirlos con atributos distintos', () => {
+    const allowed = new Set([
+      'Agua',
+      'Fuego',
+      'Luz',
+      'Oscuridad',
+      'Hielo',
+      'Viento',
+      'Tierra',
+      'Gravedad',
+      'Rayo',
+    ]);
+    const state = createGame({ seed: 1234 });
+    const variants = new Map<string, Set<string>>();
+    const elements = new Set<string>();
+
+    for (let index = 0; index < 40; index += 1) {
+      for (const card of generateDeck(state, 'P1')) {
+        if (card.definition.element === 'arcoiris') continue;
+        const definition = card.definition;
+        expect(allowed.has(definition.name)).toBe(true);
+        expect(definition.name).toBe(ELEMENT_LABELS[definition.element]);
+        elements.add(definition.element);
+        const fingerprint = `${definition.hp}-${definition.atk}-${definition.passive?.name}-${definition.active?.name}`;
+        const bucket = variants.get(definition.name) ?? new Set<string>();
+        bucket.add(fingerprint);
+        variants.set(definition.name, bucket);
+      }
+    }
+
+    expect(elements.size).toBe(9);
+    expect(elements.has('gravedad')).toBe(true);
+    expect(variants.size).toBe(9);
+    const repeatedWithVariants = [...variants.values()].filter((bucket) => bucket.size > 1);
+    expect(repeatedWithVariants.length).toBeGreaterThan(0);
+  });
+
+  it('cada mazo contiene al menos una carta de cada elemento, incluida Gravedad', () => {
+    const state = createGame({ seed: 404 });
+    for (let index = 0; index < 200; index += 1) {
+      const deck = generateDeck(state, 'P1');
+      expect(deck).toHaveLength(20);
+      const elements = new Set(
+        deck
+          .filter((card) => card.definition.element !== 'arcoiris')
+          .map((card) => card.definition.element),
+      );
+      expect(elements.size).toBe(9);
+      expect(elements.has('gravedad')).toBe(true);
+    }
   });
 
   it('cada carta normal tiene pasiva y algunas tienen activa CD 3', () => {

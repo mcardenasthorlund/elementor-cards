@@ -7,7 +7,9 @@ import type {
   GameActionAck,
   GameEvent,
   GameUpdate,
+  IntentUpdate,
   PlayerId,
+  PlayerIntent,
   RoomAck,
   RoomView,
   ServerToClientEvents,
@@ -37,6 +39,7 @@ export class OnlineGameService {
   readonly dice = signal<DiceState | null>(null);
   readonly fx = signal<BattleFx | null>(null);
   readonly animating = signal(false);
+  readonly rivalIntent = signal<IntentUpdate | null>(null);
   readonly error = signal<string | null>(null);
   readonly playerId = signal<PlayerId | null>(null);
   readonly roomCode = signal<string | null>(null);
@@ -49,6 +52,7 @@ export class OnlineGameService {
   private lastReceivedVersion = 0;
   private queuedUpdate: GameUpdate | null = null;
   private pendingUpdate: GameUpdate | null = null;
+  private lastIntentKey = '';
   private fxTimer: ReturnType<typeof setTimeout> | null = null;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -77,6 +81,7 @@ export class OnlineGameService {
     });
     socket.on('disconnect', () => {
       this.connection.set('reconnecting');
+      this.rivalIntent.set(null);
     });
     socket.on('connect_error', () => {
       this.connection.set('reconnecting');
@@ -86,6 +91,10 @@ export class OnlineGameService {
     });
     socket.on('game:update', (update) => {
       this.receiveUpdate(update);
+    });
+    socket.on('game:intent', (update) => {
+      if (update.playerId === this.playerId()) return;
+      this.rivalIntent.set(update);
     });
     socket.on('game:error', (error) => {
       this.showError(error.message);
@@ -189,6 +198,15 @@ export class OnlineGameService {
     this.action({ type: 'roll' });
   }
 
+  sendIntent(intent: PlayerIntent): void {
+    const socket = this.socket;
+    if (!socket?.connected) return;
+    const key = JSON.stringify(intent);
+    if (key === this.lastIntentKey) return;
+    this.lastIntentKey = key;
+    socket.emit('game:intent', intent);
+  }
+
   rematch(): void {
     this.action({ type: 'rematch' });
   }
@@ -231,6 +249,8 @@ export class OnlineGameService {
   private receiveUpdate(update: GameUpdate): void {
     if (update.version <= this.lastReceivedVersion) return;
     this.lastReceivedVersion = update.version;
+    this.rivalIntent.set(null);
+    this.lastIntentKey = '';
 
     for (const event of update.events) {
       if (event.type === 'dice') this.pushDice(event.value, event.purpose);
@@ -298,6 +318,8 @@ export class OnlineGameService {
     this.dice.set(null);
     this.fx.set(null);
     this.animating.set(false);
+    this.rivalIntent.set(null);
+    this.lastIntentKey = '';
     this.playerId.set(null);
     this.roomCode.set(null);
     this.lastReceivedVersion = 0;
@@ -314,6 +336,8 @@ export class OnlineGameService {
     this.events.set([]);
     this.fx.set(null);
     this.animating.set(false);
+    this.rivalIntent.set(null);
+    this.lastIntentKey = '';
     this.playerId.set(null);
     this.roomCode.set(null);
     this.queuedUpdate = null;

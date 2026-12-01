@@ -110,7 +110,10 @@ export function declareAttack(
   const attacker = ownerOf(state, attackerInstanceId);
   assert(attacker.playerId === state.activePlayer, 'No es el turno de esa carta.');
   assert(isAlive(attacker.card), 'La carta atacante está derrotada.');
-  assert(!attacker.card.actedThisTurn, 'Esa carta ya ha atacado este turno.');
+  assert(
+    !attacker.card.actedThisTurn && state.turnNumber >= attacker.card.exhaustedUntilTurn,
+    'Esa carta está agotada y todavía no puede volver a atacar.',
+  );
 
   const defenderId = opponentOf(attacker.playerId);
   const defender = state.players[defenderId];
@@ -454,7 +457,11 @@ function finishAttack(state: GameState, events: GameEvent[]): void {
     const card = state.players[playerId].field.find(
       (candidate) => candidate.instanceId === pending.attackerInstanceId,
     );
-    if (card && card.currentHp > 0) card.actedThisTurn = true;
+    if (card && card.currentHp > 0) {
+      card.actedThisTurn = true;
+      // Sigue agotada el turno del rival y tu siguiente turno.
+      card.exhaustedUntilTurn = state.turnNumber + 3;
+    }
   }
   state.pendingAttack = null;
   endTurn(state, events);

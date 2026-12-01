@@ -56,11 +56,18 @@ describe('buildBattleFx', () => {
     });
   });
 
-  it('marca un fallo cuando el dado es 1', () => {
+  it('marca un fallo cuando el daño es 0', () => {
     const { state, targetId } = makeState();
     const fx = buildBattleFx(state, [dice(1), cardDamage('P2', targetId, 0)], 'attack', 2);
     expect(fx?.outcome).toBe('miss');
     expect(fx?.damage).toBe(0);
+  });
+
+  it('el dado 1 puede impactar y hacer daño', () => {
+    const { state, targetId } = makeState();
+    const fx = buildBattleFx(state, [dice(1), cardDamage('P2', targetId, 2)], 'attack', 3);
+    expect(fx?.outcome).toBe('hit');
+    expect(fx?.damage).toBe(2);
   });
 
   it('marca un bloqueo total', () => {

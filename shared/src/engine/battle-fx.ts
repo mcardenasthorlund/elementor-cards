@@ -102,7 +102,7 @@ export function buildBattleFx(
     outcome = 'counter-hit';
   } else if (cardDamage.blocked > 0 && cardDamage.amount === 0) {
     outcome = 'blocked';
-  } else if (roll === 1 || (cardDamage.amount === 0 && cardDamage.blocked === 0)) {
+  } else if (cardDamage.amount === 0 && cardDamage.blocked === 0) {
     outcome = 'miss';
   } else {
     outcome = 'hit';

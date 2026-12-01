@@ -47,6 +47,7 @@ export function makeCard(options: MakeCardOptions = {}): CardInstance {
     atkModifier: 0,
     nextRollModifier: 0,
     actedThisTurn: false,
+    exhaustedUntilTurn: 0,
     attacksReceived: 0,
     survivedAttack: false,
     revealed: true,

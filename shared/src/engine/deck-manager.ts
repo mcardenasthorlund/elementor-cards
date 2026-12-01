@@ -11,12 +11,15 @@ export function drawOne(player: PlayerState): CardInstance | null {
   return player.deck.pop() ?? null;
 }
 
-/** Prepara una carta para entrar en mesa a plena vida y lista. */
-export function resetCardForField(card: CardInstance): void {
+/**
+ * Prepara una carta para entrar en mesa a plena vida.
+ * Si todavía le queda agotamiento, entra marcada como agotada.
+ */
+export function resetCardForField(card: CardInstance, turnNumber = 0): void {
   card.currentHp = card.maxHp;
   card.atkModifier = 0;
   card.nextRollModifier = 0;
-  card.actedThisTurn = false;
+  card.actedThisTurn = turnNumber < card.exhaustedUntilTurn;
   card.attacksReceived = 0;
   card.survivedAttack = false;
   card.revealed = true;

@@ -59,6 +59,8 @@
           [hasInitiative]="s.initiativeWinner === 'P2'"
           [selectedAttackerId]="selectedId()"
           [selectedIds]="selectedSwap()"
+          [targetId]="selectedTarget()?.instanceId ?? null"
+          [selectionOwner]="'self'"
           [pending]="!!s.pendingAttack"
           [phase]="s.phase"
           [targetableIds]="targetableIds()"
@@ -68,6 +70,7 @@
           (fieldCardClick)="onFieldCardClick('P2', $event)"
           (useAbility)="openPicker('P2', $event)"
           (inspect)="inspectCard.set($event)"
+          (hoverCard)="onHoverCard('P2', $event)"
         />
 
         <section class="glass rounded-2xl px-3 py-3">
@@ -207,9 +210,41 @@
               <div class="fade-in text-center">
                 <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Atacante seleccionado</div>
                 <div class="mt-1 text-sm font-black text-white">{{ cardName(atk) }}</div>
-                <p class="mt-1 text-[11px] text-slate-400">
-                  Toca una carta rival para atacar. Las cartas marcadas son objetivos válidos.
-                </p>
+                @if (selectedTarget(); as target) {
+                  <p class="mt-1 text-[11px] text-rose-200">
+                    Objetivo: <b>{{ cardName(target) }}</b>
+                  </p>
+                  <p class="mt-1 text-[10px] text-slate-500">
+                    La flecha marca a quién vas a atacar. Confirmá cuando estés seguro.
+                  </p>
+                  <div class="mt-2 flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      class="rounded-xl bg-rose-300 px-5 py-2.5 text-xs font-black text-slate-950 transition hover:bg-rose-200"
+                      (click)="confirmAttack()"
+                    >
+                      Confirmar ataque
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-slate-300"
+                      (click)="cancelAttack()"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                } @else {
+                  <p class="mt-1 text-[11px] text-slate-400">
+                    Toca una carta rival para elegir el objetivo. Las cartas con mira son válidas.
+                  </p>
+                  <button
+                    type="button"
+                    class="mt-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-[11px] font-bold text-slate-300"
+                    (click)="cancelAttack()"
+                  >
+                    Cancelar
+                  </button>
+                }
               </div>
             } @else if (s.phase === 'PLAY') {
               <div class="fade-in text-center">
@@ -232,7 +267,7 @@
                   </button>
                 </div>
                 <p class="mt-1 text-[10px] text-slate-500">
-                  Una carta ataca una vez por turno. Al atacar queda agotada hasta tu próximo turno.
+                  Una carta ataca una vez por turno. Al atacar queda agotada durante el turno rival y tu siguiente turno.
                 </p>
               </div>
             } @else {
@@ -253,6 +288,8 @@
           [hasInitiative]="s.initiativeWinner === 'P1'"
           [selectedAttackerId]="selectedId()"
           [selectedIds]="selectedSwap()"
+          [targetId]="selectedTarget()?.instanceId ?? null"
+          [selectionOwner]="'self'"
           [pending]="!!s.pendingAttack"
           [phase]="s.phase"
           [targetableIds]="targetableIds()"
@@ -262,6 +299,7 @@
           (fieldCardClick)="onFieldCardClick('P1', $event)"
           (useAbility)="openPicker('P1', $event)"
           (inspect)="inspectCard.set($event)"
+          (hoverCard)="onHoverCard('P1', $event)"
         />
       </div>
     </main>
@@ -322,6 +360,11 @@
   </main>
 }
 
+<app-selection-arrow
+  [attackerId]="selectedId()"
+  [targetId]="displayTargetId()"
+  tone="self"
+/>
 <app-battle-fx [battle]="battleFx()" />
 
 @if (logOpen()) {

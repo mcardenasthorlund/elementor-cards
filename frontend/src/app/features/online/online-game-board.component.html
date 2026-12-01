@@ -115,8 +115,10 @@
               [player]="r"
               [isCurrent]="v.activePlayer === r.id"
               [hasInitiative]="v.initiativeWinner === r.id"
-              [selectedAttackerId]="selectedId()"
-              [selectedIds]="selectedSwap()"
+              [selectedAttackerId]="rivalAttackerId()"
+              [selectedIds]="rivalSwapIds()"
+              [targetId]="isMyTurn() ? (selectedTarget()?.instanceId ?? null) : null"
+              [selectionOwner]="isMyTurn() ? 'self' : 'rival'"
               [pending]="!!v.pendingAttack"
               [phase]="v.phase"
               [targetableIds]="targetableIds()"
@@ -125,6 +127,7 @@
               [swapMode]="swapMode()"
               (fieldCardClick)="onFieldCardClick(r.id, $event)"
               (inspect)="inspectCard.set($event)"
+              (hoverCard)="onHoverCard(r.id, $event)"
             />
 
             <section class="glass rounded-2xl px-3 py-3">
@@ -239,7 +242,41 @@
                   <div class="fade-in text-center">
                     <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Atacante seleccionado</div>
                     <div class="mt-1 text-sm font-black text-white">{{ cardName(atk) }}</div>
-                    <p class="mt-1 text-[11px] text-slate-400">Toca una carta rival para atacar.</p>
+                    @if (selectedTarget(); as target) {
+                      <p class="mt-1 text-[11px] text-rose-200">
+                        Objetivo: <b>{{ cardName(target) }}</b>
+                      </p>
+                      <p class="mt-1 text-[10px] text-slate-500">
+                        La flecha marca a quién vas a atacar. El rival está viendo tu elección.
+                      </p>
+                      <div class="mt-2 flex flex-wrap justify-center gap-2">
+                        <button
+                          type="button"
+                          class="rounded-xl bg-rose-300 px-5 py-2.5 text-xs font-black text-slate-950 transition hover:bg-rose-200"
+                          (click)="confirmAttack()"
+                        >
+                          Confirmar ataque
+                        </button>
+                        <button
+                          type="button"
+                          class="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-slate-300"
+                          (click)="cancelAttack()"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    } @else {
+                      <p class="mt-1 text-[11px] text-slate-400">
+                        Toca una carta rival para elegir el objetivo. Las cartas con mira son válidas.
+                      </p>
+                      <button
+                        type="button"
+                        class="mt-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-[11px] font-bold text-slate-300"
+                        (click)="cancelAttack()"
+                      >
+                        Cancelar
+                      </button>
+                    }
                   </div>
                 } @else {
                   <div class="fade-in text-center">
@@ -257,6 +294,26 @@
                     <p class="mt-1 text-[10px] text-slate-500">Una carta ataca una vez por turno.</p>
                   </div>
                 }
+              } @else if (rivalIntentView(); as intent) {
+                <div class="fade-in text-center">
+                  @if (intent.type === 'swap') {
+                    <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">El rival está cambiando cartas</div>
+                    <p class="mt-1 text-xs text-slate-300">
+                      Va a cambiar {{ intent.cards.length }} carta{{ intent.cards.length === 1 ? '' : 's' }}.
+                    </p>
+                  } @else if (intent.target) {
+                    <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-rose-300">El rival apunta a tu carta</div>
+                    <p class="mt-1 text-xs text-slate-300">
+                      Objetivo: <b class="text-rose-200">{{ cardName(intent.target) }}</b>
+                    </p>
+                    <p class="mt-1 text-[10px] text-slate-500">Está eligiendo a quién atacar. Esperá su confirmación.</p>
+                  } @else {
+                    <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-300">El rival está eligiendo atacante</div>
+                    <p class="mt-1 text-xs text-slate-300">
+                      <b>{{ cardName(intent.attacker) }}</b> está seleccionada.
+                    </p>
+                  }
+                </div>
               } @else if (v.activePlayer) {
                 <div class="text-center">
                   <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">Turno rival</div>
@@ -279,6 +336,8 @@
               [hasInitiative]="v.initiativeWinner === m.id"
               [selectedAttackerId]="selectedId()"
               [selectedIds]="selectedSwap()"
+              [targetId]="rivalTargetId()"
+              [selectionOwner]="rivalTargetId() ? 'rival' : 'self'"
               [pending]="!!v.pendingAttack"
               [phase]="v.phase"
               [targetableIds]="targetableIds()"
@@ -288,6 +347,7 @@
               (fieldCardClick)="onFieldCardClick(m.id, $event)"
               (useAbility)="openPicker($event)"
               (inspect)="inspectCard.set($event)"
+              (hoverCard)="onHoverCard(m.id, $event)"
             />
           </div>
         </main>
@@ -352,6 +412,11 @@
   </main>
 }
 
+<app-selection-arrow
+  [attackerId]="arrowState().attackerId"
+  [targetId]="arrowState().targetId"
+  [tone]="arrowState().tone"
+/>
 <app-battle-fx [battle]="fx()" />
 
 @if (logOpen()) {
