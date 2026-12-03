@@ -12,11 +12,12 @@ export function drawOne(player: PlayerState): CardInstance | null {
 }
 
 /**
- * Prepara una carta para entrar en mesa a plena vida.
- * Si todavía le queda agotamiento, entra marcada como agotada.
+ * Prepara una carta para entrar en mesa conservando su vida actual.
+ * Las cartas nuevas ya vienen a plena vida; las que estuvieron en el mazo
+ * mantienen el daño retenido por un cambio anterior.
  */
 export function resetCardForField(card: CardInstance, turnNumber = 0): void {
-  card.currentHp = card.maxHp;
+  card.currentHp = Math.max(1, Math.min(card.maxHp, card.currentHp));
   card.atkModifier = 0;
   card.nextRollModifier = 0;
   card.actedThisTurn = turnNumber < card.exhaustedUntilTurn;
@@ -25,9 +26,13 @@ export function resetCardForField(card: CardInstance, turnNumber = 0): void {
   card.revealed = true;
 }
 
-/** Prepara una carta que vuelve al mazo. Conserva su enfriamiento. */
-export function resetCardForDeck(card: CardInstance): void {
-  card.currentHp = card.maxHp;
+/**
+ * Prepara una carta que vuelve al mazo. Conserva su enfriamiento.
+ * `preserveHp` se usa al cambiar cartas: el daño viaja con la carta.
+ */
+export function resetCardForDeck(card: CardInstance, preserveHp = false): void {
+  if (!preserveHp) card.currentHp = card.maxHp;
+  card.currentHp = Math.max(1, Math.min(card.maxHp, card.currentHp));
   card.atkModifier = 0;
   card.nextRollModifier = 0;
   card.actedThisTurn = false;
@@ -41,9 +46,10 @@ export function returnCardsToDeck(
   state: GameState,
   player: PlayerState,
   cards: CardInstance[],
+  preserveHp = false,
 ): void {
   for (const card of cards) {
-    resetCardForDeck(card);
+    resetCardForDeck(card, preserveHp);
     player.deck.push(card);
   }
   shuffleDeck(state, player.deck);

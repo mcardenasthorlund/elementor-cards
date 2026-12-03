@@ -16,7 +16,16 @@ import type {
 } from '@shared/index';
 import type { BattleFx } from '@shared/engine/battle-fx';
 import type { GameView } from '@shared/online/view';
+import { TURN_MS } from '@shared/index';
 import type { DiceState } from './local-game.service';
+import {
+  buildDeathFx,
+  buildHpFx,
+  buildSpawnIds,
+  deathTargetIds,
+  type DeathFx,
+  type HpFx,
+} from './animation';
 
 type OnlineSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 type ConnectionState = 'offline' | 'connecting' | 'online' | 'reconnecting';
@@ -28,6 +37,9 @@ interface StoredSession {
 
 const SESSION_KEY = 'elemental.online.session';
 const FX_DELAY_MS = 1000;
+const DEATH_MS = 900;
+const HP_MS = 700;
+const SPAWN_MS = 500;
 
 @Injectable({ providedIn: 'root' })
 export class OnlineGameService {
@@ -38,6 +50,12 @@ export class OnlineGameService {
   readonly events = signal<GameEvent[]>([]);
   readonly dice = signal<DiceState | null>(null);
   readonly fx = signal<BattleFx | null>(null);
+  readonly deathFx = signal<DeathFx | null>(null);
+  readonly hpFx = signal<HpFx[]>([]);
+  readonly hiddenIds = signal<ReadonlySet<string>>(new Set());
+  readonly spawnIds = signal<ReadonlySet<string>>(new Set());
+  readonly turnDeadline = signal<number | null>(null);
+  readonly turnDurationMs = signal<number>(TURN_MS);
   readonly animating = signal(false);
   readonly rivalIntent = signal<IntentUpdate | null>(null);
   readonly error = signal<string | null>(null);
@@ -52,8 +70,16 @@ export class OnlineGameService {
   private lastReceivedVersion = 0;
   private queuedUpdate: GameUpdate | null = null;
   private pendingUpdate: GameUpdate | null = null;
+  private pendingDeath: DeathFx | null = null;
+  private pendingHp: HpFx[] = [];
+  private pendingSpawn: ReadonlySet<string> = new Set();
+  private pendingHidden: ReadonlySet<string> = new Set();
   private lastIntentKey = '';
+  private deathSeq = 0;
+  private hpSeq = 0;
   private fxTimer: ReturnType<typeof setTimeout> | null = null;
+  private postTimer: ReturnType<typeof setTimeout> | null = null;
+  private spawnTimer: ReturnType<typeof setTimeout> | null = null;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -82,6 +108,7 @@ export class OnlineGameService {
     socket.on('disconnect', () => {
       this.connection.set('reconnecting');
       this.rivalIntent.set(null);
+      this.turnDeadline.set(null);
     });
     socket.on('connect_error', () => {
       this.connection.set('reconnecting');
@@ -211,6 +238,22 @@ export class OnlineGameService {
     this.action({ type: 'rematch' });
   }
 
+  debugSetLife(): void {
+    this.action({ type: 'debug', operation: 'setLife' });
+  }
+
+  debugKillCard(playerId: PlayerId, instanceId: string): void {
+    this.action({ type: 'debug', operation: 'killCard', playerId, instanceId });
+  }
+
+  debugForceSpecial(playerId: PlayerId, instanceId: string): void {
+    this.action({ type: 'debug', operation: 'forceSpecial', playerId, instanceId });
+  }
+
+  debugLose(playerId: PlayerId): void {
+    this.action({ type: 'debug', operation: 'lose', playerId });
+  }
+
   activateAbility(instanceId: string, target: Extract<GameAction, { type: 'activateAbility' }>['target']): void {
     this.action({ type: 'activateAbility', instanceId, target });
   }
@@ -266,31 +309,139 @@ export class OnlineGameService {
 
   private applyUpdate(update: GameUpdate): void {
     this.events.set(update.events);
+
+    const previous = this.view();
+    const previousField = previous
+      ? { P1: previous.players.P1.field, P2: previous.players.P2.field }
+      : { P1: [], P2: [] };
+    const death = buildDeathFx(previousField, update.events, this.deathSeq + 1);
+    if (death) this.deathSeq += 1;
+    const hpFx = buildHpFx(update.events, this.hpSeq + 1);
+    if (hpFx.length > 0) this.hpSeq += hpFx.length;
+    const spawn = buildSpawnIds(update.events);
+    const hidden = deathTargetIds(death);
+
+    // El reloj se actualiza ya, aunque la animación se aplique después.
+    this.turnDeadline.set(update.turnDeadline);
+    this.turnDurationMs.set(update.turnDurationMs);
+
     if (update.fx) {
       this.pendingUpdate = update;
+      this.pendingDeath = death;
+      this.pendingHp = hpFx;
+      this.pendingSpawn = spawn;
+      this.pendingHidden = hidden;
       this.fx.set(update.fx);
       this.animating.set(true);
       if (this.fxTimer) clearTimeout(this.fxTimer);
       this.fxTimer = setTimeout(() => {
-        this.finishAnimation();
+        this.finishBattleAnimation();
       }, FX_DELAY_MS);
       return;
     }
 
-    this.view.set(update.view);
-    this.prompt.set(update.prompt);
+    this.applyViewWithPostFx(update, death, hpFx, spawn, hidden);
   }
 
-  private finishAnimation(): void {
-    const pending = this.pendingUpdate;
-    this.pendingUpdate = null;
+  private finishBattleAnimation(): void {
     this.fxTimer = null;
     this.fx.set(null);
-    this.animating.set(false);
-    if (pending) {
-      this.view.set(pending.view);
-      this.prompt.set(pending.prompt);
+
+    const update = this.pendingUpdate;
+    const death = this.pendingDeath;
+    const hpFx = this.pendingHp;
+    const spawn = this.pendingSpawn;
+    const hidden = this.pendingHidden;
+
+    this.pendingUpdate = null;
+    this.pendingDeath = null;
+    this.pendingHp = [];
+    this.pendingSpawn = new Set();
+    this.pendingHidden = new Set();
+
+    if (!update) {
+      this.animating.set(false);
+      this.drainQueue();
+      return;
     }
+
+    this.applyViewWithPostFx(update, death, hpFx, spawn, hidden);
+  }
+
+  private applyViewWithPostFx(
+    update: GameUpdate,
+    death: DeathFx | null,
+    hpFx: HpFx[],
+    spawn: ReadonlySet<string>,
+    hidden: ReadonlySet<string>,
+  ): void {
+    if (hidden.size > 0) this.hiddenIds.set(hidden);
+    this.view.set(update.view);
+    this.prompt.set(update.prompt);
+
+    if (death) {
+      this.startDeathPhase(death, hpFx, spawn);
+      return;
+    }
+    if (hpFx.length > 0) {
+      this.startHpPhase(hpFx, spawn);
+      return;
+    }
+
+    this.animating.set(false);
+    if (spawn.size > 0) this.flashSpawn(spawn);
+    this.drainQueue();
+  }
+
+  private startDeathPhase(
+    death: DeathFx,
+    hpFx: HpFx[],
+    spawn: ReadonlySet<string>,
+  ): void {
+    const hidden = this.hiddenIds();
+    const visibleSpawn = new Set([...spawn].filter((id) => !hidden.has(id)));
+    const postSpawn = new Set([...spawn].filter((id) => hidden.has(id)));
+    if (visibleSpawn.size > 0) this.flashSpawn(visibleSpawn);
+
+    this.deathFx.set(death);
+    if (hpFx.length > 0) this.hpFx.set(hpFx);
+    this.animating.set(true);
+    if (this.postTimer) clearTimeout(this.postTimer);
+    this.postTimer = setTimeout(() => {
+      this.finishPostFx(postSpawn);
+    }, DEATH_MS);
+  }
+
+  private startHpPhase(hpFx: HpFx[], spawn: ReadonlySet<string>): void {
+    if (spawn.size > 0) this.flashSpawn(spawn);
+    this.hpFx.set(hpFx);
+    this.animating.set(true);
+    if (this.postTimer) clearTimeout(this.postTimer);
+    this.postTimer = setTimeout(() => {
+      this.finishPostFx(new Set());
+    }, HP_MS);
+  }
+
+  private finishPostFx(spawn: ReadonlySet<string>): void {
+    this.postTimer = null;
+    this.deathFx.set(null);
+    this.hpFx.set([]);
+    this.hiddenIds.set(new Set());
+    this.animating.set(false);
+    if (spawn.size > 0) this.flashSpawn(spawn);
+    this.drainQueue();
+  }
+
+  private flashSpawn(ids: ReadonlySet<string>): void {
+    this.spawnIds.set(ids);
+    if (this.spawnTimer) clearTimeout(this.spawnTimer);
+    this.spawnTimer = setTimeout(() => {
+      this.spawnIds.set(new Set());
+      this.spawnTimer = null;
+    }, SPAWN_MS);
+  }
+
+  private drainQueue(): void {
     const queued = this.queuedUpdate;
     this.queuedUpdate = null;
     if (queued) this.applyUpdate(queued);
@@ -309,14 +460,24 @@ export class OnlineGameService {
   private reset(): void {
     if (this.fxTimer) clearTimeout(this.fxTimer);
     if (this.errorTimer) clearTimeout(this.errorTimer);
+    if (this.postTimer) clearTimeout(this.postTimer);
+    if (this.spawnTimer) clearTimeout(this.spawnTimer);
     this.fxTimer = null;
     this.errorTimer = null;
+    this.postTimer = null;
+    this.spawnTimer = null;
     this.room.set(null);
     this.view.set(null);
     this.prompt.set(null);
     this.events.set([]);
     this.dice.set(null);
     this.fx.set(null);
+    this.deathFx.set(null);
+    this.hpFx.set([]);
+    this.hiddenIds.set(new Set());
+    this.spawnIds.set(new Set());
+    this.turnDeadline.set(null);
+    this.turnDurationMs.set(TURN_MS);
     this.animating.set(false);
     this.rivalIntent.set(null);
     this.lastIntentKey = '';
@@ -325,16 +486,32 @@ export class OnlineGameService {
     this.lastReceivedVersion = 0;
     this.queuedUpdate = null;
     this.pendingUpdate = null;
+    this.pendingDeath = null;
+    this.pendingHp = [];
+    this.pendingSpawn = new Set();
+    this.pendingHidden = new Set();
+    this.deathSeq = 0;
+    this.hpSeq = 0;
   }
 
   private clearRoomState(): void {
     if (this.fxTimer) clearTimeout(this.fxTimer);
+    if (this.postTimer) clearTimeout(this.postTimer);
+    if (this.spawnTimer) clearTimeout(this.spawnTimer);
     this.fxTimer = null;
+    this.postTimer = null;
+    this.spawnTimer = null;
     this.room.set(null);
     this.view.set(null);
     this.prompt.set(null);
     this.events.set([]);
     this.fx.set(null);
+    this.deathFx.set(null);
+    this.hpFx.set([]);
+    this.hiddenIds.set(new Set());
+    this.spawnIds.set(new Set());
+    this.turnDeadline.set(null);
+    this.turnDurationMs.set(TURN_MS);
     this.animating.set(false);
     this.rivalIntent.set(null);
     this.lastIntentKey = '';
@@ -342,6 +519,12 @@ export class OnlineGameService {
     this.roomCode.set(null);
     this.queuedUpdate = null;
     this.pendingUpdate = null;
+    this.pendingDeath = null;
+    this.pendingHp = [];
+    this.pendingSpawn = new Set();
+    this.pendingHidden = new Set();
+    this.deathSeq = 0;
+    this.hpSeq = 0;
   }
 
   private showError(message: string): void {

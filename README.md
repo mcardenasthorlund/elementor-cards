@@ -19,7 +19,13 @@ Node/Socket.IO y Docker listo para desplegar.
 - **Carta especial Prisma Arcoíris** con un 1 % de probabilidad por mazo.
 - **Modo tablero sin rondas**: 3 cartas en mesa, 10 puntos de vida y turnos
   alternos.
-- **31 tests del motor + 31 de Angular + 18 del backend**.
+- **Cambios con daño retenido**: la carta que sale conserva su daño y penaliza a
+  la entrante; animaciones de vida, explosión y reemplazo.
+- **Temporizador de turno**: 30 s para decidir, pausa al tirar el dado y modo
+  crítico de 15 s con ondas de sonido cuando ambos jugadores están a 5 o menos.
+- **48 tests del motor + 47 de Angular + 29 del backend**.
+- **Menú Superadmin** de pruebas: triple clic en «Turno» para vida 4/4, eliminar
+  cartas, forzar el Prisma Arcoíris o hacer perder a un jugador.
 - Angular 22 standalone + Signals + Tailwind CSS 4.
 - Modo local con pantalla de privacidad en la preparación.
 - **Modo online por salas** `ELM-XXX`, servidor autoritativo y vistas saneadas.
@@ -148,14 +154,27 @@ elemental-cards/
 
 En tu turno eliges **una** de estas acciones:
 
-- **Cambiar cartas**: seleccionas 1-3 cartas de tu mesa, vuelven al mazo y robas
-  la misma cantidad.
+- **Cambiar cartas**: seleccionas 1-3 cartas de tu mesa, vuelven al mazo con el
+  daño que tengan y robas la misma cantidad.
 - **Atacar**: seleccionas una carta lista y un objetivo rival. La carta atacante
   tira `d6`, aplica su tabla de daño y queda **agotada** durante el turno del
   rival y durante tu siguiente turno. Se reactiva en tu turno posterior.
 
 Las habilidades activas de soporte son gratuitas, pero solo puedes usar **una
 por turno**. Las defensivas se ofrecen al ser atacada.
+
+### Tiempo
+
+- Cada turno tiene **30 segundos** para decidir.
+- El reloj corre mientras eliges atacante, objetivo, cambio o habilidad.
+- Se **detiene en el momento en que se tira el dado de ataque** y no vuelve a
+  correr hasta el turno del rival.
+- Si se agota antes de tirar, el turno termina y un ataque declarado sin tirada
+  se cancela.
+- Cuando **ambos jugadores tienen 5 o menos de vida**, el límite baja a
+  **15 segundos** y aparecen barras de ondas de sonido en los bordes superior e
+  inferior. La mecánica no se activa si solo uno está a 5 o menos.
+- Online: el servidor cierra el turno aunque el jugador esté desconectado.
 
 ### Selección y objetivo
 
@@ -167,11 +186,28 @@ por turno**. Las defensivas se ofrecen al ser atacada.
 - En online, el rival ve en vivo el atacante, el objetivo y las cartas marcadas
   para cambio. Es información efímera: no se guarda en el estado de la partida.
 
+### Cambio y daño retenido
+
+- La carta que sale conserva su daño en el mazo. Si sale a 4/7, vuelve con 4.
+- La carta que entra recibe una penalización igual al daño perdido por la que
+  salió. Si la que sale perdió 3, la entrante pierde 3.
+- Los cambios se emparejan **1 a 1 en orden de selección**.
+- El daño propio de la entrante se acumula con la penalización.
+- Si la entrante queda a 0 o menos, se destruye, el jugador pierde **1 vida** y
+  entra otra carta sin penalización.
+- La que muere por penalización vuelve al mazo con la vida que tenía antes de la
+  penalización.
+- Las muertes en combate sí curan la carta al volver al mazo.
+- La penalización se anima con un `-N` y la vida bajando; si la carta muere,
+  muestra su cara, explota y luego entra el reemplazo.
+
 ### Muerte y reemplazo
 
 - Cuando una carta llega a 0 de VID, su dueño pierde **1 punto de vida**.
 - La carta eliminada vuelve al mazo con la vida restaurada y se roba un
-  **reemplazo inmediato**.
+  **reemplazo inmediato**. El reemplazo conserva el daño retenido que ya tuviera.
+- La eliminación muestra una explosión, el `-1` de vida y después la aparición
+  del reemplazo.
 - No hay daño excedente ni daño directo a la vida del jugador.
 - La partida termina cuando un jugador llega a **0 de vida**.
 
@@ -256,6 +292,32 @@ una carta, bloqueo, bloqueo total y repetición del dado.
 
 ---
 
+## Herramientas de superadmin
+
+Pensadas para probar la partida sin esperar a que salgan ciertas situaciones.
+Hacé **triple clic sobre el texto «Turno N»** de la cabecera del tablero para
+abrir el panel.
+
+Acciones disponibles:
+
+- **Poner a ambos a 4 de vida**: activa el modo crítico de 15 s y las ondas.
+- **Eliminar carta**: resuelve una muerte real (explosión, −1 de vida, reemplazo).
+- **Forzar Arcoíris**: reemplaza al instante una carta de la mesa por el Prisma
+  Arcoíris, manteniendo 20 cartas por jugador y sin duplicados.
+- **Hacer perder**: deja a un jugador a 0 y muestra el final de partida.
+
+En local se aplican directamente sobre el estado. En online el servidor es la
+autoridad: la acción viaja como una acción más y ambos clientes ven el resultado.
+
+Las herramientas están **activas por defecto**, también en online. Para
+desactivarlas, arrancá el servidor con `DEBUG_TOOLS=false`; en ese caso el menú
+no aparece en las partidas online.
+
+> Son herramientas de prueba: modifican la partida real y no deben usarse en
+> torneos ni partidas serias.
+
+---
+
 ## Docker
 
 La imagen sirve la PWA y Socket.IO desde el mismo origen.
@@ -275,6 +337,7 @@ Abre `http://IP-DEL-SERVIDOR:3000` en los dos dispositivos.
 
 - `PORT` (por defecto `3000`) y `ROOM_TTL_MS` (por defecto 2 horas) son
   configurables.
+- `DEBUG_TOOLS=false` desactiva el menú Superadmin online (activo por defecto).
 - Healthcheck en `/api/health`.
 - Las salas están en memoria: reiniciar el contenedor cierra las partidas
   activas. Para persistencia futura se puede añadir Redis.
@@ -304,6 +367,11 @@ Cobertura actual del motor:
 - Carta especial, pasivas y activas CD 3.
 - Preparación, cambio inicial, revelación, iniciativa y desempate.
 - Turnos alternos, cambio de 1-3 cartas y agotamiento tras atacar.
+- Daño retenido en el mazo, penalización de la entrante, emparejamiento y
+  muerte por penalización con -1 de vida y reemplazo libre.
+- Cierre de turno por tiempo, cancelación de ataque declarado y duración 30/15 s.
+- Herramientas de superadmin: vida 4/4, muerte forzada, arcoíris sin duplicados
+  y derrota inmediata.
 - Muerte, pérdida de 1 vida y reemplazo inmediato.
 - Tablas de daño, contraataques, bloqueos y reducción.
 - Pasivas nuevas (regeneración, robo de vida, intocable, furia).
@@ -313,6 +381,9 @@ Cobertura actual del motor:
 Cobertura de la interfaz:
 
 - Constructor puro de `BattleFx`: acierto, fallo, bloqueo y contraataque.
+- Planificación de animaciones de penalización, explosión y aparición.
+- Temporizador: cuenta regresiva, pausa y modo crítico con ondas de sonido.
+- Menú Superadmin: listado de cartas, acciones y estado cerrado.
 - Estado diferido del servicio y cancelación de la animación.
 - Apertura, giro y cierre de la ficha de carta.
 - Duelo ambiental de la home.
@@ -324,4 +395,6 @@ Cobertura del backend:
 - Tokens, reconexión y limpieza por inactividad.
 - Integración Socket.IO: preparar, revelar, ocultar el campo rival, rechazar
   acciones fuera de turno, cambiar cartas, atacar y reconectar.
-- Validación de payloads, bloqueo durante animaciones y revancha por votación.
+- Validación de payloads, bloqueo durante animaciones de ataque, penalización y
+  muerte, timeout autoritativo del turno y revancha por votación.
+- Acciones de superadmin autoritativas y bandera `DEBUG_TOOLS`.

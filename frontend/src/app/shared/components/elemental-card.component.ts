@@ -1,7 +1,17 @@
-import { Component, computed, input, output } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { NgClass } from '@angular/common';
 import type { CardInstance } from '@shared/models/card.model';
 import { themeFor } from '../../core/element-theme';
+import type { HpFx } from '../../core/animation';
 import { ElementIconComponent } from './element-icon.component';
 
 export type CardSelectionState =
@@ -29,6 +39,7 @@ export type CardSelectionState =
       [class.swap-selected]="isSwap()"
       [class.rival-selected]="isRival()"
       [class.target-valid]="targetable() && !isTarget()"
+      [class.spawn-in]="spawn()"
       [attr.data-card-id]="card().instanceId"
       [attr.role]="selectable() ? 'button' : null"
       [attr.tabindex]="selectable() ? 0 : null"
@@ -67,10 +78,13 @@ export type CardSelectionState =
           </div>
 
           <div class="mt-1.5 flex items-end justify-between gap-1">
-            <div>
+            <div class="relative">
               <div class="text-[7px] font-semibold uppercase tracking-[0.16em] text-slate-400">VID</div>
-              <div class="flex items-baseline gap-0.5">
-                <span class="text-xl font-black leading-none text-white sm:text-2xl">{{ card().currentHp }}</span>
+              <div
+                class="flex items-baseline gap-0.5 transition-colors"
+                [class.hp-dropping]="hpFx()"
+              >
+                <span class="text-xl font-black leading-none text-white sm:text-2xl">{{ displayHp() }}</span>
                 <span class="text-[8px] font-medium text-slate-400">/{{ card().maxHp }}</span>
               </div>
             </div>
@@ -139,6 +153,10 @@ export type CardSelectionState =
               {{ badge }}
             </div>
           }
+
+          @if (hpFx(); as fx) {
+            <div class="hp-penalty">-{{ fx.amount }}</div>
+          }
         </div>
       }
     </div>
@@ -154,6 +172,8 @@ export class ElementalCardComponent {
   readonly dimmed = input(false);
   readonly targetable = input(false);
   readonly selection = input<CardSelectionState | null>(null);
+  readonly hpFx = input<HpFx | null>(null);
+  readonly spawn = input(false);
 
   readonly cardClick = output<CardInstance>();
   readonly inspect = output<CardInstance>();
@@ -169,6 +189,38 @@ export class ElementalCardComponent {
   readonly isDead = computed(() => this.card().currentHp <= 0);
   readonly atk = computed(() => Math.max(0, this.definition().atk + this.card().atkModifier));
   readonly ca = computed(() => Math.max(0, Math.ceil(this.atk() / 2)));
+
+  private readonly shownHp = signal<number | null>(null);
+  private hpTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly displayHp = computed(() => {
+    const shown = this.shownHp();
+    if (shown !== null) return shown;
+    return this.hpFx()?.from ?? this.card().currentHp;
+  });
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    effect(() => {
+      const fx = this.hpFx();
+      if (this.hpTimer) {
+        clearTimeout(this.hpTimer);
+        this.hpTimer = null;
+      }
+      if (!fx) {
+        this.shownHp.set(null);
+        return;
+      }
+      this.shownHp.set(fx.from);
+      this.hpTimer = setTimeout(() => {
+        this.shownHp.set(fx.to);
+        this.hpTimer = null;
+      }, 320);
+    });
+    destroyRef.onDestroy(() => {
+      if (this.hpTimer) clearTimeout(this.hpTimer);
+    });
+  }
 
   readonly isAttacker = computed(
     () => this.selection() === 'attacker' || this.selection() === 'rival-attacker',

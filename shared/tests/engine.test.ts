@@ -5,11 +5,18 @@ import {
   createGame,
   damageForAtk,
   ELEMENT_LABELS,
+  isSuddenDeathHp,
+  passTurn,
+  SUDDEN_DEATH_TURN_MS,
+  TURN_MS,
+  turnDurationForHp,
   declareAttack,
   endTurn,
   generateDeck,
   getAttackPrompt,
   prepare,
+  resetCardForDeck,
+  resetCardForField,
   resolveReroll,
   respondDefense,
   rollAttack,
@@ -173,6 +180,224 @@ describe('tabla de daño', () => {
   });
 });
 
+describe('temporizador de turno', () => {
+  it('usa 30 s normal y 15 s solo cuando ambos están a 5 o menos', () => {
+    expect(turnDurationForHp(10, 10)).toBe(TURN_MS);
+    expect(turnDurationForHp(5, 6)).toBe(TURN_MS);
+    expect(turnDurationForHp(6, 5)).toBe(TURN_MS);
+    expect(turnDurationForHp(5, 5)).toBe(SUDDEN_DEATH_TURN_MS);
+    expect(turnDurationForHp(3, 1)).toBe(SUDDEN_DEATH_TURN_MS);
+    expect(isSuddenDeathHp(5, 5)).toBe(true);
+    expect(isSuddenDeathHp(5, 6)).toBe(false);
+  });
+
+  it('cierra el turno y emite timeout', () => {
+    const state = makeBattleState(
+      [makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' })],
+      [makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
+    );
+    const result = passTurn(state);
+    expect(result.events.some((event) => event.type === 'timeout')).toBe(true);
+    expect(result.state.activePlayer).toBe('P2');
+    expect(result.state.turnNumber).toBe(2);
+    expect(result.state.log.some((entry) => entry.kind === 'timeout')).toBe(true);
+  });
+
+  it('cancela un ataque declarado pero todavía sin tirada', () => {
+    const state = makeBattleState(
+      [makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' })],
+      [makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
+    );
+    const declared = declareAttack(
+      state,
+      state.players.P1.field[0]!.instanceId,
+      state.players.P2.field[0]!.instanceId,
+    );
+    expect(declared.state.pendingAttack?.stage).toBe('ROLL');
+
+    const result = passTurn(declared.state);
+    expect(result.state.pendingAttack).toBeNull();
+    expect(result.state.activePlayer).toBe('P2');
+  });
+
+  it('no permite cerrar el turno después de tirar el dado', () => {
+    const state = makeBattleState(
+      [makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' })],
+      [makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
+    );
+    const declared = declareAttack(
+      state,
+      state.players.P1.field[0]!.instanceId,
+      state.players.P2.field[0]!.instanceId,
+    );
+    const rolled = rollAttack(declared.state, 6);
+    expect(() => passTurn(rolled.state)).toThrow('resolviendo');
+  });
+});
+
+describe('cambio con daño retenido', () => {
+  it('conserva el daño al volver al mazo y al entrar de nuevo', () => {
+    const card = makeCard({ playerId: 'P1', hp: 7 });
+    card.currentHp = 4;
+
+    resetCardForDeck(card, true);
+    expect(card.currentHp).toBe(4);
+
+    resetCardForField(card, 1);
+    expect(card.currentHp).toBe(4);
+
+    resetCardForDeck(card, false);
+    expect(card.currentHp).toBe(7);
+  });
+
+  it('penaliza a la carta entrante con el daño perdido por la saliente', () => {
+    const outgoing = makeCard({ playerId: 'P1', hp: 7 });
+    outgoing.currentHp = 4;
+    const state = makeBattleState(
+      [outgoing, makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' })],
+      [makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
+    );
+    for (const card of state.players.P1.deck) card.currentHp = card.maxHp;
+
+    const result = swapCards(state, 'P1', [outgoing.instanceId]);
+    const penalty = result.events.find((event) => event.type === 'swapPenalty');
+    expect(penalty?.type).toBe('swapPenalty');
+    if (penalty?.type !== 'swapPenalty') return;
+
+    expect(penalty.amount).toBe(3);
+    expect(penalty.hpBefore - penalty.hpAfter).toBe(3);
+    expect(penalty.died).toBe(false);
+
+    const incoming = result.state.players.P1.field.find(
+      (card) => card.instanceId === penalty.incoming.instanceId,
+    );
+    expect(incoming).toBeTruthy();
+    expect(incoming?.currentHp).toBe(penalty.hpAfter);
+
+    const outgoingAfter = [...result.state.players.P1.field, ...result.state.players.P1.deck].find(
+      (card) => card.instanceId === outgoing.instanceId,
+    );
+    expect(outgoingAfter).toBeTruthy();
+    expect(outgoingAfter?.currentHp).toBe(
+      outgoingAfter?.instanceId === penalty.incoming.instanceId ? 1 : 4,
+    );
+  });
+
+  it('destruye la entrante si la penalización la deja sin vida y da otra sin penalización', () => {
+    const outgoing = makeCard({ playerId: 'P1', hp: 7 });
+    outgoing.currentHp = 2;
+    const state = makeBattleState(
+      [outgoing, makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' })],
+      [makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
+    );
+    state.players.P1.deck = [
+      makeCard({ playerId: 'P1', hp: 4, name: 'Baja A' }),
+      makeCard({ playerId: 'P1', hp: 3, name: 'Baja B' }),
+      makeCard({ playerId: 'P1', hp: 5, name: 'Baja C' }),
+    ];
+
+    const result = swapCards(state, 'P1', [outgoing.instanceId]);
+    const penalty = result.events.find((event) => event.type === 'swapPenalty');
+    expect(penalty?.type).toBe('swapPenalty');
+    if (penalty?.type !== 'swapPenalty') return;
+
+    expect(penalty.amount).toBe(5);
+    expect(penalty.hpAfter).toBe(0);
+    expect(penalty.died).toBe(true);
+    expect(penalty.replacementInstanceId).toBeTruthy();
+    expect(result.state.players.P1.hp).toBe(9);
+    expect(result.state.players.P1.field).toHaveLength(3);
+    expect(result.state.players.P1.deck).toHaveLength(3);
+    expect(
+      result.state.players.P1.field.some(
+        (card) => card.instanceId === penalty.replacementInstanceId,
+      ),
+    ).toBe(true);
+    expect(result.events.some((event) => event.type === 'life' && event.amount === -1)).toBe(true);
+  });
+
+  it('empareja varias cartas en el orden de selección', () => {
+    const first = makeCard({ playerId: 'P1', hp: 7 });
+    first.currentHp = 5;
+    const second = makeCard({ playerId: 'P1', hp: 7 });
+    second.currentHp = 6;
+    const state = makeBattleState(
+      [first, second, makeCard({ playerId: 'P1' })],
+      [makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
+    );
+    for (const card of state.players.P1.deck) card.currentHp = card.maxHp;
+
+    const result = swapCards(state, 'P1', [first.instanceId, second.instanceId]);
+    const penalties = result.events.filter(
+      (event): event is Extract<typeof event, { type: 'swapPenalty' }> =>
+        event.type === 'swapPenalty',
+    );
+
+    expect(penalties.map((event) => event.amount)).toEqual([2, 1]);
+    expect(penalties.map((event) => event.outgoingInstanceId)).toEqual([
+      first.instanceId,
+      second.instanceId,
+    ]);
+    expect(penalties.every((event) => !event.died)).toBe(true);
+  });
+
+  it('no genera penalización si la carta sale a plena vida', () => {
+    const full = makeCard({ playerId: 'P1', hp: 7 });
+    const state = makeBattleState(
+      [full, makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' })],
+      [makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
+    );
+
+    const result = swapCards(state, 'P1', [full.instanceId]);
+    expect(result.events.some((event) => event.type === 'swapPenalty')).toBe(false);
+    expect(result.state.players.P1.hp).toBe(10);
+    expect(result.state.players.P1.field).toHaveLength(3);
+  });
+
+  it('acumula la penalización con el daño previo de la entrante', () => {
+    const outgoing = makeCard({ playerId: 'P1', hp: 7 });
+    outgoing.currentHp = 5;
+    const state = makeBattleState(
+      [outgoing, makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' })],
+      [makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
+    );
+    for (const card of state.players.P1.deck) {
+      card.maxHp = 10;
+      card.currentHp = 5;
+    }
+
+    const result = swapCards(state, 'P1', [outgoing.instanceId]);
+    const penalty = result.events.find(
+      (event): event is Extract<typeof event, { type: 'swapPenalty' }> =>
+        event.type === 'swapPenalty',
+    );
+    expect(penalty).toBeTruthy();
+    expect(penalty?.hpBefore).toBe(5);
+    expect(penalty?.hpAfter).toBe(3);
+  });
+
+  it('termina la partida si la penalización consume la última vida', () => {
+    const outgoing = makeCard({ playerId: 'P1', hp: 7 });
+    outgoing.currentHp = 1;
+    const state = makeBattleState(
+      [outgoing, makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' })],
+      [makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
+    );
+    state.players.P1.hp = 1;
+    state.players.P1.deck = [
+      makeCard({ playerId: 'P1', hp: 4 }),
+      makeCard({ playerId: 'P1', hp: 4 }),
+      makeCard({ playerId: 'P1', hp: 4 }),
+    ];
+
+    const result = swapCards(state, 'P1', [outgoing.instanceId]);
+    expect(result.state.players.P1.hp).toBe(0);
+    expect(result.state.phase).toBe('GAME_OVER');
+    expect(result.state.winner).toBe('P2');
+    expect(result.state.players.P1.field).toHaveLength(2);
+  });
+});
+
 describe('muerte, vida y reemplazo', () => {
   it('al morir una carta el jugador pierde 1 de vida y recibe un reemplazo', () => {
     const attacker = makeCard({ playerId: 'P1', atk: 4, hp: 6 });
@@ -188,7 +413,11 @@ describe('muerte, vida y reemplazo', () => {
     expect(result.state.players.P2.hp).toBe(9);
     expect(result.state.players.P2.field).toHaveLength(3);
     expect(result.state.players.P2.deck).toHaveLength(3);
-    expect(result.state.players.P2.deck.some((card) => card.instanceId === victim.instanceId)).toBe(true);
+    const deadInDeck = result.state.players.P2.deck.find(
+      (card) => card.instanceId === victim.instanceId,
+    );
+    expect(deadInDeck).toBeTruthy();
+    expect(deadInDeck?.currentHp).toBe(deadInDeck?.maxHp);
     expect(result.events.some((event) => event.type === 'life' && event.amount === -1)).toBe(true);
     expect(result.events.some((event) => event.type === 'replace')).toBe(true);
   });

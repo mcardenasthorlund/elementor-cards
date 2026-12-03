@@ -9,8 +9,13 @@ import type {
 import {
   activateActiveAbility,
   createGame,
+  debugForceSpecial,
+  debugKillCard,
+  debugLose,
+  debugSetBothLife,
   declareAttack,
   getAttackPrompt,
+  passTurn,
   prepare,
   resolveReroll,
   respondToPrompt,
@@ -18,9 +23,19 @@ import {
   rollCounter,
   rollInitiative,
   swapCards,
+  TURN_MS,
+  turnDurationForHp,
 } from '@shared/index';
 import type { DicePurpose } from '../shared/components/dice-roller.component';
 import { buildBattleFx, type BattleFx, type BattleFxKind } from './battle-fx';
+import {
+  buildDeathFx,
+  buildHpFx,
+  buildSpawnIds,
+  deathTargetIds,
+  type DeathFx,
+  type HpFx,
+} from './animation';
 
 export interface DiceState {
   value: number;
@@ -33,6 +48,11 @@ const FX_COMMIT_MS = 1000;
 const FX_CLEAR_MS = 1060;
 const FX_REDUCED_COMMIT_MS = 320;
 const FX_REDUCED_CLEAR_MS = 420;
+const DEATH_MS = 900;
+const DEATH_REDUCED_MS = 350;
+const HP_MS = 700;
+const HP_REDUCED_MS = 250;
+const SPAWN_MS = 500;
 
 @Injectable({ providedIn: 'root' })
 export class LocalGameService {
@@ -41,7 +61,13 @@ export class LocalGameService {
   readonly error = signal<string | null>(null);
   readonly lastEvents = signal<GameEvent[]>([]);
   readonly fx = signal<BattleFx | null>(null);
+  readonly deathFx = signal<DeathFx | null>(null);
+  readonly hpFx = signal<HpFx[]>([]);
+  readonly hiddenIds = signal<ReadonlySet<string>>(new Set());
+  readonly spawnIds = signal<ReadonlySet<string>>(new Set());
   readonly animating = signal(false);
+  readonly turnDeadline = signal<number | null>(null);
+  readonly turnDurationMs = signal<number>(TURN_MS);
 
   readonly prompt = computed(() => {
     const state = this.state();
@@ -53,23 +79,39 @@ export class LocalGameService {
 
   private diceSeq = 0;
   private fxSeq = 0;
+  private deathSeq = 0;
+  private hpSeq = 0;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
   private commitTimer: ReturnType<typeof setTimeout> | null = null;
   private clearFxTimer: ReturnType<typeof setTimeout> | null = null;
+  private postTimer: ReturnType<typeof setTimeout> | null = null;
+  private spawnTimer: ReturnType<typeof setTimeout> | null = null;
+  private turnTimer: ReturnType<typeof setTimeout> | null = null;
+  private turnClockKey = '';
+  private turnRemainingMs = 0;
+  private turnClockRunning = false;
   private pendingState: GameState | null = null;
+  private pendingDeath: DeathFx | null = null;
+  private pendingHp: HpFx[] = [];
+  private pendingSpawn: ReadonlySet<string> = new Set();
+  private pendingHidden: ReadonlySet<string> = new Set();
 
   startGame(p1Name: string, p2Name: string): void {
     this.cancelAnimation();
     this.diceSeq = 0;
     this.fxSeq = 0;
+    this.deathSeq = 0;
+    this.hpSeq = 0;
     this.dice.set(null);
     this.error.set(null);
     this.lastEvents.set([]);
     this.state.set(createGame({ p1Name, p2Name }));
+    this.syncTurnClock();
   }
 
   reset(): void {
     this.cancelAnimation();
+    this.stopTurnClock();
     this.state.set(null);
     this.dice.set(null);
     this.error.set(null);
@@ -120,6 +162,22 @@ export class LocalGameService {
     this.error.set(null);
   }
 
+  debugSetLife(): void {
+    this.run(() => debugSetBothLife(this.requireState()));
+  }
+
+  debugKillCard(playerId: PlayerId, instanceId: string): void {
+    this.run(() => debugKillCard(this.requireState(), playerId, instanceId));
+  }
+
+  debugForceSpecial(playerId: PlayerId, instanceId: string): void {
+    this.run(() => debugForceSpecial(this.requireState(), playerId, instanceId));
+  }
+
+  debugLose(playerId: PlayerId): void {
+    this.run(() => debugLose(this.requireState(), playerId));
+  }
+
   private requireState(): GameState {
     const state = this.state();
     if (!state) throw new Error('No hay ninguna partida en curso.');
@@ -144,17 +202,60 @@ export class LocalGameService {
       }
       this.error.set(null);
 
+      const death = buildDeathFx(
+        { P1: preState.players.P1.field, P2: preState.players.P2.field },
+        result.events,
+        this.deathSeq + 1,
+      );
+      if (death) this.deathSeq += 1;
+      const hpFx = buildHpFx(result.events, this.hpSeq + 1);
+      if (hpFx.length > 0) this.hpSeq += hpFx.length;
+      const spawn = buildSpawnIds(result.events);
+      const hidden = deathTargetIds(death);
+
       const hasDamage = result.events.some((event) => event.type === 'damage');
+      let battleFx: BattleFx | null = null;
       if ((hasDamage || forceFx) && preState.pendingAttack) {
-        const effect = buildBattleFx(preState, result.events, kind, this.fxSeq + 1);
-        if (effect) {
-          this.fxSeq += 1;
-          this.startAnimation(result.state, effect);
-          return;
-        }
+        battleFx = buildBattleFx(preState, result.events, kind, this.fxSeq + 1);
+        if (battleFx) this.fxSeq += 1;
       }
 
+      if (battleFx) {
+        this.fx.set(battleFx);
+        this.animating.set(true);
+        this.pauseTurnClock();
+        this.pendingState = result.state;
+        this.pendingDeath = death;
+        this.pendingHp = hpFx;
+        this.pendingSpawn = spawn;
+        this.pendingHidden = hidden;
+
+        const reduced = this.prefersReducedMotion();
+        const commitMs = reduced ? FX_REDUCED_COMMIT_MS : FX_COMMIT_MS;
+        const clearMs = reduced ? FX_REDUCED_CLEAR_MS : FX_CLEAR_MS;
+
+        this.commitTimer = setTimeout(() => {
+          this.commitBattleResult();
+          this.commitTimer = null;
+        }, commitMs);
+        this.clearFxTimer = setTimeout(() => {
+          this.fx.set(null);
+          this.clearFxTimer = null;
+        }, clearMs);
+        return;
+      }
+
+      if (hidden.size > 0) this.hiddenIds.set(hidden);
       this.state.set(result.state);
+
+      if (death) {
+        this.startDeathPhase(death, hpFx, spawn);
+      } else if (hpFx.length > 0) {
+        this.startHpPhase(hpFx, spawn);
+      } else {
+        if (spawn.size > 0) this.flashSpawn(spawn);
+        this.syncTurnClock();
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Acción no válida.';
       this.error.set(message);
@@ -163,38 +264,214 @@ export class LocalGameService {
     }
   }
 
-  private startAnimation(state: GameState, effect: BattleFx): void {
-    this.fx.set(effect);
-    this.animating.set(true);
-    this.pendingState = state;
+  private commitBattleResult(): void {
+    const state = this.pendingState;
+    const death = this.pendingDeath;
+    const hpFx = this.pendingHp;
+    const spawn = this.pendingSpawn;
+    const hidden = this.pendingHidden;
 
-    const reduced = this.prefersReducedMotion();
-    const commitMs = reduced ? FX_REDUCED_COMMIT_MS : FX_COMMIT_MS;
-    const clearMs = reduced ? FX_REDUCED_CLEAR_MS : FX_CLEAR_MS;
+    this.pendingState = null;
+    this.pendingDeath = null;
+    this.pendingHp = [];
+    this.pendingSpawn = new Set();
+    this.pendingHidden = new Set();
 
-    this.commitTimer = setTimeout(() => {
-      if (this.pendingState) this.state.set(this.pendingState);
-      this.pendingState = null;
+    if (hidden.size > 0) this.hiddenIds.set(hidden);
+    if (state) this.state.set(state);
+
+    if (death) {
+      this.startDeathPhase(death, hpFx, spawn);
+    } else if (hpFx.length > 0) {
+      this.startHpPhase(hpFx, spawn);
+    } else {
       this.animating.set(false);
-      this.commitTimer = null;
-    }, commitMs);
+      if (spawn.size > 0) this.flashSpawn(spawn);
+      this.syncTurnClock();
+    }
+  }
 
-    this.clearFxTimer = setTimeout(() => {
-      this.fx.set(null);
-      this.clearFxTimer = null;
-    }, clearMs);
+  private startDeathPhase(
+    death: DeathFx,
+    hpFx: HpFx[],
+    spawn: ReadonlySet<string>,
+  ): void {
+    this.pauseTurnClock();
+    const hidden = this.hiddenIds();
+    const visibleSpawn = new Set([...spawn].filter((id) => !hidden.has(id)));
+    const postSpawn = new Set([...spawn].filter((id) => hidden.has(id)));
+    if (visibleSpawn.size > 0) this.flashSpawn(visibleSpawn);
+
+    this.deathFx.set(death);
+    if (hpFx.length > 0) this.hpFx.set(hpFx);
+    this.animating.set(true);
+    const reduced = this.prefersReducedMotion();
+    const duration = reduced ? DEATH_REDUCED_MS : DEATH_MS;
+
+    this.postTimer = setTimeout(() => {
+      this.finishPostFx(postSpawn);
+      this.postTimer = null;
+    }, duration);
+  }
+
+  private startHpPhase(hpFx: HpFx[], spawn: ReadonlySet<string>): void {
+    this.pauseTurnClock();
+    if (spawn.size > 0) this.flashSpawn(spawn);
+    this.hpFx.set(hpFx);
+    this.animating.set(true);
+    const reduced = this.prefersReducedMotion();
+    const duration = reduced ? HP_REDUCED_MS : HP_MS;
+
+    this.postTimer = setTimeout(() => {
+      this.finishPostFx(new Set());
+      this.postTimer = null;
+    }, duration);
+  }
+
+  private finishPostFx(spawn: ReadonlySet<string>): void {
+    this.deathFx.set(null);
+    this.hpFx.set([]);
+    this.hiddenIds.set(new Set());
+    this.animating.set(false);
+    if (spawn.size > 0) this.flashSpawn(spawn);
+    this.syncTurnClock();
+  }
+
+  private flashSpawn(ids: ReadonlySet<string>): void {
+    this.spawnIds.set(ids);
+    if (this.spawnTimer) clearTimeout(this.spawnTimer);
+    this.spawnTimer = setTimeout(() => {
+      this.spawnIds.set(new Set());
+      this.spawnTimer = null;
+    }, SPAWN_MS);
+  }
+
+  private syncTurnClock(): void {
+    const state = this.state();
+    if (!state || state.phase !== 'PLAY') {
+      this.stopTurnClock();
+      return;
+    }
+
+    const duration = turnDurationForHp(state.players.P1.hp, state.players.P2.hp);
+    this.turnDurationMs.set(duration);
+    if (this.turnRemainingMs > duration) {
+      this.turnRemainingMs = duration;
+      this.updateTurnDeadline();
+    }
+
+    if (this.animating()) {
+      this.pauseTurnClock();
+      return;
+    }
+
+    const key = `${state.activePlayer}:${state.turnNumber}`;
+    const pending = state.pendingAttack;
+    const attackDeclared =
+      Boolean(pending) && pending?.stage === 'ROLL' && pending.roll === null;
+
+    if (pending && !attackDeclared) {
+      // El dado ya se tiró: no corre hasta el turno del rival.
+      this.pauseTurnClock();
+      return;
+    }
+
+    if (key !== this.turnClockKey) {
+      this.startTurnClock(duration);
+      return;
+    }
+
+    this.ensureTurnClock();
+  }
+
+  private startTurnClock(durationMs: number): void {
+    if (this.turnTimer) clearTimeout(this.turnTimer);
+    this.turnClockKey = `${this.state()?.activePlayer}:${this.state()?.turnNumber}`;
+    this.turnRemainingMs = durationMs;
+    this.turnClockRunning = true;
+    this.turnDeadline.set(Date.now() + durationMs);
+    this.turnTimer = setTimeout(() => this.handleTurnTimeout(), durationMs);
+  }
+
+  private pauseTurnClock(): void {
+    if (this.turnClockRunning && this.turnDeadline() !== null) {
+      this.turnRemainingMs = Math.max(0, (this.turnDeadline() ?? Date.now()) - Date.now());
+    }
+    if (this.turnTimer) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = null;
+    }
+    this.turnClockRunning = false;
+    this.turnDeadline.set(null);
+  }
+
+  private ensureTurnClock(): void {
+    if (this.turnClockRunning) return;
+    if (this.turnRemainingMs <= 0) {
+      this.handleTurnTimeout();
+      return;
+    }
+    this.turnClockRunning = true;
+    this.turnDeadline.set(Date.now() + this.turnRemainingMs);
+    this.turnTimer = setTimeout(() => this.handleTurnTimeout(), this.turnRemainingMs);
+  }
+
+  private updateTurnDeadline(): void {
+    if (!this.turnClockRunning) return;
+    if (this.turnTimer) clearTimeout(this.turnTimer);
+    this.turnDeadline.set(Date.now() + this.turnRemainingMs);
+    this.turnTimer = setTimeout(() => this.handleTurnTimeout(), this.turnRemainingMs);
+  }
+
+  private handleTurnTimeout(): void {
+    this.turnTimer = null;
+    this.turnClockRunning = false;
+    this.turnDeadline.set(null);
+    const state = this.state();
+    if (!state || state.phase !== 'PLAY') return;
+    const pending = state.pendingAttack;
+    if (pending && !(pending.stage === 'ROLL' && pending.roll === null)) return;
+    this.run(() => passTurn(this.requireState()));
+  }
+
+  private stopTurnClock(): void {
+    if (this.turnTimer) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = null;
+    }
+    this.turnClockRunning = false;
+    this.turnRemainingMs = 0;
+    this.turnClockKey = '';
+    this.turnDeadline.set(null);
   }
 
   private cancelAnimation(): void {
-    if (this.commitTimer) clearTimeout(this.commitTimer);
-    if (this.clearFxTimer) clearTimeout(this.clearFxTimer);
-    if (this.errorTimer) clearTimeout(this.errorTimer);
+    for (const timer of [
+      this.commitTimer,
+      this.clearFxTimer,
+      this.postTimer,
+      this.spawnTimer,
+      this.errorTimer,
+    ]) {
+      if (timer) clearTimeout(timer);
+    }
     this.commitTimer = null;
     this.clearFxTimer = null;
+    this.postTimer = null;
+    this.spawnTimer = null;
     this.errorTimer = null;
     this.pendingState = null;
+    this.pendingDeath = null;
+    this.pendingHp = [];
+    this.pendingSpawn = new Set();
+    this.pendingHidden = new Set();
     this.fx.set(null);
+    this.deathFx.set(null);
+    this.hpFx.set([]);
+    this.hiddenIds.set(new Set());
+    this.spawnIds.set(new Set());
     this.animating.set(false);
+    this.stopTurnClock();
   }
 
   private pushDice(value: number, purpose: DicePurpose): void {

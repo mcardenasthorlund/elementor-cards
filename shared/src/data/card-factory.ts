@@ -245,7 +245,7 @@ function createInstance(
 
 export const SPECIAL_CARD_NAME = 'Prisma Arcoíris';
 
-function createSpecial(playerId: PlayerId, slot: number): CardInstance {
+export function createSpecialCard(playerId: PlayerId, slot = 0): CardInstance {
   const definition = buildDefinition(
     playerId,
     slot,
@@ -323,7 +323,7 @@ export function generateDeck(state: GameState, playerId: PlayerId): CardInstance
   for (let slot = 0; slot < DECK_SIZE; slot += 1) {
     deck.push(
       slot === specialSlot
-        ? createSpecial(playerId, slot)
+        ? createSpecialCard(playerId, slot)
         : generateNormalCard(state, playerId, slot, elements[slot]!),
     );
   }

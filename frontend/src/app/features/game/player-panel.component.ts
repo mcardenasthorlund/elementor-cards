@@ -1,6 +1,7 @@
 import { Component, computed, input, output } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import type { GamePhase, PlayerId } from '@shared/models/game-state.model';
+import type { HpFx } from '../../core/animation';
 import {
   ElementalCardComponent,
   type CardSelectionState,
@@ -80,6 +81,7 @@ export interface PlayerPanelData {
         @for (card of player().field; track card.instanceId) {
           <div
             class="flip-in"
+            [class.card-hidden]="hiddenIds().has(card.instanceId)"
             (mouseenter)="hoverCard.emit(card)"
             (mouseleave)="hoverCard.emit(null)"
           >
@@ -89,6 +91,8 @@ export interface PlayerPanelData {
               [selection]="selectionFor(card)"
               [targetable]="isTargetable(card)"
               [highlight]="isHighlighted(card)"
+              [hpFx]="hpFxFor(card)"
+              [spawn]="spawnIds().has(card.instanceId)"
               (cardClick)="fieldCardClick.emit(card)"
               (inspect)="inspect.emit($event)"
             />
@@ -126,6 +130,9 @@ export class PlayerPanelComponent {
   readonly selectedIds = input<ReadonlySet<string>>(new Set<string>());
   readonly targetId = input<string | null>(null);
   readonly selectionOwner = input<'self' | 'rival' | null>(null);
+  readonly hpFx = input<HpFx[]>([]);
+  readonly hiddenIds = input<ReadonlySet<string>>(new Set());
+  readonly spawnIds = input<ReadonlySet<string>>(new Set());
   readonly pending = input(false);
   readonly phase = input<GamePhase>('PREPARE');
   readonly targetableIds = input<ReadonlySet<string>>(new Set<string>());
@@ -193,6 +200,10 @@ export class PlayerPanelComponent {
       this.targetableIds().has(card.instanceId) &&
       card.instanceId !== this.targetId()
     );
+  }
+
+  hpFxFor(card: CardInstance): HpFx | null {
+    return this.hpFx().find((fx) => fx.instanceId === card.instanceId) ?? null;
   }
 
   selectionFor(card: CardInstance): CardSelectionState | null {

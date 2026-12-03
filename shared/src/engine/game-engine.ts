@@ -125,7 +125,7 @@ export function prepare(
       return card;
     });
     player.field = player.field.filter((card) => !ids.has(card.instanceId));
-    returnCardsToDeck(state, player, cards);
+    returnCardsToDeck(state, player, cards, false);
     for (let index = 0; index < cards.length; index += 1) {
       const replacement = drawOne(player);
       assert(replacement, 'No quedan cartas en el mazo.');
@@ -246,7 +246,13 @@ export function rollInitiative(input: GameState, d6?: number): ActionResult {
   return { state, events };
 }
 
-/** Cambia 1-3 cartas de la mesa por otras del mazo y pasa el turno. */
+/**
+ * Cambia 1-3 cartas de la mesa por otras del mazo y pasa el turno.
+ *
+ * Cada carta que sale conserva su daño en el mazo y penaliza a la que entra
+ * con la misma cantidad de vida perdida. Si la entrante muere por la
+ * penalización, el jugador pierde 1 de vida y se roba otra carta sin penalización.
+ */
 export function swapCards(input: GameState, playerId: PlayerId, instanceIds: string[]): ActionResult {
   const state = cloneState(input);
   const events: GameEvent[] = [];
@@ -262,29 +268,146 @@ export function swapCards(input: GameState, playerId: PlayerId, instanceIds: str
   assert(new Set(instanceIds).size === instanceIds.length, 'Hay cartas repetidas en el cambio.');
 
   const ids = new Set(instanceIds);
-  const cards = instanceIds.map((id) => {
+  const outgoing = instanceIds.map((id) => {
     const card = findCardInField(player, id);
     assert(card && card.currentHp > 0, 'La carta seleccionada no es válida.');
     return card;
   });
+  const penalties = outgoing.map((card) => ({
+    card,
+    hpRemaining: card.currentHp,
+    lostHp: Math.max(0, card.maxHp - card.currentHp),
+  }));
+  const incomingIds: string[] = [];
 
   player.field = player.field.filter((card) => !ids.has(card.instanceId));
-  returnCardsToDeck(state, player, cards);
+  returnCardsToDeck(state, player, outgoing, true);
 
-  for (let index = 0; index < cards.length; index += 1) {
+  for (const { card: outgoingCard, hpRemaining, lostHp } of penalties) {
     const replacement = drawOne(player);
     assert(replacement, 'No quedan cartas en el mazo.');
+    const hpBefore = Math.max(1, replacement.currentHp);
+    const hpAfter = hpBefore - lostHp;
+    const penalty: Extract<GameEvent, { type: 'swapPenalty' }> = {
+      type: 'swapPenalty',
+      playerId,
+      outgoingInstanceId: outgoingCard.instanceId,
+      incoming: { ...replacement, currentHp: hpBefore },
+      amount: lostHp,
+      hpBefore,
+      hpAfter: Math.max(0, hpAfter),
+      died: hpAfter <= 0,
+    };
+
+    if (hpAfter <= 0) {
+      // La carta entrante se destruye por la penalización. Vuelve al mazo con
+      // la vida que tenía antes de la penalización.
+      replacement.currentHp = Math.max(1, hpBefore);
+      resetCardForDeck(replacement, true);
+      player.deck.push(replacement);
+      shuffleDeck(state, player.deck);
+
+      player.hp = Math.max(0, player.hp - 1);
+      events.push({ type: 'life', playerId, amount: -1 });
+      events.push(penalty);
+      appendLog(
+        state,
+        'swap',
+        `${outgoingCard.definition.name} vuelve al mazo con ${hpRemaining}/${outgoingCard.maxHp}. ` +
+          `${replacement.definition.name} entra con -${lostHp} y queda destruida. ` +
+          `${player.name} pierde 1 de vida (${player.hp}/${MAX_PLAYER_HP}).`,
+        { playerId, cardName: replacement.definition.name, value: -1 },
+      );
+
+      if (applyGameOverIfNeeded(state, events)) {
+        return { state, events };
+      }
+
+      const freeReplacement = drawOne(player);
+      if (freeReplacement) {
+        resetCardForField(freeReplacement, state.turnNumber);
+        player.field.push(freeReplacement);
+        incomingIds.push(freeReplacement.instanceId);
+        penalty.replacementInstanceId = freeReplacement.instanceId;
+        appendLog(
+          state,
+          'swap',
+          `Entra ${freeReplacement.definition.name} sin penalización (${freeReplacement.currentHp}/${freeReplacement.maxHp}).`,
+          { playerId, cardName: freeReplacement.definition.name },
+        );
+      } else {
+        appendLog(state, 'swap', `${player.name} no tiene cartas para reemplazar.`, { playerId });
+      }
+      continue;
+    }
+
+    replacement.currentHp = hpAfter;
     resetCardForField(replacement, state.turnNumber);
     player.field.push(replacement);
+    incomingIds.push(replacement.instanceId);
+
+    if (lostHp > 0) {
+      events.push(penalty);
+      appendLog(
+        state,
+        'swap',
+        `${outgoingCard.definition.name} vuelve al mazo con ${hpRemaining}/${outgoingCard.maxHp}. ` +
+          `${replacement.definition.name} entra con -${lostHp} (${hpAfter}/${replacement.maxHp}).`,
+        { playerId, cardName: replacement.definition.name, value: -lostHp },
+      );
+    } else {
+      appendLog(
+        state,
+        'swap',
+        `${outgoingCard.definition.name} vuelve al mazo con ${hpRemaining}/${outgoingCard.maxHp}. ` +
+          `Entra ${replacement.definition.name} (${replacement.currentHp}/${replacement.maxHp}).`,
+        { playerId, cardName: replacement.definition.name },
+      );
+    }
   }
+
+  events.push({
+    type: 'swap',
+    playerId,
+    outgoingInstanceIds: outgoing.map((card) => card.instanceId),
+    incomingInstanceIds: incomingIds,
+  });
 
   appendLog(
     state,
     'swap',
-    `${player.name} cambia ${cards.length} carta${cards.length === 1 ? '' : 's'} y pasa el turno.`,
-    { playerId, value: cards.length },
+    `${player.name} cambia ${penalties.length} carta${penalties.length === 1 ? '' : 's'} y pasa el turno.`,
+    { playerId, value: penalties.length },
   );
 
+  endTurn(state, events);
+  return { state, events };
+}
+
+/**
+ * Cierra el turno por tiempo agotado.
+ * Si hay un ataque declarado pero todavía sin tirada, se cancela.
+ * No se permite cerrar mientras un ataque ya se está resolviendo.
+ */
+export function passTurn(input: GameState): ActionResult {
+  const state = cloneState(input);
+  const events: GameEvent[] = [];
+  assert(state.phase === 'PLAY', 'La partida no está en curso.');
+  const playerId = state.activePlayer;
+  assert(playerId, 'No hay un turno activo.');
+
+  if (state.pendingAttack) {
+    assert(
+      state.pendingAttack.stage === 'ROLL' && state.pendingAttack.roll === null,
+      'El ataque ya se está resolviendo.',
+    );
+    state.pendingAttack = null;
+  }
+
+  events.push({ type: 'timeout', playerId });
+  appendLog(state, 'timeout', `Se acabó el tiempo de ${state.players[playerId].name}.`, {
+    playerId,
+  });
   endTurn(state, events);
   return { state, events };
 }
@@ -303,12 +426,13 @@ export function handleCardDeath(
   const index = player.field.findIndex((candidate) => candidate.instanceId === card.instanceId);
   if (index >= 0) player.field.splice(index, 1);
 
-  events.push({
+  const deathEvent: Extract<GameEvent, { type: 'death' }> = {
     type: 'death',
     playerId: ownerId,
     instanceId: card.instanceId,
     cardName: card.definition.name,
-  });
+  };
+  events.push(deathEvent);
   appendLog(state, 'death', `${card.definition.name} queda eliminada.`, {
     playerId: ownerId,
     cardName: card.definition.name,
@@ -330,7 +454,7 @@ export function handleCardDeath(
     cardName: card.definition.name,
   });
   card.exhaustedUntilTurn = 0;
-  resetCardForDeck(card);
+  resetCardForDeck(card, false);
   player.deck.push(card);
   shuffleDeck(state, player.deck);
 
@@ -338,6 +462,7 @@ export function handleCardDeath(
   if (replacement) {
     resetCardForField(replacement, state.turnNumber);
     player.field.push(replacement);
+    deathEvent.replacementInstanceId = replacement.instanceId;
     events.push({
       type: 'replace',
       playerId: ownerId,

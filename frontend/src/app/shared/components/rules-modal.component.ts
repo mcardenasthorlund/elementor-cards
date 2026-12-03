@@ -36,7 +36,8 @@ import { Component, input, output } from '@angular/core';
               <h3 class="text-sm font-bold text-white">Mazo y mesa</h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
                 Cada jugador recibe 20 cartas aleatorias: 3 en mesa y 17 en el mazo. Cuando una carta
-                muere, vuelve al mazo y se roba un reemplazo inmediato.
+                muere, vuelve curada al mazo y entra un reemplazo inmediato. El reemplazo conserva el
+                daño retenido que ya tuviera de un cambio anterior.
               </p>
             </div>
             <div class="glass-soft rounded-2xl p-3">
@@ -49,8 +50,25 @@ import { Component, input, output } from '@angular/core';
             <div class="glass-soft rounded-2xl p-3">
               <h3 class="text-sm font-bold text-white">Turno</h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                En tu turno puedes cambiar 1-3 cartas de tu mesa, o atacar con una carta lista. Si
-                cambias cartas, se barajan y robas la misma cantidad. Después el turno pasa al rival.
+                En tu turno puedes cambiar 1-3 cartas de tu mesa, o atacar con una carta lista. Después
+                el turno pasa al rival.
+              </p>
+            </div>
+            <div class="glass-soft rounded-2xl p-3">
+              <h3 class="text-sm font-bold text-white">Tiempo</h3>
+              <p class="mt-1 text-xs leading-relaxed text-slate-400">
+                Tienes 30 segundos por turno. El reloj se detiene al tirar el dado de ataque y no
+                vuelve hasta el turno del rival. Si se agota antes, pierdes el turno. Cuando ambos
+                están a 5 o menos de vida, el límite baja a 15 segundos y aparecen ondas de sonido
+                en los bordes.
+              </p>
+            </div>
+            <div class="glass-soft rounded-2xl p-3">
+              <h3 class="text-sm font-bold text-white">Cambio y penalización</h3>
+              <p class="mt-1 text-xs leading-relaxed text-slate-400">
+                La carta que sale conserva su daño en el mazo y penaliza a la que entra con esa misma
+                vida perdida. Si la entrante queda a 0, se destruye, pierdes 1 vida y entra otra sin
+                penalización. Los cambios se emparejan en orden de selección.
               </p>
             </div>
             <div class="glass-soft rounded-2xl p-3">

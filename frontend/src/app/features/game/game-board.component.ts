@@ -1,16 +1,22 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { CardInstance } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, GameState, PlayerId } from '@shared/models/game-state.model';
 import { canBeTargeted } from '@shared/engine/abilities';
+import { isSuddenDeathHp } from '@shared/engine/turn-timer';
 import { LocalGameService } from '../../core/local-game.service';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { CombatLogComponent } from '../../shared/components/combat-log.component';
+import { DeathFxComponent } from '../../shared/components/death-fx.component';
+import { DebugMenuComponent, type DebugPlayer } from '../../shared/components/debug-menu.component';
 import { DiceRollerComponent } from '../../shared/components/dice-roller.component';
 import { PrivacyScreenComponent } from '../../shared/components/privacy-screen.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 import { SelectionArrowComponent } from '../../shared/components/selection-arrow.component';
+import { SoundWaveComponent } from '../../shared/components/sound-wave.component';
+import { TripleClickDirective } from '../../shared/components/triple-click.directive';
+import { TurnTimerComponent } from '../../shared/components/turn-timer.component';
 import { PreparationComponent } from './preparation.component';
 import { PlayerPanelComponent } from './player-panel.component';
 
@@ -31,10 +37,15 @@ interface PickerTarget {
     BattleFxComponent,
     CardInspectComponent,
     CombatLogComponent,
+    DeathFxComponent,
+    DebugMenuComponent,
     DiceRollerComponent,
     PrivacyScreenComponent,
     RulesModalComponent,
     SelectionArrowComponent,
+    SoundWaveComponent,
+    TripleClickDirective,
+    TurnTimerComponent,
     PreparationComponent,
     PlayerPanelComponent,
   ],
@@ -50,6 +61,21 @@ export class GameBoardComponent {
   readonly error = this.game.error;
   readonly animating = this.game.animating;
   readonly battleFx = this.game.fx;
+  readonly deathFx = this.game.deathFx;
+  readonly hpFx = this.game.hpFx;
+  readonly hiddenIds = this.game.hiddenIds;
+  readonly spawnIds = this.game.spawnIds;
+  readonly turnDeadline = this.game.turnDeadline;
+  readonly turnDurationMs = this.game.turnDurationMs;
+
+  readonly suddenDeath = computed(() => {
+    const state = this.state();
+    return Boolean(
+      state &&
+        state.phase === 'PLAY' &&
+        isSuddenDeathHp(state.players.P1.hp, state.players.P2.hp),
+    );
+  });
 
   readonly privacyFor = signal<PlayerId | null>(null);
   readonly preparing = signal<PlayerId>('P1');
@@ -61,7 +87,19 @@ export class GameBoardComponent {
   readonly inspectCard = signal<CardInstance | null>(null);
   readonly logOpen = signal(false);
   readonly rulesOpen = signal(false);
+  readonly debugOpen = signal(false);
   readonly picker = signal<AbilityPicker | null>(null);
+
+  readonly debugPlayers = computed<DebugPlayer[]>(() => {
+    const state = this.state();
+    if (!state) return [];
+    return (['P1', 'P2'] as const).map((playerId) => ({
+      id: playerId,
+      name: state.players[playerId].name,
+      hp: state.players[playerId].hp,
+      field: state.players[playerId].field,
+    }));
+  });
 
   readonly turnNumber = computed(() => this.state()?.turnNumber ?? 1);
   readonly phase = computed(() => this.state()?.phase ?? 'PREPARE');
@@ -195,6 +233,8 @@ export class GameBoardComponent {
     };
   });
 
+  private lastTurnKey = '';
+
   constructor() {
     const state = this.game.state();
     if (!state) {
@@ -206,6 +246,16 @@ export class GameBoardComponent {
       this.preparing.set(first);
       this.privacyFor.set(first);
     }
+
+    effect(() => {
+      const current = this.state();
+      const key = current ? `${current.turnNumber}:${current.activePlayer}` : '';
+      if (key === this.lastTurnKey) return;
+      this.lastTurnKey = key;
+      this.clearAttackSelection();
+      this.swapMode.set(false);
+      this.selectedSwap.set(new Set<string>());
+    });
   }
 
   protected playerName(id: PlayerId): string {
@@ -323,7 +373,13 @@ export class GameBoardComponent {
 
   protected onHoverCard(ownerId: PlayerId, card: CardInstance | null): void {
     const state = this.state();
-    if (!state || state.phase !== 'PLAY' || state.pendingAttack || !state.activePlayer) {
+    if (
+      this.animating() ||
+      !state ||
+      state.phase !== 'PLAY' ||
+      state.pendingAttack ||
+      !state.activePlayer
+    ) {
       this.hoverTargetId.set(null);
       return;
     }
@@ -368,6 +424,40 @@ export class GameBoardComponent {
     this.selectedAttackerId.set(null);
     this.selectedTargetId.set(null);
     this.hoverTargetId.set(null);
+  }
+
+  protected openDebug(): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(true);
+  }
+
+  protected debugSetLife(): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugSetLife();
+  }
+
+  protected debugKillCard(event: { playerId: PlayerId; instanceId: string }): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugKillCard(event.playerId, event.instanceId);
+  }
+
+  protected debugForceSpecial(event: { playerId: PlayerId; instanceId: string }): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugForceSpecial(event.playerId, event.instanceId);
+  }
+
+  protected debugLose(playerId: PlayerId): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugLose(playerId);
+  }
+
+  private canDebug(): boolean {
+    const state = this.state();
+    return Boolean(state && state.phase === 'PLAY' && !state.pendingAttack && !this.animating());
   }
 
   protected rollCurrent(): void {

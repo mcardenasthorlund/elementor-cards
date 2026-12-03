@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { declareAttack, rollAttack } from '../../shared/src/index';
 import { MatchController } from '../src/match-controller';
 import { RoomManager } from '../src/room-manager';
 
@@ -9,6 +10,18 @@ function startedRoom() {
   const controller = new MatchController(rooms);
   return { rooms, room: joined.room, controller };
 }
+
+describe('RoomManager: herramientas de superadmin', () => {
+  it('están activas por defecto y se pueden desactivar', () => {
+    const enabled = new RoomManager();
+    const room = enabled.create('Ana').room;
+    expect(enabled.toRoomView(room).debugTools).toBe(true);
+
+    const disabled = new RoomManager({ debugTools: false });
+    const other = disabled.create('Ana').room;
+    expect(disabled.toRoomView(other).debugTools).toBe(false);
+  });
+});
 
 describe('MatchController', () => {
   it('procesa la preparación y empieza la partida', () => {
@@ -41,6 +54,163 @@ describe('MatchController', () => {
     expect(room.status).toBe('IN_PROGRESS');
     expect(room.state.phase).toBe('PREPARE');
     expect(room.rematchVotes.size).toBe(0);
+  });
+
+  it('cierra el turno por tiempo agotado', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+
+    const result = controller.handleTimeout(room);
+    expect(result).toBeTruthy();
+    expect(result?.events.some((event) => event.type === 'timeout')).toBe(true);
+    expect(room.state.activePlayer).toBe('P2');
+    expect(room.state.turnNumber).toBe(2);
+  });
+
+  it('cancela un ataque declarado pero sin tirada al agotarse el tiempo', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+    room.state.players.P2.field[0]!.definition.passive = null;
+    const declared = declareAttack(
+      room.state,
+      room.state.players.P1.field[0]!.instanceId,
+      room.state.players.P2.field[0]!.instanceId,
+    );
+    room.state = declared.state;
+    expect(room.state.pendingAttack?.stage).toBe('ROLL');
+
+    controller.handleTimeout(room);
+
+    expect(room.state.pendingAttack).toBeNull();
+    expect(room.state.activePlayer).toBe('P2');
+  });
+
+  it('no cierra el turno después de tirar el dado ni durante un bloqueo', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+    const attacker = room.state.players.P1.field[0]!;
+    const target = room.state.players.P2.field[0]!;
+    attacker.definition.atk = 2;
+    attacker.definition.damage = [0, 1, 1, 1, 2, 2];
+    attacker.definition.ca = 1;
+    attacker.definition.passive = null;
+    attacker.definition.active = null;
+    target.definition.passive = null;
+    target.definition.active = null;
+    target.currentHp = 20;
+    target.maxHp = 20;
+    const declared = declareAttack(
+      room.state,
+      attacker.instanceId,
+      target.instanceId,
+    );
+    const rolled = rollAttack(declared.state, 6);
+    room.state = rolled.state;
+    expect(controller.handleTimeout(room)).toBeNull();
+
+    room.state = { ...rolled.state, pendingAttack: null };
+    room.actionLockUntil = Date.now() + 5000;
+    expect(controller.handleTimeout(room)).toBeNull();
+  });
+
+  it('aplica las herramientas de superadmin desde el servidor', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+
+    controller.handle(room, 'P1', { type: 'debug', operation: 'setLife' });
+    expect(room.state.players.P1.hp).toBe(4);
+    expect(room.state.players.P2.hp).toBe(4);
+
+    const victim = room.state.players.P1.field[0]!;
+    const killed = controller.handle(room, 'P1', {
+      type: 'debug',
+      operation: 'killCard',
+      playerId: 'P1',
+      instanceId: victim.instanceId,
+    });
+    expect(killed.events.some((event) => event.type === 'death')).toBe(true);
+    expect(room.state.players.P1.field).toHaveLength(3);
+
+    room.actionLockUntil = 0;
+    const target = room.state.players.P1.field[0]!;
+    controller.handle(room, 'P1', {
+      type: 'debug',
+      operation: 'forceSpecial',
+      playerId: 'P1',
+      instanceId: target.instanceId,
+    });
+    expect(room.state.players.P1.field[0]!.definition.element).toBe('arcoiris');
+
+    controller.handle(room, 'P2', { type: 'debug', operation: 'lose', playerId: 'P2' });
+    expect(room.state.phase).toBe('GAME_OVER');
+    expect(room.status).toBe('FINISHED');
+  });
+
+  it('rechaza debug con un ataque pendiente o una carta ajena', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+    const declared = declareAttack(
+      room.state,
+      room.state.players.P1.field[0]!.instanceId,
+      room.state.players.P2.field[0]!.instanceId,
+    );
+    room.state = declared.state;
+
+    expect(() => controller.handle(room, 'P1', { type: 'debug', operation: 'setLife' })).toThrow(
+      'ataque pendiente',
+    );
+
+    room.state = startedRoom().room.state!;
+    room.state.phase = 'PLAY';
+    expect(() =>
+      controller.handle(room, 'P1', {
+        type: 'debug',
+        operation: 'killCard',
+        playerId: 'P1',
+        instanceId: 'no-existe',
+      }),
+    ).toThrow('mesa');
+  });
+
+  it('bloquea acciones durante la animación de una penalización', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+    const outgoing = room.state.players.P1.field[0]!;
+    outgoing.currentHp = 1;
+
+    controller.handle(room, 'P1', { type: 'swap', instanceIds: [outgoing.instanceId] });
+    expect(room.actionLockUntil).toBeGreaterThan(Date.now());
+  });
+
+  it('no bloquea un cambio sin penalización', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+    const outgoing = room.state.players.P1.field[0]!;
+    outgoing.currentHp = outgoing.maxHp;
+
+    controller.handle(room, 'P1', { type: 'swap', instanceIds: [outgoing.instanceId] });
+    expect(room.actionLockUntil).toBe(0);
   });
 
   it('bloquea acciones mientras dura la animación', () => {

@@ -3,14 +3,20 @@ import { Router } from '@angular/router';
 import type { CardInstance } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, PlayerId } from '@shared/models/game-state.model';
 import { canBeTargeted } from '@shared/engine/abilities';
+import { isSuddenDeathHp } from '@shared/engine/turn-timer';
 import type { PlayerView } from '@shared/online/view';
 import { OnlineGameService } from '../../core/online-game.service';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { CombatLogComponent } from '../../shared/components/combat-log.component';
+import { DeathFxComponent } from '../../shared/components/death-fx.component';
+import { DebugMenuComponent, type DebugPlayer } from '../../shared/components/debug-menu.component';
 import { DiceRollerComponent } from '../../shared/components/dice-roller.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 import { SelectionArrowComponent } from '../../shared/components/selection-arrow.component';
+import { SoundWaveComponent } from '../../shared/components/sound-wave.component';
+import { TripleClickDirective } from '../../shared/components/triple-click.directive';
+import { TurnTimerComponent } from '../../shared/components/turn-timer.component';
 import { PreparationComponent } from '../game/preparation.component';
 import { PlayerPanelComponent } from '../game/player-panel.component';
 
@@ -30,9 +36,14 @@ interface PickerTarget {
     BattleFxComponent,
     CardInspectComponent,
     CombatLogComponent,
+    DeathFxComponent,
+    DebugMenuComponent,
     DiceRollerComponent,
     RulesModalComponent,
     SelectionArrowComponent,
+    SoundWaveComponent,
+    TripleClickDirective,
+    TurnTimerComponent,
     PreparationComponent,
     PlayerPanelComponent,
   ],
@@ -47,7 +58,22 @@ export class OnlineGameBoardComponent {
   readonly prompt = this.game.prompt;
   readonly dice = this.game.dice;
   readonly fx = this.game.fx;
+  readonly deathFx = this.game.deathFx;
+  readonly hpFx = this.game.hpFx;
+  readonly hiddenIds = this.game.hiddenIds;
+  readonly spawnIds = this.game.spawnIds;
+  readonly turnDeadline = this.game.turnDeadline;
+  readonly turnDurationMs = this.game.turnDurationMs;
   readonly animating = this.game.animating;
+
+  readonly suddenDeath = computed(() => {
+    const view = this.view();
+    return Boolean(
+      view &&
+        view.phase === 'PLAY' &&
+        isSuddenDeathHp(view.players.P1.hp, view.players.P2.hp),
+    );
+  });
   readonly error = this.game.error;
 
   readonly restoring = signal(false);
@@ -59,8 +85,22 @@ export class OnlineGameBoardComponent {
   readonly inspectCard = signal<CardInstance | null>(null);
   readonly logOpen = signal(false);
   readonly rulesOpen = signal(false);
+  readonly debugOpen = signal(false);
   readonly picker = signal<AbilityPicker | null>(null);
   readonly copied = signal(false);
+
+  readonly debugPlayers = computed<DebugPlayer[]>(() => {
+    const view = this.view();
+    if (!view) return [];
+    return (['P1', 'P2'] as const).map((playerId) => ({
+      id: playerId,
+      name: view.players[playerId].name,
+      hp: view.players[playerId].hp,
+      field: view.players[playerId].field,
+    }));
+  });
+
+  readonly debugEnabled = computed(() => this.room()?.debugTools === true);
 
   readonly me = computed<PlayerView | null>(() => {
     const view = this.view();
@@ -482,6 +522,42 @@ export class OnlineGameBoardComponent {
     this.selectedAttackerId.set(null);
     this.selectedTargetId.set(null);
     this.hoverTargetId.set(null);
+  }
+
+  protected openDebug(): void {
+    if (!this.debugEnabled() || !this.canDebug()) return;
+    this.debugOpen.set(true);
+  }
+
+  protected debugSetLife(): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugSetLife();
+  }
+
+  protected debugKillCard(event: { playerId: PlayerId; instanceId: string }): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugKillCard(event.playerId, event.instanceId);
+  }
+
+  protected debugForceSpecial(event: { playerId: PlayerId; instanceId: string }): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugForceSpecial(event.playerId, event.instanceId);
+  }
+
+  protected debugLose(playerId: PlayerId): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugLose(playerId);
+  }
+
+  private canDebug(): boolean {
+    const view = this.view();
+    return Boolean(
+      view && view.phase === 'PLAY' && !view.pendingAttack && !this.animating(),
+    );
   }
 
   private sendMyIntent(): void {

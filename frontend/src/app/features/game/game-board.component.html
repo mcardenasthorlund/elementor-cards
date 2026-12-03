@@ -20,10 +20,21 @@
             Salir
           </button>
           <div class="text-center">
-            <div class="text-[9px] font-bold uppercase tracking-[0.24em] text-slate-500">
+            <div
+              class="select-none text-[9px] font-bold uppercase tracking-[0.24em] text-slate-500"
+              appTripleClick
+              (tripleClick)="openDebug()"
+            >
               Turno {{ s.turnNumber }}
             </div>
             <div class="text-sm font-black leading-tight text-white">{{ phaseLabel() }}</div>
+            <app-turn-timer
+              class="mt-1 block"
+              [deadline]="turnDeadline()"
+              [durationMs]="turnDurationMs()"
+              [suddenDeath]="suddenDeath()"
+              [active]="s.phase === 'PLAY'"
+            />
           </div>
           <div class="flex items-center gap-1.5">
             <button
@@ -61,6 +72,9 @@
           [selectedIds]="selectedSwap()"
           [targetId]="selectedTarget()?.instanceId ?? null"
           [selectionOwner]="'self'"
+          [hpFx]="hpFx()"
+          [hiddenIds]="hiddenIds()"
+          [spawnIds]="spawnIds()"
           [pending]="!!s.pendingAttack"
           [phase]="s.phase"
           [targetableIds]="targetableIds()"
@@ -77,8 +91,8 @@
           @if (animating()) {
             <div class="fade-in py-3 text-center">
               <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Impacto</div>
-              <p class="mt-1 text-sm font-black text-white">Resolviendo ataque…</p>
-              <p class="mt-1 text-[10px] text-slate-500">La mesa se actualizará al terminar la explosión.</p>
+              <p class="mt-1 text-sm font-black text-white">Resolviendo acción…</p>
+              <p class="mt-1 text-[10px] text-slate-500">La mesa se actualizará al terminar la animación.</p>
             </div>
           } @else if (s.phase === 'INITIATIVE_TIE') {
             <div class="fade-in text-center">
@@ -185,7 +199,7 @@
               <div class="fade-in text-center">
                 <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">Cambio de cartas</div>
                 <p class="mt-1 text-xs text-slate-300">
-                  Selecciona 1-3 cartas de tu mesa. Se barajan y robas la misma cantidad.
+                  Selecciona 1-3 cartas de tu mesa. Conservan su daño y la que entra recibe la penalización.
                 </p>
                 <p class="mt-1 text-[10px] text-slate-500">Seleccionadas: {{ selectedSwap().size }}/3</p>
                 <div class="mt-2 flex justify-center gap-2">
@@ -290,6 +304,9 @@
           [selectedIds]="selectedSwap()"
           [targetId]="selectedTarget()?.instanceId ?? null"
           [selectionOwner]="'self'"
+          [hpFx]="hpFx()"
+          [hiddenIds]="hiddenIds()"
+          [spawnIds]="spawnIds()"
           [pending]="!!s.pendingAttack"
           [phase]="s.phase"
           [targetableIds]="targetableIds()"
@@ -365,6 +382,8 @@
   [targetId]="displayTargetId()"
   tone="self"
 />
+<app-sound-wave [active]="suddenDeath()" />
+<app-death-fx [death]="deathFx()" />
 <app-battle-fx [battle]="battleFx()" />
 
 @if (logOpen()) {
@@ -416,6 +435,16 @@
 <app-card-inspect [card]="inspectCard()" (close)="inspectCard.set(null)" />
 
 <app-rules-modal [open]="rulesOpen()" (close)="rulesOpen.set(false)" />
+
+<app-debug-menu
+  [open]="debugOpen()"
+  [players]="debugPlayers()"
+  (close)="debugOpen.set(false)"
+  (setLife)="debugSetLife()"
+  (killCard)="debugKillCard($event)"
+  (forceSpecial)="debugForceSpecial($event)"
+  (lose)="debugLose($event)"
+/>
 
 @if (error(); as message) {
   <div class="toast-in fixed left-1/2 top-3 z-[120] w-[92%] max-w-sm -translate-x-1/2 rounded-xl border border-rose-300/30 bg-rose-950/95 px-4 py-2.5 text-center text-xs font-semibold text-rose-100 shadow-2xl">

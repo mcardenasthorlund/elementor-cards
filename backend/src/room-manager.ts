@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { GameState, PlayerId, RoomStatus, RoomView } from '../../shared/src/index';
-import { createGame } from '../../shared/src/index';
+import { createGame, TURN_MS } from '../../shared/src/index';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_PREFIX = 'ELM-';
@@ -25,10 +25,14 @@ export interface Room {
   actionLockUntil: number;
   rematchVotes: Set<PlayerId>;
   fxSeq: number;
+  turnDeadline: number | null;
+  turnDurationMs: number;
 }
 
 export interface RoomManagerOptions {
   ttlMs?: number;
+  /** Herramientas de superadmin; activas salvo que se desactiven explícitamente. */
+  debugTools?: boolean;
 }
 
 export class RoomError extends Error {
@@ -60,9 +64,11 @@ export function normalizeRoomCode(value: string): string {
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
   private readonly ttlMs: number;
+  private readonly debugTools: boolean;
 
   constructor(options: RoomManagerOptions = {}) {
     this.ttlMs = options.ttlMs ?? DEFAULT_TTL_MS;
+    this.debugTools = options.debugTools ?? true;
   }
 
   create(name: string): { room: Room; player: RoomPlayer } {
@@ -85,6 +91,8 @@ export class RoomManager {
       actionLockUntil: 0,
       rematchVotes: new Set(),
       fxSeq: 0,
+      turnDeadline: null,
+      turnDurationMs: TURN_MS,
     };
     this.rooms.set(code, room);
     return { room, player };
@@ -196,6 +204,7 @@ export class RoomManager {
       hostId: 'P1',
       players,
       rematchVotes: [...room.rematchVotes],
+      debugTools: this.debugTools,
     };
   }
 
@@ -213,6 +222,8 @@ export class RoomManager {
     room.actionLockUntil = 0;
     room.rematchVotes.clear();
     room.fxSeq = 0;
+    room.turnDeadline = null;
+    room.turnDurationMs = TURN_MS;
     room.lastActivity = Date.now();
   }
 

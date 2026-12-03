@@ -213,6 +213,81 @@ button {
   background: #c4b5fd;
 }
 
+.hp-dropping {
+  animation: hp-drop-flash 0.7s ease;
+}
+
+.hp-penalty {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 25;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: #fb7185;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #450a0a;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  animation: hp-penalty-float 0.9s ease forwards;
+}
+
+.card-shell.spawn-in {
+  animation: card-spawn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.card-hidden {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+@keyframes hp-drop-flash {
+  0%,
+  100% {
+    color: #fff;
+  }
+  30% {
+    color: #fb7185;
+    transform: translateY(-1px);
+  }
+  60% {
+    color: #fecdd3;
+  }
+}
+
+@keyframes hp-penalty-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 4px)) scale(0.8);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, calc(-50% - 10px));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% - 18px));
+  }
+}
+
+@keyframes card-spawn {
+  0% {
+    opacity: 0;
+    transform: scale(0.82) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
 @keyframes target-pulse {
   0%,
   100% {
@@ -253,10 +328,370 @@ button {
   }
 }
 
+/* ---------- Temporizador de turno ---------- */
+
+.turn-timer {
+  min-width: 92px;
+  border: 1px solid rgba(103, 232, 249, 0.25);
+  border-radius: 14px;
+  background: rgba(8, 15, 30, 0.78);
+  padding: 4px 9px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.turn-timer__row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.turn-timer__icon {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+.turn-timer__value {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  color: #67e8f9;
+  font-variant-numeric: tabular-nums;
+}
+
+.turn-timer__paused {
+  font-size: 7px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+
+.turn-timer__bar {
+  margin-top: 3px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.turn-timer__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #67e8f9;
+  transition: width 0.25s linear;
+}
+
+.turn-timer--urgent .turn-timer__value {
+  color: #fbbf24;
+}
+
+.turn-timer--urgent .turn-timer__bar span {
+  background: #fbbf24;
+}
+
+.turn-timer--critical {
+  border-color: rgba(251, 113, 133, 0.55);
+  box-shadow: 0 0 22px rgba(251, 113, 133, 0.22);
+}
+
+.turn-timer--critical .turn-timer__value {
+  color: #fb7185;
+}
+
+.turn-timer--critical .turn-timer__bar span {
+  background: linear-gradient(90deg, #fb7185, #f59e0b);
+}
+
+.turn-timer--paused {
+  opacity: 0.7;
+}
+
+/* ---------- Ondas de sonido del modo crítico ---------- */
+
+.sound-wave {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 42px;
+  padding: 0 6px;
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+.sound-wave--top {
+  top: 0;
+  align-items: flex-start;
+}
+
+.sound-wave--bottom {
+  bottom: 0;
+}
+
+.sound-wave__bar {
+  flex: 1;
+  max-width: 14px;
+  min-width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(to top, #fb7185, #f59e0b);
+  box-shadow: 0 0 8px rgba(251, 113, 133, 0.45);
+  transform-origin: bottom;
+  animation: sound-wave-pulse 0.9s ease-in-out infinite alternate;
+}
+
+.sound-wave--top .sound-wave__bar {
+  transform-origin: top;
+  background: linear-gradient(to bottom, #fb7185, #f59e0b);
+}
+
+@keyframes sound-wave-pulse {
+  from {
+    transform: scaleY(0.25);
+    opacity: 0.45;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sound-wave__bar {
+    animation: none !important;
+    transform: scaleY(0.55);
+  }
+}
+
+/* ---------- Explosión y reemplazo ---------- */
+
+.death-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+
+.death-ghost {
+  position: absolute;
+  animation: death-ghost-life 0.9s ease forwards;
+}
+
+.death-ghost__card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 2px solid;
+  border-radius: 18px;
+  padding: 8px;
+  box-shadow: 0 0 30px rgba(251, 113, 133, 0.35);
+  animation: death-card-shake 0.9s ease forwards;
+}
+
+.death-ghost__element {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #fff;
+}
+
+.death-ghost__hp {
+  text-align: right;
+  font-size: 17px;
+  font-weight: 900;
+  color: #fecdd3;
+}
+
+.death-ghost__burst {
+  position: absolute;
+  inset: 12%;
+  border-radius: 999px;
+  opacity: 0;
+  filter: blur(2px);
+  animation: death-burst 0.9s ease-out forwards;
+}
+
+.death-ghost__label {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  opacity: 0;
+  animation: death-label 0.9s ease forwards;
+}
+
+.death-ghost__title {
+  border-radius: 999px;
+  background: #fecdd3;
+  padding: 2px 7px;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #450a0a;
+}
+
+.death-ghost__amount {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fda4af;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+
+.death-ghost__life {
+  border-radius: 999px;
+  background: #7f1d1d;
+  padding: 2px 6px;
+  font-size: 8px;
+  font-weight: 900;
+  color: #fecdd3;
+  white-space: nowrap;
+}
+
+.death-life {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  border-radius: 999px;
+  background: #be123c;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(190, 18, 60, 0.5);
+  animation: death-life-float 0.9s ease forwards;
+}
+
+@keyframes death-ghost-life {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  20%,
+  62% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes death-card-shake {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  18% {
+    transform: translate(-2px, 0) rotate(-1deg);
+  }
+  26% {
+    transform: translate(2px, -1px) rotate(1deg);
+  }
+  34% {
+    transform: translate(-1px, 1px) rotate(-0.5deg);
+  }
+  62% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.6) rotate(6deg);
+  }
+}
+
+@keyframes death-burst {
+  0%,
+  28% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  38% {
+    opacity: 0.9;
+    transform: scale(1.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes death-label {
+  0%,
+  20% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  32%,
+  78% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+
+@keyframes death-life-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -80%);
+  }
+  18% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -160%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card-shell.target-valid,
   .selection-arrow__path {
     animation: none !important;
+  }
+
+  .death-ghost,
+  .death-ghost__card,
+  .death-ghost__burst,
+  .death-ghost__label,
+  .death-life,
+  .card-shell.spawn-in,
+  .hp-dropping,
+  .hp-penalty {
+    animation: none !important;
+  }
+
+  .death-ghost__label,
+  .death-life {
+    opacity: 1;
+  }
+
+  .death-ghost__burst {
+    display: none;
   }
 }
 

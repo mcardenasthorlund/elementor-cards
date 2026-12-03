@@ -22,6 +22,8 @@ export interface RoomView {
   hostId: PlayerId;
   players: RoomPlayerView[];
   rematchVotes: PlayerId[];
+  /** El servidor tiene habilitadas las herramientas de superadmin. */
+  debugTools: boolean;
 }
 
 export interface SocketError {
@@ -35,6 +37,9 @@ export interface GameUpdate {
   events: GameEvent[];
   prompt: AttackPrompt | null;
   fx: BattleFx | null;
+  /** Momento (epoch ms) en el que vence el turno. null = reloj pausado. */
+  turnDeadline: number | null;
+  turnDurationMs: number;
 }
 
 export type RoomAck =
@@ -48,6 +53,8 @@ export type RoomAck =
     }
   | { ok: false; error: SocketError };
 
+export type DebugOperation = 'setLife' | 'killCard' | 'forceSpecial' | 'lose';
+
 export type GameAction =
   | { type: 'prepare'; instanceIds: string[] }
   | { type: 'swap'; instanceIds: string[] }
@@ -55,6 +62,7 @@ export type GameAction =
   | { type: 'respond'; accept: boolean }
   | { type: 'roll' }
   | { type: 'activateAbility'; instanceId: string; target: AbilityTarget }
+  | { type: 'debug'; operation: DebugOperation; playerId?: PlayerId; instanceId?: string }
   | { type: 'rematch' };
 
 export interface GameActionAck {

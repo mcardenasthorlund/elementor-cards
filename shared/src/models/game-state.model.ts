@@ -55,6 +55,7 @@ export type LogKind =
   | 'death'
   | 'turn'
   | 'swap'
+  | 'timeout'
   | 'game';
 
 export interface LogEntry {
@@ -94,11 +95,35 @@ export type GameEvent =
     }
   | { type: 'life'; playerId: PlayerId; amount: number }
   | { type: 'heal'; playerId: PlayerId; instanceId?: string; amount: number }
-  | { type: 'death'; playerId: PlayerId; instanceId: string; cardName: string }
+  | {
+      type: 'death';
+      playerId: PlayerId;
+      instanceId: string;
+      cardName: string;
+      replacementInstanceId?: string;
+    }
+  | {
+      type: 'swapPenalty';
+      playerId: PlayerId;
+      outgoingInstanceId: string;
+      incoming: CardInstance;
+      amount: number;
+      hpBefore: number;
+      hpAfter: number;
+      died: boolean;
+      replacementInstanceId?: string;
+    }
   | { type: 'replace'; playerId: PlayerId; instanceId: string; cardName: string }
+  | {
+      type: 'swap';
+      playerId: PlayerId;
+      outgoingInstanceIds: string[];
+      incomingInstanceIds: string[];
+    }
   | { type: 'ability'; playerId: PlayerId; instanceId: string; abilityName: string }
   | { type: 'reveal'; playerId: PlayerId; instanceIds: string[] }
   | { type: 'turn'; turn: number; playerId: PlayerId }
+  | { type: 'timeout'; playerId: PlayerId }
   | { type: 'gameover'; winner: PlayerId | 'draw' };
 
 export interface ActionResult {

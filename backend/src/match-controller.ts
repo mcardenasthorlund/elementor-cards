@@ -1,8 +1,13 @@
 import {
   activateActiveAbility,
   buildBattleFx,
+  debugForceSpecial,
+  debugKillCard,
+  debugLose,
+  debugSetBothLife,
   declareAttack,
   getAttackPrompt,
+  passTurn,
   prepare,
   resolveReroll,
   respondToPrompt,
@@ -21,6 +26,8 @@ import {
 import type { Room, RoomManager } from './room-manager';
 
 const FX_LOCK_MS = 1000;
+const DEATH_LOCK_MS = 1000;
+const PENALTY_LOCK_MS = 800;
 
 export class MatchError extends Error {
   constructor(
@@ -42,6 +49,29 @@ export interface MatchResult {
 
 export class MatchController {
   constructor(private readonly rooms: RoomManager) {}
+
+  /** Cierra el turno por tiempo cuando el servidor lo decide. */
+  handleTimeout(room: Room): MatchResult | null {
+    const state = room.state;
+    if (!state || room.status !== 'IN_PROGRESS' || state.phase !== 'PLAY') return null;
+    if (Date.now() < room.actionLockUntil) return null;
+
+    const playerId = state.activePlayer;
+    if (!playerId) return null;
+    const pending = state.pendingAttack;
+    if (pending && !(pending.stage === 'ROLL' && pending.roll === null)) return null;
+
+    const result = passTurn(state);
+    room.state = result.state;
+    room.version += 1;
+    room.lastActivity = Date.now();
+
+    return {
+      events: result.events,
+      fx: null,
+      prompt: getAttackPrompt(result.state),
+    };
+  }
 
   handle(room: Room, playerId: PlayerId, action: GameAction): MatchResult {
     if (!room.state) {
@@ -152,6 +182,42 @@ export class MatchController {
         result = activateActiveAbility(preState, playerId, action.instanceId, action.target);
         break;
 
+      case 'debug': {
+        if (preState.pendingAttack) {
+          throw new MatchError('INVALID_ACTION', 'Hay un ataque pendiente.');
+        }
+        if (preState.phase !== 'PLAY') {
+          throw new MatchError('INVALID_ACTION', 'La partida no está en juego.');
+        }
+        if (action.operation === 'setLife') {
+          result = debugSetBothLife(preState);
+          break;
+        }
+
+        if (!action.playerId || !preState.players[action.playerId]) {
+          throw new MatchError('INVALID_ACTION', 'Falta el jugador objetivo.');
+        }
+        if (action.operation === 'lose') {
+          result = debugLose(preState, action.playerId);
+          break;
+        }
+
+        if (!action.instanceId) {
+          throw new MatchError('INVALID_ACTION', 'Falta la carta objetivo.');
+        }
+        const card = preState.players[action.playerId].field.find(
+          (candidate) => candidate.instanceId === action.instanceId,
+        );
+        if (!card) {
+          throw new MatchError('INVALID_ACTION', 'Esa carta no está en la mesa del jugador.');
+        }
+        result =
+          action.operation === 'killCard'
+            ? debugKillCard(preState, action.playerId, action.instanceId)
+            : debugForceSpecial(preState, action.playerId, action.instanceId);
+        break;
+      }
+
       default: {
         const exhaustive: never = action;
         throw new MatchError('INVALID_ACTION', `Acción desconocida: ${String(exhaustive)}`);
@@ -166,11 +232,20 @@ export class MatchController {
     const hasDamage = result.events.some((event) => event.type === 'damage');
     if (kind && (hasDamage || forceFx)) {
       fx = buildBattleFx(preState, result.events, kind, room.fxSeq + 1);
-      if (fx) {
-        room.fxSeq += 1;
-        room.actionLockUntil = Date.now() + FX_LOCK_MS;
-      }
+      if (fx) room.fxSeq += 1;
     }
+
+    const hasDeath = result.events.some(
+      (event) => event.type === 'death' || (event.type === 'swapPenalty' && event.died),
+    );
+    const hasPenalty = result.events.some(
+      (event) => event.type === 'swapPenalty' && !event.died,
+    );
+    let lockMs = 0;
+    if (fx) lockMs += FX_LOCK_MS;
+    if (hasDeath) lockMs += DEATH_LOCK_MS;
+    else if (hasPenalty) lockMs += PENALTY_LOCK_MS;
+    if (lockMs > 0) room.actionLockUntil = Date.now() + lockMs;
 
     if (result.state.phase === 'GAME_OVER') {
       room.status = 'FINISHED';

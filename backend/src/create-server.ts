@@ -10,6 +10,7 @@ import {
   canBeTargeted,
   getAttackPrompt,
   toGameView,
+  turnDurationForState,
   type ClientToServerEvents,
   type GameAction,
   type GameUpdate,
@@ -21,6 +22,7 @@ import {
 } from '../../shared/src/index';
 import { MatchController, MatchError } from './match-controller';
 import { RoomError, RoomManager, type Room, type RoomPlayer } from './room-manager';
+import { TurnClock } from './turn-clock';
 
 interface SocketData {
   roomCode?: string;
@@ -38,6 +40,8 @@ export interface ElementalServerOptions {
   publicDir?: string | null;
   startCleanup?: boolean;
   ttlMs?: number;
+  /** Activas por defecto; se apagan con DEBUG_TOOLS=false. */
+  debugTools?: boolean;
 }
 
 export interface ElementalServer {
@@ -77,6 +81,12 @@ const actionSchema = z.discriminatedUnion('type', [
     type: z.literal('activateAbility'),
     instanceId: z.string().min(1),
     target: abilityTargetSchema,
+  }),
+  z.object({
+    type: z.literal('debug'),
+    operation: z.enum(['setLife', 'killCard', 'forceSpecial', 'lose']),
+    playerId: z.enum(['P1', 'P2']).optional(),
+    instanceId: z.string().min(1).optional(),
   }),
   z.object({ type: z.literal('rematch') }),
 ]);
@@ -121,6 +131,8 @@ function gameUpdate(
     events,
     prompt: getAttackPrompt(room.state),
     fx,
+    turnDeadline: room.turnDeadline,
+    turnDurationMs: room.turnDurationMs,
   };
 }
 
@@ -182,7 +194,8 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
     cors: { origin: origins, credentials: false },
   });
 
-  const rooms = new RoomManager({ ttlMs: options.ttlMs });
+  const debugTools = options.debugTools ?? process.env['DEBUG_TOOLS'] !== 'false';
+  const rooms = new RoomManager({ ttlMs: options.ttlMs, debugTools });
   const controller = new MatchController(rooms);
 
   const broadcastRoom = (room: Room): void => {
@@ -201,6 +214,57 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
       if (update) io.to(player.socketId).emit('game:update', update);
     }
   };
+
+  const clocks = new Map<string, TurnClock>();
+
+  function getClock(room: Room): TurnClock {
+    let clock = clocks.get(room.code);
+    if (!clock) {
+      clock = new TurnClock(room, () => handleTurnTimeout(room));
+      clocks.set(room.code, clock);
+    }
+    return clock;
+  }
+
+  function syncClock(room: Room): void {
+    const state = room.state;
+    getClock(room).sync(state, state ? turnDurationForState(state) : 0);
+  }
+
+  function handleTurnTimeout(room: Room): void {
+    if (rooms.get(room.code) !== room) {
+      clocks.get(room.code)?.stop();
+      clocks.delete(room.code);
+      return;
+    }
+
+    const result = controller.handleTimeout(room);
+    if (result) {
+      const timeout = result.events.find((event) => event.type === 'timeout');
+      if (timeout) {
+        io.to(room.code).emit('game:intent', {
+          playerId: timeout.playerId,
+          intent: { type: 'idle' },
+        });
+      }
+      syncClock(room);
+      broadcastRoom(room);
+      broadcastGame(room, result.events, result.fx);
+      return;
+    }
+
+    // Si venció durante una animación, reintentamos al terminar el bloqueo.
+    if (Date.now() < room.actionLockUntil) {
+      const delay = room.actionLockUntil - Date.now() + 50;
+      const retry = setTimeout(() => {
+        if (rooms.get(room.code) === room) handleTurnTimeout(room);
+      }, delay);
+      retry.unref?.();
+      return;
+    }
+
+    syncClock(room);
+  }
 
   const attach = (
     socket: ElementalSocket,
@@ -251,6 +315,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
       try {
         const { room, player } = rooms.join(parsed.data.code, parsed.data.name);
         attach(socket, room, player);
+        syncClock(room);
         const response: RoomAck = {
           ok: true,
           code: room.code,
@@ -276,6 +341,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
       try {
         const { room, player } = rooms.reconnect(parsed.data.code, parsed.data.token);
         attach(socket, room, player);
+        syncClock(room);
         const response: RoomAck = {
           ok: true,
           code: room.code,
@@ -303,6 +369,8 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         io.to(room.code).emit('room:closed', 'La sala se ha cerrado.');
         io.socketsLeave(room.code);
       }
+      clocks.get(code)?.stop();
+      clocks.delete(code);
       rooms.leave(code);
       socket.data.roomCode = undefined;
       socket.data.playerId = undefined;
@@ -385,9 +453,17 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         ack?.({ ok: false, error: socketError('INVALID_PAYLOAD', 'Acción no válida.') });
         return;
       }
+      if (parsed.data.type === 'debug' && !debugTools) {
+        ack?.({
+          ok: false,
+          error: socketError('DEBUG_DISABLED', 'Las herramientas de superadmin están desactivadas.'),
+        });
+        return;
+      }
 
       try {
         const result = controller.handle(room, playerId, parsed.data as GameAction);
+        syncClock(room);
         if (result.rematchStarted) {
           broadcastRoom(room);
           broadcastGame(room);
@@ -420,12 +496,18 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
     options.startCleanup === false
       ? null
       : setInterval(() => {
-          rooms.cleanup();
+          const removed = rooms.cleanup();
+          for (const code of removed) {
+            clocks.get(code)?.stop();
+            clocks.delete(code);
+          }
         }, 60_000);
   cleanupInterval?.unref?.();
 
   const close = async (): Promise<void> => {
     if (cleanupInterval) clearInterval(cleanupInterval);
+    for (const clock of clocks.values()) clock.stop();
+    clocks.clear();
     await new Promise<void>((resolve) => {
       io.close(() => resolve());
     });
