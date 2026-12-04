@@ -1,4 +1,13 @@
-import { Component, computed, effect, input, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 
 export type DicePurpose = 'attack' | 'counter' | 'initiative' | 'reroll';
 
@@ -18,20 +27,73 @@ const PURPOSE_LABELS: Record<DicePurpose, string> = {
   reroll: 'Dado repetido',
 };
 
+/**
+ * Rotación final del cubo para que la cara del valor quede mirando al frente.
+ * Las caras se montan como: 1 frente, 6 atrás, 2 derecha, 5 izquierda,
+ * 3 arriba y 4 abajo (opuestas suman 7).
+ */
+const SETTLE_ROTATION: Record<number, { rx: number; ry: number }> = {
+  1: { rx: 0, ry: 0 },
+  2: { rx: 0, ry: -90 },
+  3: { rx: -90, ry: 0 },
+  4: { rx: 90, ry: 0 },
+  5: { rx: 0, ry: 90 },
+  6: { rx: 0, ry: 180 },
+};
+
+interface DieFace {
+  value: number;
+  cells: number[];
+}
+
+const FACES: DieFace[] = [1, 2, 3, 4, 5, 6].map((value) => ({
+  value,
+  cells: PIP_LAYOUT[value] ?? [],
+}));
+
+const ROLL_MS = 1180;
+const REDUCED_ROLL_MS = 200;
+
 @Component({
   selector: 'app-dice-roller',
   standalone: true,
   template: `
     @if (value() !== null) {
-      <div class="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-900/70 px-3 py-2">
-        <div class="die-face" [class.dice-roll]="rolling()">
-          @for (cell of cells; track cell) {
-            <span class="die-pip" [style.visibility]="pips().includes(cell) ? 'visible' : 'hidden'"></span>
-          }
+      <div class="flex items-center gap-5 rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-2">
+        <div
+          class="dice-stage"
+          [style.--settle-rx]="settleRx()"
+          [style.--settle-ry]="settleRy()"
+        >
+          <span class="dice-shadow" [class.dice-shadow--rolling]="rolling()"></span>
+          <div class="dice-lift" [class.dice-lift--rolling]="rolling()">
+            <div class="die-tilt">
+              <div
+                class="die-cube"
+                [class.die-cube--rolling]="rolling()"
+                [style.transform]="cubeTransform()"
+              >
+                @for (face of faces; track face.value) {
+                  <div class="die-face" [attr.data-face]="face.value">
+                    @for (cell of cells; track cell) {
+                      <span
+                        class="die-pip"
+                        [style.visibility]="face.cells.includes(cell) ? 'visible' : 'hidden'"
+                      ></span>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
         </div>
         <div>
           <div class="text-[10px] uppercase tracking-[0.18em] text-slate-400">{{ label() }}</div>
-          <div class="text-2xl font-black leading-none text-white">{{ value() }}</div>
+          @if (rolling()) {
+            <div class="dice-value dice-value--pending" aria-hidden="true">···</div>
+          } @else {
+            <div class="dice-value dice-value--landed" aria-live="polite">{{ value() }}</div>
+          }
         </div>
       </div>
     }
@@ -42,23 +104,62 @@ export class DiceRollerComponent {
   readonly purpose = input<DicePurpose>('attack');
   readonly seq = input(0);
 
+  protected readonly faces = FACES;
   protected readonly cells = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   protected readonly rolling = signal(false);
-  protected readonly pips = computed(() => PIP_LAYOUT[this.value() ?? 0] ?? []);
   protected readonly label = computed(() => PURPOSE_LABELS[this.purpose()]);
 
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  protected readonly settleRx = computed(
+    () => `${SETTLE_ROTATION[this.value() ?? 1]?.rx ?? 0}deg`,
+  );
+  protected readonly settleRy = computed(
+    () => `${SETTLE_ROTATION[this.value() ?? 1]?.ry ?? 0}deg`,
+  );
+  protected readonly cubeTransform = computed(
+    () => `rotateX(${this.settleRx()}) rotateY(${this.settleRy()})`,
+  );
+
+  private readonly destroyRef = inject(DestroyRef);
+  private startTimer: ReturnType<typeof setTimeout> | null = null;
+  private rollTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     effect(() => {
       const sequence = this.seq();
       if (sequence <= 0) return;
-      if (this.timer) clearTimeout(this.timer);
+      if (untracked(this.value) === null) return;
+
+      this.clearTimers();
       this.rolling.set(false);
-      this.timer = setTimeout(() => {
+      this.startTimer = setTimeout(() => {
+        this.startTimer = null;
         this.rolling.set(true);
-        this.timer = setTimeout(() => this.rolling.set(false), 620);
+        this.rollTimer = setTimeout(() => {
+          this.rollTimer = null;
+          this.rolling.set(false);
+        }, this.rollDuration());
       }, 10);
     });
+
+    this.destroyRef.onDestroy(() => this.clearTimers());
+  }
+
+  private rollDuration(): number {
+    return this.prefersReducedMotion() ? REDUCED_ROLL_MS : ROLL_MS;
+  }
+
+  private clearTimers(): void {
+    if (this.startTimer) clearTimeout(this.startTimer);
+    if (this.rollTimer) clearTimeout(this.rollTimer);
+    this.startTimer = null;
+    this.rollTimer = null;
+  }
+
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
   }
 }

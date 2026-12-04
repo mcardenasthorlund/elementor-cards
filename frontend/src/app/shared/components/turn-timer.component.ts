@@ -6,19 +6,20 @@ import { Component, computed, DestroyRef, effect, inject, input, signal } from '
   template: `
     @if (active()) {
       <div
-        class="turn-timer relative z-50 mx-auto"
+        class="turn-timer relative z-50"
         [class.turn-timer--critical]="suddenDeath()"
         [class.turn-timer--urgent]="urgent()"
         [class.turn-timer--paused]="deadline() === null"
         role="timer"
         [attr.aria-label]="'Tiempo restante: ' + seconds() + ' segundos'"
       >
+        <div class="turn-timer__label">
+          {{ deadline() === null ? 'Pausa' : 'Tiempo' }}
+        </div>
         <div class="turn-timer__row">
-          <span class="turn-timer__icon">⏱</span>
-          <span class="turn-timer__value">{{ seconds() }}s</span>
-          @if (deadline() === null) {
-            <span class="turn-timer__paused">Pausa</span>
-          }
+          <span class="turn-timer__value">
+            {{ seconds() }}<span class="turn-timer__unit">s</span>
+          </span>
         </div>
         <div class="turn-timer__bar">
           <span [style.width.%]="progress()"></span>

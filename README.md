@@ -23,7 +23,7 @@ Node/Socket.IO y Docker listo para desplegar.
   la entrante; animaciones de vida, explosión y reemplazo.
 - **Temporizador de turno**: 30 s para decidir, pausa al tirar el dado y modo
   crítico de 15 s con ondas de sonido cuando ambos jugadores están a 5 o menos.
-- **48 tests del motor + 47 de Angular + 29 del backend**.
+- **48 tests del motor + 50 de Angular + 29 del backend**.
 - **Menú Superadmin** de pruebas: triple clic en «Turno» para vida 4/4, eliminar
   cartas, forzar el Prisma Arcoíris o hacer perder a un jugador.
 - Angular 22 standalone + Signals + Tailwind CSS 4.
@@ -31,7 +31,8 @@ Node/Socket.IO y Docker listo para desplegar.
 - **Modo online por salas** `ELM-XXX`, servidor autoritativo y vistas saneadas.
 - Reconexión por token, revancha por votación y desempate de iniciativa
   automático.
-- Tablero responsive, dados animados, historial de combate y tabla de daño.
+- Tablero responsive, dado 3D con salto y rebotes, historial de combate y tabla
+  de daño.
 - Ficha de carta con giro 3D y información completa (pasiva, activa, tabla de
   daño, CD).
 - Rayo y explosión en ataques y contraataques, con acierto/fallo y bloqueo.
@@ -383,6 +384,7 @@ Cobertura de la interfaz:
 - Constructor puro de `BattleFx`: acierto, fallo, bloqueo y contraataque.
 - Planificación de animaciones de penalización, explosión y aparición.
 - Temporizador: cuenta regresiva, pausa y modo crítico con ondas de sonido.
+- Dado 3D: giro, valor oculto durante el vuelo, aterrizaje y caras correctas.
 - Menú Superadmin: listado de cartas, acciones y estado cerrado.
 - Estado diferido del servicio y cancelación de la animación.
 - Apertura, giro y cierre de la ficha de carta.

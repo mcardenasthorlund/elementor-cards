@@ -164,11 +164,13 @@ describe('MatchController', () => {
     room.state.phase = 'PLAY';
     room.state.activePlayer = 'P1';
     room.state.turnNumber = 1;
-    const declared = declareAttack(
-      room.state,
-      room.state.players.P1.field[0]!.instanceId,
-      room.state.players.P2.field[0]!.instanceId,
-    );
+    const attacker = room.state.players.P1.field[0]!;
+    const target = room.state.players.P2.field[0]!;
+    attacker.definition.passive = null;
+    attacker.definition.active = null;
+    target.definition.passive = null;
+    target.definition.active = null;
+    const declared = declareAttack(room.state, attacker.instanceId, target.instanceId);
     room.state = declared.state;
 
     expect(() => controller.handle(room, 'P1', { type: 'debug', operation: 'setLife' })).toThrow(
