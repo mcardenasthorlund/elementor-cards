@@ -163,7 +163,6 @@ function lightningPath(
                 class="death-ghost__shard"
                 [style.background]="ghost.color"
                 [style.--shard-angle]="shard * 45 + 'deg'"
-                [style.animation-delay]="0.72 + shard * 0.015 + 's'"
               ></span>
             }
 

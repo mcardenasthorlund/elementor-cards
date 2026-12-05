@@ -1,0 +1,123 @@
+import { Component, HostListener, computed, input, output } from '@angular/core';
+import type { CardInstance } from '@shared/models/card.model';
+import { cardArtFor } from '../../core/card-art';
+import { themeFor } from '../../core/element-theme';
+
+@Component({
+  selector: 'app-attack-confirm',
+  standalone: true,
+  imports: [],
+  template: `
+    <div
+      class="fixed inset-0 z-[97] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="'Confirmar ataque de ' + attacker().definition.name"
+      (click)="cancel.emit()"
+    >
+      <div
+        class="fade-in w-full max-w-md rounded-3xl border border-white/10 bg-slate-950/95 p-4 shadow-2xl"
+        (click)="$event.stopPropagation()"
+      >
+        <p class="text-center text-[10px] font-bold uppercase tracking-[0.24em] text-rose-300">
+          Confirmar ataque
+        </p>
+
+        <div class="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <div
+            class="rounded-2xl border bg-slate-900/60 p-2 text-center"
+            [style.border-color]="attackerTheme().color"
+          >
+            <div class="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl bg-slate-950/60">
+              <img
+                class="h-full w-full object-contain"
+                [src]="attackerArt()"
+                [alt]="attacker().definition.name"
+                draggable="false"
+              />
+            </div>
+            <div class="mt-1 line-clamp-2 text-[10px] font-black text-white">
+              {{ attacker().definition.name }}
+            </div>
+            <div class="text-[9px] text-slate-400">
+              VID {{ attacker().currentHp }}/{{ attacker().maxHp }}
+            </div>
+            <div class="text-[9px] text-slate-400">
+              ATQ {{ attackerAtk() }} · CA {{ attackerCa() }}
+            </div>
+          </div>
+
+          <div class="text-xl font-black leading-none text-rose-300">→</div>
+
+          <div
+            class="rounded-2xl border bg-slate-900/60 p-2 text-center"
+            [style.border-color]="targetTheme().color"
+          >
+            <div class="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl bg-slate-950/60">
+              <img
+                class="h-full w-full object-contain"
+                [src]="targetArt()"
+                [alt]="target().definition.name"
+                draggable="false"
+              />
+            </div>
+            <div class="mt-1 line-clamp-2 text-[10px] font-black text-white">
+              {{ target().definition.name }}
+            </div>
+            <div class="text-[9px] text-slate-400">
+              VID {{ target().currentHp }}/{{ target().maxHp }}
+            </div>
+            <div class="text-[9px] text-slate-400">
+              ATQ {{ targetAtk() }} · CA {{ targetCa() }}
+            </div>
+          </div>
+        </div>
+
+        <p class="mt-3 text-center text-[11px] leading-snug text-slate-400">
+          El dado se lanzará automáticamente al confirmar.
+        </p>
+
+        <div class="mt-4 flex gap-2">
+          <button
+            type="button"
+            class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300 transition hover:bg-white/10"
+            (click)="cancel.emit()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="flex-1 rounded-xl bg-rose-300 px-3 py-2.5 text-xs font-black text-slate-950 transition hover:bg-rose-200"
+            (click)="confirm.emit()"
+          >
+            Confirmar ataque
+          </button>
+        </div>
+      </div>
+    </div>
+  `,
+})
+export class AttackConfirmComponent {
+  readonly attacker = input.required<CardInstance>();
+  readonly target = input.required<CardInstance>();
+  readonly confirm = output<void>();
+  readonly cancel = output<void>();
+
+  readonly attackerTheme = computed(() => themeFor(this.attacker().definition.element));
+  readonly targetTheme = computed(() => themeFor(this.target().definition.element));
+  readonly attackerArt = computed(() => cardArtFor(this.attacker().definition.element));
+  readonly targetArt = computed(() => cardArtFor(this.target().definition.element));
+  readonly attackerAtk = computed(() =>
+    Math.max(0, this.attacker().definition.atk + this.attacker().atkModifier),
+  );
+  readonly targetAtk = computed(() =>
+    Math.max(0, this.target().definition.atk + this.target().atkModifier),
+  );
+  readonly attackerCa = computed(() => Math.max(0, Math.ceil(this.attackerAtk() / 2)));
+  readonly targetCa = computed(() => Math.max(0, Math.ceil(this.targetAtk() / 2)));
+
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.cancel.emit();
+  }
+}

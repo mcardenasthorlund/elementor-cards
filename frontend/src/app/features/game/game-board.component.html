@@ -81,8 +81,8 @@
         />
 
         <section class="glass min-w-0 overflow-x-clip rounded-2xl px-2 py-2 sm:px-3 sm:py-3">
-          <div class="flex flex-nowrap items-center gap-1.5 sm:gap-3">
-            <div class="shrink-0">
+          <div class="battle-bar min-w-0">
+            <div class="flex min-w-0 justify-start">
               <app-turn-timer
                 [deadline]="turnDeadline()"
                 [durationMs]="turnDurationMs()"
@@ -91,7 +91,7 @@
               />
             </div>
 
-            <div class="flex min-w-0 flex-1 items-center justify-center">
+            <div class="flex min-w-0 max-w-full justify-center">
               @if (diceValue() !== null) {
                 <app-dice-roller
                   [value]="diceValue()"
@@ -99,13 +99,13 @@
                   [seq]="diceSeq()"
                 />
               } @else {
-                <span class="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                <span class="max-w-full truncate text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
                   {{ barCenter() }}
                 </span>
               }
             </div>
 
-            <div class="flex shrink-0 items-center justify-end gap-1 whitespace-nowrap">
+            <div class="flex min-w-0 items-center justify-end gap-1 whitespace-nowrap">
               @if (!animating()) {
                 @if (s.phase === 'INITIATIVE_TIE') {
                   <button type="button" class="bar-action bar-action--amber" (click)="rollInitiative()">
@@ -113,20 +113,7 @@
                     <span class="sm:hidden">Iniciativa</span>
                   </button>
                 } @else if (prompt(); as p) {
-                  @if (p.kind === 'rollAttack') {
-                    <button type="button" class="bar-action bar-action--cyan" (click)="rollCurrent()">
-                      <span class="hidden sm:inline">Lanzar ataque</span>
-                      <span class="sm:hidden">Lanzar</span>
-                    </button>
-                  } @else if (p.kind === 'rollCounter') {
-                    <button type="button" class="bar-action bar-action--violet" (click)="rollCurrent()">
-                      Contraatacar
-                    </button>
-                  } @else if (p.kind === 'rollReroll') {
-                    <button type="button" class="bar-action bar-action--sky" (click)="rollCurrent()">
-                      Repetir
-                    </button>
-                  } @else {
+                  @if (p.kind === 'defense') {
                     <button type="button" class="bar-action bar-action--emerald" (click)="respond(true)">
                       <span class="hidden sm:inline">Activar defensa</span>
                       <span class="sm:hidden">Defensa</span>
@@ -306,6 +293,15 @@
 }
 
 <app-card-inspect [card]="inspectCard()" (close)="inspectCard.set(null)" />
+
+@if (attackConfirm(); as pair) {
+  <app-attack-confirm
+    [attacker]="pair.attacker"
+    [target]="pair.target"
+    (confirm)="onConfirmAttack()"
+    (cancel)="closeAttackConfirm()"
+  />
+}
 
 <app-rules-modal [open]="rulesOpen()" (close)="rulesOpen.set(false)" />
 

@@ -90,6 +90,7 @@ export class LocalGameService {
   private spawnTimer: ReturnType<typeof setTimeout> | null = null;
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
   private turnClockKey = '';
+  private lastAutoRollKey = '';
   private turnRemainingMs = 0;
   private turnClockRunning = false;
   private pendingState: GameState | null = null;
@@ -138,7 +139,12 @@ export class LocalGameService {
   }
 
   attack(attackerInstanceId: string, targetInstanceId: string): void {
+    const before = this.state();
     this.run(() => declareAttack(this.requireState(), attackerInstanceId, targetInstanceId));
+    if (this.error()) return;
+    if (this.state() === before) return;
+    // Confirmar el ataque lanza el dado automáticamente.
+    this.rollCurrent();
   }
 
   respond(accept: boolean): void {
@@ -273,6 +279,7 @@ export class LocalGameService {
     if (!nextState) {
       this.animating.set(false);
       this.syncTurnClock();
+      this.maybeAutoRoll();
       return;
     }
 
@@ -330,6 +337,7 @@ export class LocalGameService {
     } else {
       if (spawn.size > 0) this.flashSpawn(spawn);
       this.syncTurnClock();
+      this.maybeAutoRoll();
     }
   }
 
@@ -361,6 +369,7 @@ export class LocalGameService {
       this.animating.set(false);
       if (spawn.size > 0) this.flashSpawn(spawn);
       this.syncTurnClock();
+      this.maybeAutoRoll();
     }
   }
 
@@ -423,6 +432,21 @@ export class LocalGameService {
     this.pendingDeathState = null;
     if (spawn.size > 0) this.flashSpawn(spawn);
     this.syncTurnClock();
+    this.maybeAutoRoll();
+  }
+
+  /** Lanza solo los dados que no requieren decisión (contraataque o repetición). */
+  private maybeAutoRoll(): void {
+    if (this.animating()) return;
+    const state = this.state();
+    const pending = state?.pendingAttack;
+    if (!state || !pending) return;
+    if (pending.stage !== 'COUNTER' && pending.stage !== 'REROLL') return;
+
+    const key = `${state.turnNumber}:${pending.stage}:${pending.attackerInstanceId}:${pending.targetInstanceId}`;
+    if (key === this.lastAutoRollKey) return;
+    this.lastAutoRollKey = key;
+    this.rollCurrent();
   }
 
   private flashSpawn(ids: ReadonlySet<string>): void {
@@ -559,6 +583,7 @@ export class LocalGameService {
     this.pendingHp = [];
     this.pendingSpawn = new Set();
     this.pendingHidden = new Set();
+    this.lastAutoRollKey = '';
     this.fx.set(null);
     this.deathFx.set(null);
     this.hpFx.set([]);

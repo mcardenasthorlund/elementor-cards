@@ -55,9 +55,8 @@ describe('LocalGameService: animación de impacto', () => {
     service.attack(attackerId, targetId);
     const pendingState = service.state();
 
-    service.rollCurrent();
-
-    // Primer tramo: el dado gira y todavía no hay impacto ni cambio de mesa.
+    // El ataque ya arranca su propia tirada al confirmarse.
+    expect(service.dice()?.value).not.toBeNull();
     expect(service.animating()).toBe(true);
     expect(service.fx()).toBeNull();
     expect(service.state()).toBe(pendingState);
@@ -69,7 +68,6 @@ describe('LocalGameService: animación de impacto', () => {
     expect(service.state()).toBe(pendingState);
 
     vi.advanceTimersByTime(1000);
-    expect(service.animating()).toBe(false);
     expect(service.state()).not.toBe(pendingState);
     expect(service.state()?.pendingAttack?.stage).not.toBe('ROLL');
   });
@@ -80,8 +78,6 @@ describe('LocalGameService: animación de impacto', () => {
     service.state.set(state);
     service.attack(attackerId, targetId);
     const pendingState = service.state();
-
-    service.rollCurrent();
 
     expect(service.dice()?.value).not.toBeNull();
     expect(service.fx()).toBeNull();
@@ -155,7 +151,6 @@ describe('LocalGameService: animación de impacto', () => {
     const { state, attackerId, targetId } = playableState();
     service.state.set(state);
     service.attack(attackerId, targetId);
-    service.rollCurrent();
     expect(service.animating()).toBe(true);
 
     service.reset();
@@ -183,6 +178,8 @@ describe('LocalGameService: temporizador de turno', () => {
     if (service.state()?.phase === 'INITIATIVE_TIE') {
       service.rollInitiative();
     }
+    // Deja aterrizar el dado de iniciativa antes de leer el estado.
+    vi.advanceTimersByTime(diceSettleMs(false));
   }
 
   it('cierra el turno a los 30 segundos', () => {
@@ -199,7 +196,7 @@ describe('LocalGameService: temporizador de turno', () => {
     service.reset();
   });
 
-  it('deja correr el tiempo hasta la tirada y luego lo pausa', () => {
+  it('lanza el ataque y el contraataque automáticamente y pausa el reloj', () => {
     const service = new LocalGameService();
     startPlay(service);
     const state = service.state()!;
@@ -218,18 +215,21 @@ describe('LocalGameService: temporizador de turno', () => {
     target.maxHp = 20;
 
     service.attack(attacker.instanceId, target.instanceId);
+    expect(service.animating()).toBe(true);
+    expect(service.dice()?.purpose).toBe('attack');
     expect(service.state()?.pendingAttack?.stage).toBe('ROLL');
-    expect(service.turnDeadline()).not.toBeNull();
-
-    service.rollCurrent();
     expect(service.turnDeadline()).toBeNull();
-    vi.advanceTimersByTime(diceSettleMs(false) + 1000);
-    expect(service.state()?.activePlayer).toBe(active);
-    expect(service.state()?.pendingAttack?.stage).toBe('COUNTER');
 
-    vi.advanceTimersByTime(30_000);
-    expect(service.lastEvents().some((event) => event.type === 'timeout')).toBe(false);
-    expect(service.state()?.activePlayer).toBe(active);
+    // Aterriza el ataque y el contraataque arranca solo.
+    vi.advanceTimersByTime(diceSettleMs(false) + 1000);
+    expect(service.state()?.pendingAttack?.stage).toBe('COUNTER');
+    expect(service.dice()?.purpose).toBe('counter');
+    expect(service.animating()).toBe(true);
+
+    // Aterriza el contraataque y el ataque termina pasando el turno.
+    vi.advanceTimersByTime(diceSettleMs(false) + 1000);
+    expect(service.state()?.pendingAttack).toBeNull();
+    expect(service.state()?.activePlayer).not.toBe(active);
     service.reset();
   });
 

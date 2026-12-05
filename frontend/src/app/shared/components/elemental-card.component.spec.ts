@@ -26,11 +26,22 @@ describe('ElementalCardComponent', () => {
     expect(art).toBeTruthy();
     expect(art?.getAttribute('src')).toBe('assets/cards/fuego.png');
 
+    const artBox = fixture.nativeElement.querySelector('.card-art') as HTMLElement | null;
+    expect(artBox?.classList.contains('aspect-square')).toBe(true);
+
+    const circles = fixture.nativeElement.querySelectorAll('.stat-circle');
+    expect(circles).toHaveLength(3);
+    expect(fixture.nativeElement.querySelector('.stat-circle--atk')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.stat-circle--ca')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.stat-circle--val')).toBeTruthy();
+    for (const circle of Array.from(circles) as HTMLElement[]) {
+      expect(circle.querySelector('.stat-circle__icon')).toBeTruthy();
+    }
+
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('VID');
-    expect(text).toContain('ATQ');
-    expect(text).toContain('CA');
-    expect(text).toContain('VAL');
+    expect(text).not.toContain('ATQ');
+    expect(text).not.toContain('VAL');
   });
 
   it('solo muestra iconos de habilidad cuando existen', () => {

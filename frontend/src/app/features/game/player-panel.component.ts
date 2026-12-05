@@ -99,7 +99,7 @@ export interface PlayerPanelData {
           </div>
         } @empty {
           <div
-            class="flex h-[142px] w-full items-center justify-center rounded-2xl border border-dashed border-white/10 text-[11px] text-slate-600 sm:h-[180px]"
+            class="flex h-[168px] w-full items-center justify-center rounded-2xl border border-dashed border-white/10 text-[11px] text-slate-600 sm:h-[202px]"
           >
             Sin cartas en el campo
           </div>

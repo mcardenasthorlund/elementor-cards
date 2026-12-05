@@ -60,81 +60,12 @@ export type CardSelectionState =
           [style.backgroundImage]="theme().gradient"
           [style.boxShadow]="selected() ? '0 0 0 2px ' + theme().color + ', 0 18px 40px -18px ' + theme().color : '0 14px 34px -20px rgba(0,0,0,.9)'"
         >
-          <div class="flex min-w-0 items-center gap-1">
-            <app-element-icon [element]="definition().element" [size]="14" [style.color]="theme().color" />
-            <span class="line-clamp-2 text-[9px] font-bold leading-[1.05] text-slate-50 sm:text-[10px]">
-              {{ definition().name }}
-            </span>
-          </div>
-
-          <div
-            class="card-art mt-1 flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-slate-950/45"
-          >
-            <img
-              class="h-full w-full object-contain"
-              [src]="art()"
-              [alt]="definition().name"
-              draggable="false"
-              loading="lazy"
-            />
-          </div>
-
-          <div class="mt-1 flex items-end justify-between gap-1">
-            <div>
-              <div class="text-[7px] font-semibold uppercase tracking-[0.16em] text-slate-400">VID</div>
-              <div
-                class="flex items-baseline gap-0.5 transition-colors"
-                [class.hp-dropping]="hpFx()"
-              >
-                <span class="text-lg font-black leading-none text-white sm:text-xl">{{ displayHp() }}</span>
-                <span class="text-[8px] font-medium text-slate-400">/{{ card().maxHp }}</span>
-              </div>
-            </div>
-            <div class="text-right text-[8px] font-semibold leading-tight text-slate-300 sm:text-[9px]">
-              <div>ATQ <span class="text-white">{{ atk() }}</span>@if (card().atkModifier !== 0) {<span class="text-rose-300"> ({{ card().atkModifier > 0 ? '+' : '' }}{{ card().atkModifier }})</span>}</div>
-              <div>CA <span class="text-white">{{ ca() }}</span></div>
-              <div>VAL <span class="font-black" [style.color]="theme().color">{{ definition().val }}</span></div>
-            </div>
-          </div>
-
-          <div class="mt-1 flex items-center justify-between gap-1 border-t border-white/10 pt-1">
-            <div class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
-              @if (definition().passive; as passive) {
-                <span
-                  class="ability-icon ability-icon--passive"
-                  role="img"
-                  [title]="'Pasiva · ' + passive.name + ' · ' + passive.text"
-                  [attr.aria-label]="'Pasiva: ' + passive.name"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M12 3l7 3v5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6l7-3z"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                </span>
-              }
-              @if (definition().active; as active) {
-                <span
-                  class="ability-icon ability-icon--active"
-                  role="img"
-                  [title]="
-                    card().cooldownRemaining > 0
-                      ? 'Activa · ' + active.name + ' (CD ' + card().cooldownRemaining + ')'
-                      : 'Activa · ' + active.name
-                  "
-                  [attr.aria-label]="'Activa: ' + active.name"
-                >
-                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />
-                  </svg>
-                  @if (card().cooldownRemaining > 0) {
-                    <span class="ability-icon__dot"></span>
-                  }
-                </span>
-              }
+          <div class="flex items-start justify-between gap-1">
+            <div class="flex min-w-0 items-center gap-1">
+              <app-element-icon [element]="definition().element" [size]="14" [style.color]="theme().color" />
+              <span class="line-clamp-2 text-[9px] font-bold leading-[1.05] text-slate-50 sm:text-[10px]">
+                {{ definition().name }}
+              </span>
             </div>
             <button
               type="button"
@@ -148,9 +79,135 @@ export type CardSelectionState =
             </button>
           </div>
 
+          <div
+            class="card-art mt-0.5 aspect-square w-full shrink-0 overflow-hidden rounded-xl border border-white/10 bg-slate-950/45"
+          >
+            <img
+              class="h-full w-full object-contain"
+              [src]="art()"
+              [alt]="definition().name"
+              draggable="false"
+              loading="lazy"
+            />
+          </div>
+
+          <div class="mt-0.5 border-t border-white/10 pt-1">
+            <div class="flex items-center justify-center gap-1">
+              <span
+                class="stat-circle stat-circle--atk"
+                role="img"
+                [title]="'Ataque ' + atk()"
+                [attr.aria-label]="'Ataque ' + atk()"
+              >
+                <svg
+                  class="stat-circle__icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M7 17 19 5" />
+                  <path d="M7.5 13.5 10.5 16.5" />
+                  <path d="M6.5 17.5 4 20" />
+                </svg>
+                <span>{{ atk() }}</span>
+              </span>
+              <span
+                class="stat-circle stat-circle--ca"
+                role="img"
+                [title]="'CA ' + ca()"
+                [attr.aria-label]="'CA ' + ca()"
+              >
+                <svg
+                  class="stat-circle__icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 12a8 8 0 1 0 2.34-5.66" />
+                  <path d="M4 4v4h4" />
+                </svg>
+                <span>{{ ca() }}</span>
+              </span>
+              <span
+                class="stat-circle stat-circle--val"
+                role="img"
+                [title]="'Valoración ' + definition().val"
+                [attr.aria-label]="'Valoración ' + definition().val"
+              >
+                <svg
+                  class="stat-circle__icon"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9L12 3.5z" />
+                </svg>
+                <span>{{ definition().val }}</span>
+              </span>
+            </div>
+
+            <div class="mt-0.5 flex items-center justify-between gap-1">
+              <div
+                class="flex items-baseline gap-0.5 transition-colors"
+                [class.hp-dropping]="hpFx()"
+              >
+                <span class="text-[7px] font-semibold uppercase tracking-[0.14em] text-slate-400">VID</span>
+                <span class="text-sm font-black leading-none text-white sm:text-base">{{ displayHp() }}</span>
+                <span class="text-[8px] font-medium text-slate-400">/{{ card().maxHp }}</span>
+              </div>
+
+              <div class="flex items-center gap-1">
+                @if (definition().passive; as passive) {
+                  <span
+                    class="ability-icon ability-icon--passive"
+                    role="img"
+                    [title]="'Pasiva · ' + passive.name + ' · ' + passive.text"
+                    [attr.aria-label]="'Pasiva: ' + passive.name"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M12 3l7 3v5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6l7-3z"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </span>
+                }
+                @if (definition().active; as active) {
+                  <span
+                    class="ability-icon ability-icon--active"
+                    role="img"
+                    [title]="
+                      card().cooldownRemaining > 0
+                        ? 'Activa · ' + active.name + ' (CD ' + card().cooldownRemaining + ')'
+                        : 'Activa · ' + active.name
+                    "
+                    [attr.aria-label]="'Activa: ' + active.name"
+                  >
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />
+                    </svg>
+                    @if (card().cooldownRemaining > 0) {
+                      <span class="ability-icon__dot"></span>
+                    }
+                  </span>
+                }
+              </div>
+            </div>
+          </div>
+
           @if (card().actedThisTurn) {
-            <div class="pointer-events-none absolute inset-0 flex items-start justify-end rounded-[16px] bg-slate-950/35 p-1.5">
-              <span class="rounded-full bg-amber-300 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-wider text-slate-950">
+            <div class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[16px] bg-slate-950/35 p-1.5">
+              <span class="-rotate-6 rounded-full bg-amber-300 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950 shadow-lg">
                 Agotada
               </span>
             </div>
@@ -188,8 +245,8 @@ export class ElementalCardComponent {
 
   readonly sizeClass = computed(() =>
     this.compact()
-      ? 'w-[96px] h-[142px] sm:w-[124px] sm:h-[180px]'
-      : 'w-[150px] h-[216px] sm:w-[176px] sm:h-[252px]',
+      ? 'w-[96px] h-[168px] sm:w-[124px] sm:h-[202px]'
+      : 'w-[150px] h-[236px] sm:w-[176px] sm:h-[272px]',
   );
 
   readonly definition = computed(() => this.card().definition);

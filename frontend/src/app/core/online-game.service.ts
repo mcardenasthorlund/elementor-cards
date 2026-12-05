@@ -77,6 +77,7 @@ export class OnlineGameService {
   private pendingSpawn: ReadonlySet<string> = new Set();
   private pendingHidden: ReadonlySet<string> = new Set();
   private lastIntentKey = '';
+  private autoRollKey = '';
   private deathSeq = 0;
   private hpSeq = 0;
   private fxTimer: ReturnType<typeof setTimeout> | null = null;
@@ -422,6 +423,7 @@ export class OnlineGameService {
     if (hidden.size > 0) this.hiddenIds.set(hidden);
     this.view.set(update.view);
     this.prompt.set(update.prompt);
+    this.maybeAutoRoll();
 
     if (hpFx.length > 0) {
       this.startHpPhase(hpFx, spawn);
@@ -459,6 +461,7 @@ export class OnlineGameService {
       // Impacto del rayo: baja la vida y actualiza la mesa.
       this.view.set(update.view);
       this.prompt.set(update.prompt);
+      this.maybeAutoRoll();
       if (visibleSpawn.size > 0) this.flashSpawn(visibleSpawn);
     }, hitDelay);
 
@@ -490,6 +493,26 @@ export class OnlineGameService {
     this.animating.set(false);
     if (spawn.size > 0) this.flashSpawn(spawn);
     this.drainQueue();
+  }
+
+  /** Lanza solo los dados que no requieren decisión (ataque, contraataque o repetición). */
+  private maybeAutoRoll(): void {
+    const view = this.view();
+    const prompt = this.prompt();
+    if (!view || !prompt) return;
+    if (prompt.playerId !== view.viewerId) return;
+    if (
+      prompt.kind !== 'rollAttack' &&
+      prompt.kind !== 'rollCounter' &&
+      prompt.kind !== 'rollReroll'
+    ) {
+      return;
+    }
+
+    const key = `${view.turnNumber}:${prompt.kind}:${prompt.playerId}:${prompt.instanceId}`;
+    if (key === this.autoRollKey) return;
+    this.autoRollKey = key;
+    this.roll();
   }
 
   private flashSpawn(ids: ReadonlySet<string>): void {
@@ -545,6 +568,7 @@ export class OnlineGameService {
     this.animating.set(false);
     this.rivalIntent.set(null);
     this.lastIntentKey = '';
+    this.autoRollKey = '';
     this.playerId.set(null);
     this.roomCode.set(null);
     this.lastReceivedVersion = 0;
@@ -584,6 +608,7 @@ export class OnlineGameService {
     this.animating.set(false);
     this.rivalIntent.set(null);
     this.lastIntentKey = '';
+    this.autoRollKey = '';
     this.playerId.set(null);
     this.roomCode.set(null);
     this.queuedUpdate = null;

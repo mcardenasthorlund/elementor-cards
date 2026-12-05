@@ -6,6 +6,7 @@ import { canBeTargeted } from '@shared/engine/abilities';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
 import type { PlayerView } from '@shared/online/view';
 import { OnlineGameService } from '../../core/online-game.service';
+import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { CombatLogComponent } from '../../shared/components/combat-log.component';
@@ -33,6 +34,7 @@ interface PickerTarget {
   selector: 'app-online-game-board',
   standalone: true,
   imports: [
+    AttackConfirmComponent,
     BattleFxComponent,
     CardInspectComponent,
     CombatLogComponent,
@@ -88,6 +90,7 @@ export class OnlineGameBoardComponent {
   readonly debugOpen = signal(false);
   readonly picker = signal<AbilityPicker | null>(null);
   readonly copied = signal(false);
+  readonly attackConfirm = signal<{ attacker: CardInstance; target: CardInstance } | null>(null);
 
   readonly debugPlayers = computed<DebugPlayer[]>(() => {
     const view = this.view();
@@ -172,11 +175,11 @@ export class OnlineGameBoardComponent {
       if (!this.promptForMe()) return 'El resultado llegará automáticamente.';
       switch (prompt.kind) {
         case 'rollAttack':
-          return 'Lanza el d6 de ataque. El servidor calculará el resultado.';
+          return 'El dado de ataque se lanza automáticamente.';
         case 'rollCounter':
-          return 'Con 4, 5 o 6 se aplica el contraataque.';
+          return 'El contraataque se lanza automáticamente.';
         case 'rollReroll':
-          return 'Repite el dado de ataque.';
+          return 'El dado se repetirá automáticamente.';
         default:
           return `${this.promptAbilityName(prompt)} · ${this.promptAbilityText(prompt)}`;
       }
@@ -551,10 +554,13 @@ export class OnlineGameBoardComponent {
     }
 
     if (!this.targetableIds().has(card.instanceId)) return;
-    if (!this.selectedAttacker()) return;
+    const attacker = this.selectedAttacker();
+    if (!attacker) return;
     this.selectedTargetId.set(card.instanceId);
     this.hoverTargetId.set(null);
     this.sendMyIntent();
+    // Al elegir el objetivo se abre directamente la confirmación.
+    this.attackConfirm.set({ attacker, target: card });
   }
 
   protected onHoverCard(ownerId: PlayerId, card: CardInstance | null): void {
@@ -580,12 +586,28 @@ export class OnlineGameBoardComponent {
     const attacker = this.selectedAttacker();
     const target = this.selectedTarget();
     if (!attacker || !target) return;
+    this.attackConfirm.set({ attacker, target });
+  }
+
+  protected onConfirmAttack(): void {
+    const pair = this.attackConfirm();
+    this.attackConfirm.set(null);
+    if (!pair) return;
     this.game.sendIntent({ type: 'idle' });
-    this.game.attack(attacker.instanceId, target.instanceId);
+    this.game.attack(pair.attacker.instanceId, pair.target.instanceId);
     this.clearAttackSelection();
   }
 
+  protected closeAttackConfirm(): void {
+    this.attackConfirm.set(null);
+    // Mantiene el atacante seleccionado para poder elegir otro objetivo.
+    this.selectedTargetId.set(null);
+    this.hoverTargetId.set(null);
+    this.sendMyIntent();
+  }
+
   protected cancelAttack(): void {
+    this.attackConfirm.set(null);
     this.clearAttackSelection();
     this.game.sendIntent({ type: 'idle' });
   }

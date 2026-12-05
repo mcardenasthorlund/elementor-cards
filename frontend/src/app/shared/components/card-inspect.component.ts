@@ -71,7 +71,7 @@ import { ElementIconComponent } from './element-icon.component';
                     <h2 class="mt-4 text-3xl font-black leading-[0.95] text-white">{{ def.name }}</h2>
 
                     <div
-                      class="inspect-art mt-3 flex h-36 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-slate-950/40 sm:h-44"
+                      class="inspect-art mx-auto mt-3 aspect-square w-full max-w-[240px] overflow-hidden rounded-2xl border border-white/10 bg-slate-950/40"
                     >
                       <img
                         class="h-full w-full object-contain"
@@ -108,12 +108,6 @@ import { ElementIconComponent } from './element-icon.component';
                       <p class="mt-1.5 text-[12px] leading-relaxed text-slate-300">{{ abilityText() }}</p>
                     </div>
 
-                    <div class="mt-auto pt-4 text-center">
-                      <div class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[10px] font-semibold text-slate-300">
-                        <span class="text-sm">↻</span>
-                        Toca la carta para girarla
-                      </div>
-                    </div>
                   </div>
 
                   <div

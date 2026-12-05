@@ -31,11 +31,14 @@ describe('CardInspectComponent', () => {
     expect(scene.classList.contains('is-flipped')).toBe(false);
     expect(document.body.style.overflow).toBe('hidden');
 
+    const artBox = fixture.nativeElement.querySelector('.inspect-art') as HTMLElement | null;
+    expect(artBox?.classList.contains('aspect-square')).toBe(true);
     const art = fixture.nativeElement.querySelector(
       '.inspect-art img',
     ) as HTMLImageElement | null;
     expect(art).toBeTruthy();
     expect(art?.getAttribute('src')).toBe('assets/cards/fuego.png');
+    expect(fixture.nativeElement.textContent).not.toContain('Toca la carta para girarla');
 
     vi.advanceTimersByTime(180);
     fixture.detectChanges();
