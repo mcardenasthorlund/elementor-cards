@@ -64,6 +64,10 @@ const FACES: DieFace[] = [1, 2, 3, 4, 5, 6].map((value) => ({
       <div class="dice-roller flex items-center gap-5 rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-2">
         <div
           class="dice-stage"
+          role="img"
+          [attr.aria-label]="
+            rolling() ? 'Dado girando' : 'Resultado del dado: ' + value()
+          "
           [style.--settle-rx]="settleRx()"
           [style.--settle-ry]="settleRy()"
         >
@@ -89,7 +93,7 @@ const FACES: DieFace[] = [1, 2, 3, 4, 5, 6].map((value) => ({
             </div>
           </div>
         </div>
-        <div>
+        <div class="dice-roller__readout">
           <div class="dice-roller__label text-[10px] uppercase tracking-[0.18em] text-slate-400">{{ label() }}</div>
           @if (rolling()) {
             <div class="dice-value dice-value--pending" aria-hidden="true">···</div>

@@ -2328,17 +2328,13 @@ button {
   }
 
   .dice-roller {
-    gap: 6px;
+    gap: 0;
     padding: 4px 8px;
     border-radius: 12px;
   }
 
-  .dice-roller__label {
+  .dice-roller__readout {
     display: none;
-  }
-
-  .dice-roller .dice-value {
-    font-size: 1.15rem;
   }
 }
 
@@ -2357,12 +2353,8 @@ button {
   }
 
   .dice-roller {
-    gap: 4px;
+    gap: 0;
     padding: 3px 6px;
-  }
-
-  .dice-roller .dice-value {
-    font-size: 1rem;
   }
 
   .bar-action {
