@@ -17,12 +17,14 @@ import type {
 import type { BattleFx } from '@shared/engine/battle-fx';
 import type { GameView } from '@shared/online/view';
 import { TURN_MS } from '@shared/index';
+import { diceSettleMs } from '../shared/components/dice-timing';
 import type { DiceState } from './local-game.service';
+import { deathDuration, deathHitDelay } from './death-timing';
 import {
   buildDeathFx,
   buildHpFx,
   buildSpawnIds,
-  deathTargetIds,
+  deathHiddenIds,
   type DeathFx,
   type HpFx,
 } from './animation';
@@ -37,7 +39,6 @@ interface StoredSession {
 
 const SESSION_KEY = 'elemental.online.session';
 const FX_DELAY_MS = 1000;
-const DEATH_MS = 900;
 const HP_MS = 700;
 const SPAWN_MS = 500;
 
@@ -70,6 +71,7 @@ export class OnlineGameService {
   private lastReceivedVersion = 0;
   private queuedUpdate: GameUpdate | null = null;
   private pendingUpdate: GameUpdate | null = null;
+  private pendingDiceUpdate: GameUpdate | null = null;
   private pendingDeath: DeathFx | null = null;
   private pendingHp: HpFx[] = [];
   private pendingSpawn: ReadonlySet<string> = new Set();
@@ -78,6 +80,8 @@ export class OnlineGameService {
   private deathSeq = 0;
   private hpSeq = 0;
   private fxTimer: ReturnType<typeof setTimeout> | null = null;
+  private diceTimer: ReturnType<typeof setTimeout> | null = null;
+  private deathHitTimer: ReturnType<typeof setTimeout> | null = null;
   private postTimer: ReturnType<typeof setTimeout> | null = null;
   private spawnTimer: ReturnType<typeof setTimeout> | null = null;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
@@ -295,16 +299,50 @@ export class OnlineGameService {
     this.rivalIntent.set(null);
     this.lastIntentKey = '';
 
-    for (const event of update.events) {
-      if (event.type === 'dice') this.pushDice(event.value, event.purpose);
-    }
-
     if (this.animating()) {
       this.queuedUpdate = update;
       return;
     }
 
-    this.applyUpdate(update);
+    this.routeUpdate(update);
+  }
+
+  /**
+   * Publica el dado (si lo hay) y espera a que aterrice antes de aplicar el
+   * resultado (daño, prompts o animación de impacto).
+   */
+  private routeUpdate(update: GameUpdate): void {
+    let hasDice = false;
+    for (const event of update.events) {
+      if (event.type === 'dice') {
+        hasDice = true;
+        this.pushDice(event.value, event.purpose);
+      }
+    }
+
+    if (!hasDice) {
+      this.applyUpdate(update);
+      return;
+    }
+
+    if (this.diceTimer) clearTimeout(this.diceTimer);
+    this.pendingDiceUpdate = update;
+    this.animating.set(true);
+    this.diceTimer = setTimeout(() => {
+      this.diceTimer = null;
+      const pending = this.pendingDiceUpdate;
+      this.pendingDiceUpdate = null;
+      this.animating.set(false);
+      if (pending) this.applyUpdate(pending);
+    }, diceSettleMs(this.prefersReducedMotion()));
+  }
+
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
   }
 
   private applyUpdate(update: GameUpdate): void {
@@ -319,7 +357,7 @@ export class OnlineGameService {
     const hpFx = buildHpFx(update.events, this.hpSeq + 1);
     if (hpFx.length > 0) this.hpSeq += hpFx.length;
     const spawn = buildSpawnIds(update.events);
-    const hidden = deathTargetIds(death);
+    const hidden = deathHiddenIds(death);
 
     // El reloj se actualiza ya, aunque la animación se aplique después.
     this.turnDeadline.set(update.turnDeadline);
@@ -375,14 +413,16 @@ export class OnlineGameService {
     spawn: ReadonlySet<string>,
     hidden: ReadonlySet<string>,
   ): void {
+    if (death) {
+      // La vista no se aplica hasta que el rayo golpea la barra de vida.
+      this.startDeathPhase(death, hpFx, spawn, update);
+      return;
+    }
+
     if (hidden.size > 0) this.hiddenIds.set(hidden);
     this.view.set(update.view);
     this.prompt.set(update.prompt);
 
-    if (death) {
-      this.startDeathPhase(death, hpFx, spawn);
-      return;
-    }
     if (hpFx.length > 0) {
       this.startHpPhase(hpFx, spawn);
       return;
@@ -397,19 +437,35 @@ export class OnlineGameService {
     death: DeathFx,
     hpFx: HpFx[],
     spawn: ReadonlySet<string>,
+    update: GameUpdate,
   ): void {
-    const hidden = this.hiddenIds();
+    const hidden = deathHiddenIds(death);
     const visibleSpawn = new Set([...spawn].filter((id) => !hidden.has(id)));
     const postSpawn = new Set([...spawn].filter((id) => hidden.has(id)));
-    if (visibleSpawn.size > 0) this.flashSpawn(visibleSpawn);
 
+    // Oculta la carta que muere/sale y su reemplazo mientras dura el efecto.
+    if (hidden.size > 0) this.hiddenIds.set(hidden);
     this.deathFx.set(death);
     if (hpFx.length > 0) this.hpFx.set(hpFx);
     this.animating.set(true);
+
+    const reduced = this.prefersReducedMotion();
+    const duration = deathDuration(reduced);
+    const hitDelay = deathHitDelay(reduced);
+
+    if (this.deathHitTimer) clearTimeout(this.deathHitTimer);
+    this.deathHitTimer = setTimeout(() => {
+      this.deathHitTimer = null;
+      // Impacto del rayo: baja la vida y actualiza la mesa.
+      this.view.set(update.view);
+      this.prompt.set(update.prompt);
+      if (visibleSpawn.size > 0) this.flashSpawn(visibleSpawn);
+    }, hitDelay);
+
     if (this.postTimer) clearTimeout(this.postTimer);
     this.postTimer = setTimeout(() => {
       this.finishPostFx(postSpawn);
-    }, DEATH_MS);
+    }, duration);
   }
 
   private startHpPhase(hpFx: HpFx[], spawn: ReadonlySet<string>): void {
@@ -424,6 +480,10 @@ export class OnlineGameService {
 
   private finishPostFx(spawn: ReadonlySet<string>): void {
     this.postTimer = null;
+    if (this.deathHitTimer) {
+      clearTimeout(this.deathHitTimer);
+      this.deathHitTimer = null;
+    }
     this.deathFx.set(null);
     this.hpFx.set([]);
     this.hiddenIds.set(new Set());
@@ -444,7 +504,7 @@ export class OnlineGameService {
   private drainQueue(): void {
     const queued = this.queuedUpdate;
     this.queuedUpdate = null;
-    if (queued) this.applyUpdate(queued);
+    if (queued) this.routeUpdate(queued);
   }
 
   private pushDice(value: number, purpose: DiceState['purpose']): void {
@@ -459,10 +519,14 @@ export class OnlineGameService {
 
   private reset(): void {
     if (this.fxTimer) clearTimeout(this.fxTimer);
+    if (this.diceTimer) clearTimeout(this.diceTimer);
+    if (this.deathHitTimer) clearTimeout(this.deathHitTimer);
     if (this.errorTimer) clearTimeout(this.errorTimer);
     if (this.postTimer) clearTimeout(this.postTimer);
     if (this.spawnTimer) clearTimeout(this.spawnTimer);
     this.fxTimer = null;
+    this.diceTimer = null;
+    this.deathHitTimer = null;
     this.errorTimer = null;
     this.postTimer = null;
     this.spawnTimer = null;
@@ -486,6 +550,7 @@ export class OnlineGameService {
     this.lastReceivedVersion = 0;
     this.queuedUpdate = null;
     this.pendingUpdate = null;
+    this.pendingDiceUpdate = null;
     this.pendingDeath = null;
     this.pendingHp = [];
     this.pendingSpawn = new Set();
@@ -496,9 +561,13 @@ export class OnlineGameService {
 
   private clearRoomState(): void {
     if (this.fxTimer) clearTimeout(this.fxTimer);
+    if (this.diceTimer) clearTimeout(this.diceTimer);
+    if (this.deathHitTimer) clearTimeout(this.deathHitTimer);
     if (this.postTimer) clearTimeout(this.postTimer);
     if (this.spawnTimer) clearTimeout(this.spawnTimer);
     this.fxTimer = null;
+    this.diceTimer = null;
+    this.deathHitTimer = null;
     this.postTimer = null;
     this.spawnTimer = null;
     this.room.set(null);
@@ -519,6 +588,7 @@ export class OnlineGameService {
     this.roomCode.set(null);
     this.queuedUpdate = null;
     this.pendingUpdate = null;
+    this.pendingDiceUpdate = null;
     this.pendingDeath = null;
     this.pendingHp = [];
     this.pendingSpawn = new Set();

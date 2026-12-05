@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { NgClass } from '@angular/common';
 import type { CardInstance } from '@shared/models/card.model';
+import { cardArtFor } from '../../core/card-art';
 import { themeFor } from '../../core/element-theme';
 import type { HpFx } from '../../core/animation';
 import { ElementIconComponent } from './element-icon.component';
@@ -59,85 +60,92 @@ export type CardSelectionState =
           [style.backgroundImage]="theme().gradient"
           [style.boxShadow]="selected() ? '0 0 0 2px ' + theme().color + ', 0 18px 40px -18px ' + theme().color : '0 14px 34px -20px rgba(0,0,0,.9)'"
         >
-          <div class="flex items-start justify-between gap-1">
-            <div class="flex min-w-0 items-center gap-1">
-              <app-element-icon [element]="definition().element" [size]="14" [style.color]="theme().color" />
-              <span class="line-clamp-2 text-[9px] font-bold leading-[1.05] text-slate-50 sm:text-[10px]">
-                {{ definition().name }}
-              </span>
-            </div>
-            <span
-              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-black"
-              [style.borderColor]="theme().color"
-              [style.color]="theme().color"
-              [style.background]="theme().soft"
-              title="Valoración"
-            >
-              {{ definition().val }}
+          <div class="flex min-w-0 items-center gap-1">
+            <app-element-icon [element]="definition().element" [size]="14" [style.color]="theme().color" />
+            <span class="line-clamp-2 text-[9px] font-bold leading-[1.05] text-slate-50 sm:text-[10px]">
+              {{ definition().name }}
             </span>
           </div>
 
-          <div class="mt-1.5 flex items-end justify-between gap-1">
-            <div class="relative">
+          <div
+            class="card-art mt-1 flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-slate-950/45"
+          >
+            <img
+              class="h-full w-full object-contain"
+              [src]="art()"
+              [alt]="definition().name"
+              draggable="false"
+              loading="lazy"
+            />
+          </div>
+
+          <div class="mt-1 flex items-end justify-between gap-1">
+            <div>
               <div class="text-[7px] font-semibold uppercase tracking-[0.16em] text-slate-400">VID</div>
               <div
                 class="flex items-baseline gap-0.5 transition-colors"
                 [class.hp-dropping]="hpFx()"
               >
-                <span class="text-xl font-black leading-none text-white sm:text-2xl">{{ displayHp() }}</span>
+                <span class="text-lg font-black leading-none text-white sm:text-xl">{{ displayHp() }}</span>
                 <span class="text-[8px] font-medium text-slate-400">/{{ card().maxHp }}</span>
               </div>
             </div>
             <div class="text-right text-[8px] font-semibold leading-tight text-slate-300 sm:text-[9px]">
               <div>ATQ <span class="text-white">{{ atk() }}</span>@if (card().atkModifier !== 0) {<span class="text-rose-300"> ({{ card().atkModifier > 0 ? '+' : '' }}{{ card().atkModifier }})</span>}</div>
               <div>CA <span class="text-white">{{ ca() }}</span></div>
+              <div>VAL <span class="font-black" [style.color]="theme().color">{{ definition().val }}</span></div>
             </div>
           </div>
 
-          <div class="mt-1.5 rounded-md border border-white/5 bg-slate-900/55 px-1.5 py-1">
-            <div class="flex items-center justify-between gap-1">
-              <span class="truncate text-[8px] font-bold sm:text-[9px]" [style.color]="theme().color">
-                {{ abilityName() }}
-              </span>
-              <button
-                type="button"
-                class="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-white/20 text-[8px] font-black text-slate-300 transition hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300"
-                [title]="abilityHint()"
-                [attr.aria-label]="'Ver información completa de ' + definition().name"
-                (click)="openInspect($event)"
-                (keydown.enter)="openInspect($event)"
-              >
-                i
-              </button>
+          <div class="mt-1 flex items-center justify-between gap-1 border-t border-white/10 pt-1">
+            <div class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+              @if (definition().passive; as passive) {
+                <span
+                  class="ability-icon ability-icon--passive"
+                  role="img"
+                  [title]="'Pasiva · ' + passive.name + ' · ' + passive.text"
+                  [attr.aria-label]="'Pasiva: ' + passive.name"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M12 3l7 3v5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6l7-3z"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </span>
+              }
+              @if (definition().active; as active) {
+                <span
+                  class="ability-icon ability-icon--active"
+                  role="img"
+                  [title]="
+                    card().cooldownRemaining > 0
+                      ? 'Activa · ' + active.name + ' (CD ' + card().cooldownRemaining + ')'
+                      : 'Activa · ' + active.name
+                  "
+                  [attr.aria-label]="'Activa: ' + active.name"
+                >
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />
+                  </svg>
+                  @if (card().cooldownRemaining > 0) {
+                    <span class="ability-icon__dot"></span>
+                  }
+                </span>
+              }
             </div>
-            <p class="line-clamp-2 text-[7px] leading-[1.15] text-slate-400 sm:text-[8px]">
-              {{ abilityText() }}
-            </p>
-          </div>
-
-          <div class="mt-auto flex items-center justify-between gap-1 pt-1">
-            <div class="flex items-center gap-1">
-              <span
-                class="rounded-full px-1.5 py-0.5 text-[7px] font-bold sm:text-[8px]"
-                [ngClass]="cdClass()"
-                [title]="abilityHint()"
-              >
-                {{ cdLabel() }}
-              </span>
-              <button
-                type="button"
-                class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[9px] font-black text-slate-300 transition hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300"
-                [attr.aria-label]="'Girar la carta ' + definition().name"
-                title="Girar carta"
-                (click)="openInspect($event)"
-                (keydown.enter)="openInspect($event)"
-              >
-                ↻
-              </button>
-            </div>
-            <span class="text-[6px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[7px]">
-              Elemental
-            </span>
+            <button
+              type="button"
+              class="detail-btn shrink-0"
+              [attr.aria-label]="'Ver detalle de ' + definition().name"
+              title="Ver detalle"
+              (click)="openInspect($event)"
+              (keydown.enter)="openInspect($event)"
+            >
+              i
+            </button>
           </div>
 
           @if (card().actedThisTurn) {
@@ -265,35 +273,7 @@ export class ElementalCardComponent {
     }
   });
 
-  readonly abilityName = computed(
-    () => this.definition().active?.name ?? this.definition().passive?.name ?? 'Arcoíris',
-  );
-  readonly abilityText = computed(
-    () =>
-      this.definition().active?.text ??
-      this.definition().passive?.text ??
-      'Carta especial sin habilidad. Pura fuerza primordial.',
-  );
-
-  readonly cdLabel = computed(() => {
-    const card = this.card();
-    const active = this.definition().active;
-    if (!active) return 'Pasiva';
-    if (card.cooldownRemaining > 0) return `CD ${card.cooldownRemaining}`;
-    return 'Lista';
-  });
-
-  readonly cdClass = computed(() =>
-    this.cdLabel().startsWith('CD')
-      ? 'bg-amber-400/15 text-amber-300'
-      : 'bg-emerald-400/15 text-emerald-300',
-  );
-
-  readonly abilityHint = computed(() => {
-    const passive = this.definition().passive;
-    const active = this.definition().active;
-    return [passive?.text, active ? `${active.text} (CD 3)` : null].filter(Boolean).join(' ');
-  });
+  readonly art = computed(() => cardArtFor(this.definition().element));
 
   protected openInspect(event: Event): void {
     event.stopPropagation();

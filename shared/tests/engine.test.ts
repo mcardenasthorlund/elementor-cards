@@ -316,6 +316,23 @@ describe('cambio con daño retenido', () => {
     expect(result.events.some((event) => event.type === 'life' && event.amount === -1)).toBe(true);
   });
 
+  it('mantiene el hueco de la carta cambiada al entrar su reemplazo', () => {
+    const state = startedGame();
+    const playerId = state.activePlayer!;
+    const player = state.players[playerId];
+    const outgoing = player.field[1]!;
+    outgoing.currentHp = outgoing.maxHp;
+    const before = player.field.map((card) => card.instanceId);
+
+    const result = swapCards(state, playerId, [outgoing.instanceId]);
+    const after = result.state.players[playerId].field;
+
+    expect(after).toHaveLength(3);
+    expect(after[1]!.instanceId).not.toBe(outgoing.instanceId);
+    expect(after[0]!.instanceId).toBe(before[0]);
+    expect(after[2]!.instanceId).toBe(before[2]);
+  });
+
   it('empareja varias cartas en el orden de selección', () => {
     const first = makeCard({ playerId: 'P1', hp: 7 });
     first.currentHp = 5;

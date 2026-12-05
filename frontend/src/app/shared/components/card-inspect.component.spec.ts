@@ -31,6 +31,12 @@ describe('CardInspectComponent', () => {
     expect(scene.classList.contains('is-flipped')).toBe(false);
     expect(document.body.style.overflow).toBe('hidden');
 
+    const art = fixture.nativeElement.querySelector(
+      '.inspect-art img',
+    ) as HTMLImageElement | null;
+    expect(art).toBeTruthy();
+    expect(art?.getAttribute('src')).toBe('assets/cards/fuego.png');
+
     vi.advanceTimersByTime(180);
     fixture.detectChanges();
 

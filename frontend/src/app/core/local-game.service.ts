@@ -27,12 +27,14 @@ import {
   turnDurationForHp,
 } from '@shared/index';
 import type { DicePurpose } from '../shared/components/dice-roller.component';
+import { diceSettleMs } from '../shared/components/dice-timing';
 import { buildBattleFx, type BattleFx, type BattleFxKind } from './battle-fx';
+import { deathDuration, deathHitDelay } from './death-timing';
 import {
   buildDeathFx,
   buildHpFx,
   buildSpawnIds,
-  deathTargetIds,
+  deathHiddenIds,
   type DeathFx,
   type HpFx,
 } from './animation';
@@ -48,8 +50,6 @@ const FX_COMMIT_MS = 1000;
 const FX_CLEAR_MS = 1060;
 const FX_REDUCED_COMMIT_MS = 320;
 const FX_REDUCED_CLEAR_MS = 420;
-const DEATH_MS = 900;
-const DEATH_REDUCED_MS = 350;
 const HP_MS = 700;
 const HP_REDUCED_MS = 250;
 const SPAWN_MS = 500;
@@ -82,8 +82,10 @@ export class LocalGameService {
   private deathSeq = 0;
   private hpSeq = 0;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
+  private diceTimer: ReturnType<typeof setTimeout> | null = null;
   private commitTimer: ReturnType<typeof setTimeout> | null = null;
   private clearFxTimer: ReturnType<typeof setTimeout> | null = null;
+  private deathHitTimer: ReturnType<typeof setTimeout> | null = null;
   private postTimer: ReturnType<typeof setTimeout> | null = null;
   private spawnTimer: ReturnType<typeof setTimeout> | null = null;
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
@@ -91,6 +93,8 @@ export class LocalGameService {
   private turnRemainingMs = 0;
   private turnClockRunning = false;
   private pendingState: GameState | null = null;
+  private pendingDeathState: GameState | null = null;
+  private pendingFx: BattleFx | null = null;
   private pendingDeath: DeathFx | null = null;
   private pendingHp: HpFx[] = [];
   private pendingSpawn: ReadonlySet<string> = new Set();
@@ -195,8 +199,10 @@ export class LocalGameService {
     try {
       const result = action();
       this.lastEvents.set(result.events);
+      let hasDice = false;
       for (const event of result.events) {
         if (event.type === 'dice') {
+          hasDice = true;
           this.pushDice(event.value, event.purpose);
         }
       }
@@ -211,7 +217,7 @@ export class LocalGameService {
       const hpFx = buildHpFx(result.events, this.hpSeq + 1);
       if (hpFx.length > 0) this.hpSeq += hpFx.length;
       const spawn = buildSpawnIds(result.events);
-      const hidden = deathTargetIds(death);
+      const hidden = deathHiddenIds(death);
 
       const hasDamage = result.events.some((event) => event.type === 'damage');
       let battleFx: BattleFx | null = null;
@@ -220,47 +226,110 @@ export class LocalGameService {
         if (battleFx) this.fxSeq += 1;
       }
 
-      if (battleFx) {
-        this.fx.set(battleFx);
+      // Si el resultado trae un dado, la mesa no se resuelve hasta que la
+      // puntuación sea visible. Se bloquea el input y se pausa el reloj.
+      if (hasDice) {
         this.animating.set(true);
         this.pauseTurnClock();
         this.pendingState = result.state;
+        this.pendingFx = battleFx;
         this.pendingDeath = death;
         this.pendingHp = hpFx;
         this.pendingSpawn = spawn;
         this.pendingHidden = hidden;
 
-        const reduced = this.prefersReducedMotion();
-        const commitMs = reduced ? FX_REDUCED_COMMIT_MS : FX_COMMIT_MS;
-        const clearMs = reduced ? FX_REDUCED_CLEAR_MS : FX_CLEAR_MS;
-
-        this.commitTimer = setTimeout(() => {
-          this.commitBattleResult();
-          this.commitTimer = null;
-        }, commitMs);
-        this.clearFxTimer = setTimeout(() => {
-          this.fx.set(null);
-          this.clearFxTimer = null;
-        }, clearMs);
+        if (this.diceTimer) clearTimeout(this.diceTimer);
+        this.diceTimer = setTimeout(() => {
+          this.diceTimer = null;
+          this.resolveAfterDice();
+        }, diceSettleMs(this.prefersReducedMotion()));
         return;
       }
 
-      if (hidden.size > 0) this.hiddenIds.set(hidden);
-      this.state.set(result.state);
-
-      if (death) {
-        this.startDeathPhase(death, hpFx, spawn);
-      } else if (hpFx.length > 0) {
-        this.startHpPhase(hpFx, spawn);
-      } else {
-        if (spawn.size > 0) this.flashSpawn(spawn);
-        this.syncTurnClock();
-      }
+      this.applyResolution(result.state, battleFx, death, hpFx, spawn, hidden);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Acción no válida.';
       this.error.set(message);
       if (this.errorTimer) clearTimeout(this.errorTimer);
       this.errorTimer = setTimeout(() => this.error.set(null), 3200);
+    }
+  }
+
+  private resolveAfterDice(): void {
+    const nextState = this.pendingState;
+    const battleFx = this.pendingFx;
+    const death = this.pendingDeath;
+    const hpFx = this.pendingHp;
+    const spawn = this.pendingSpawn;
+    const hidden = this.pendingHidden;
+
+    this.pendingState = null;
+    this.pendingFx = null;
+    this.pendingDeath = null;
+    this.pendingHp = [];
+    this.pendingSpawn = new Set();
+    this.pendingHidden = new Set();
+
+    if (!nextState) {
+      this.animating.set(false);
+      this.syncTurnClock();
+      return;
+    }
+
+    // El dado ya aterrizó: se desbloquea para que el FX, si lo hay, vuelva a
+    // tomar el control de la animación.
+    this.animating.set(false);
+    this.applyResolution(nextState, battleFx, death, hpFx, spawn, hidden);
+  }
+
+  private applyResolution(
+    nextState: GameState,
+    battleFx: BattleFx | null,
+    death: DeathFx | null,
+    hpFx: HpFx[],
+    spawn: ReadonlySet<string>,
+    hidden: ReadonlySet<string>,
+  ): void {
+    if (battleFx) {
+      this.fx.set(battleFx);
+      this.animating.set(true);
+      this.pauseTurnClock();
+      this.pendingState = nextState;
+      this.pendingFx = null;
+      this.pendingDeath = death;
+      this.pendingHp = hpFx;
+      this.pendingSpawn = spawn;
+      this.pendingHidden = hidden;
+
+      const reduced = this.prefersReducedMotion();
+      const commitMs = reduced ? FX_REDUCED_COMMIT_MS : FX_COMMIT_MS;
+      const clearMs = reduced ? FX_REDUCED_CLEAR_MS : FX_CLEAR_MS;
+
+      this.commitTimer = setTimeout(() => {
+        this.commitBattleResult();
+        this.commitTimer = null;
+      }, commitMs);
+      this.clearFxTimer = setTimeout(() => {
+        this.fx.set(null);
+        this.clearFxTimer = null;
+      }, clearMs);
+      return;
+    }
+
+    if (death) {
+      // La mesa no se actualiza hasta que el rayo golpea la barra de vida.
+      this.startDeathPhase(death, hpFx, spawn, nextState);
+      return;
+    }
+
+    if (hidden.size > 0) this.hiddenIds.set(hidden);
+    this.state.set(nextState);
+
+    if (hpFx.length > 0) {
+      this.startHpPhase(hpFx, spawn);
+    } else {
+      if (spawn.size > 0) this.flashSpawn(spawn);
+      this.syncTurnClock();
     }
   }
 
@@ -272,17 +341,21 @@ export class LocalGameService {
     const hidden = this.pendingHidden;
 
     this.pendingState = null;
+    this.pendingFx = null;
     this.pendingDeath = null;
     this.pendingHp = [];
     this.pendingSpawn = new Set();
     this.pendingHidden = new Set();
 
+    if (death) {
+      this.startDeathPhase(death, hpFx, spawn, state);
+      return;
+    }
+
     if (hidden.size > 0) this.hiddenIds.set(hidden);
     if (state) this.state.set(state);
 
-    if (death) {
-      this.startDeathPhase(death, hpFx, spawn);
-    } else if (hpFx.length > 0) {
+    if (hpFx.length > 0) {
       this.startHpPhase(hpFx, spawn);
     } else {
       this.animating.set(false);
@@ -295,18 +368,32 @@ export class LocalGameService {
     death: DeathFx,
     hpFx: HpFx[],
     spawn: ReadonlySet<string>,
+    nextState: GameState | null,
   ): void {
     this.pauseTurnClock();
-    const hidden = this.hiddenIds();
+    const hidden = deathHiddenIds(death);
     const visibleSpawn = new Set([...spawn].filter((id) => !hidden.has(id)));
     const postSpawn = new Set([...spawn].filter((id) => hidden.has(id)));
-    if (visibleSpawn.size > 0) this.flashSpawn(visibleSpawn);
 
+    // Oculta la carta que muere/sale y su reemplazo mientras dura el efecto.
+    if (hidden.size > 0) this.hiddenIds.set(hidden);
+    this.pendingDeathState = nextState;
     this.deathFx.set(death);
     if (hpFx.length > 0) this.hpFx.set(hpFx);
     this.animating.set(true);
+
     const reduced = this.prefersReducedMotion();
-    const duration = reduced ? DEATH_REDUCED_MS : DEATH_MS;
+    const duration = deathDuration(reduced);
+    const hitDelay = deathHitDelay(reduced);
+
+    this.deathHitTimer = setTimeout(() => {
+      this.deathHitTimer = null;
+      // Impacto del rayo: baja la vida y actualiza la mesa.
+      const pending = this.pendingDeathState;
+      this.pendingDeathState = null;
+      if (pending) this.state.set(pending);
+      if (visibleSpawn.size > 0) this.flashSpawn(visibleSpawn);
+    }, hitDelay);
 
     this.postTimer = setTimeout(() => {
       this.finishPostFx(postSpawn);
@@ -333,6 +420,7 @@ export class LocalGameService {
     this.hpFx.set([]);
     this.hiddenIds.set(new Set());
     this.animating.set(false);
+    this.pendingDeathState = null;
     if (spawn.size > 0) this.flashSpawn(spawn);
     this.syncTurnClock();
   }
@@ -447,20 +535,26 @@ export class LocalGameService {
 
   private cancelAnimation(): void {
     for (const timer of [
+      this.diceTimer,
       this.commitTimer,
       this.clearFxTimer,
+      this.deathHitTimer,
       this.postTimer,
       this.spawnTimer,
       this.errorTimer,
     ]) {
       if (timer) clearTimeout(timer);
     }
+    this.diceTimer = null;
     this.commitTimer = null;
     this.clearFxTimer = null;
+    this.deathHitTimer = null;
     this.postTimer = null;
     this.spawnTimer = null;
     this.errorTimer = null;
     this.pendingState = null;
+    this.pendingDeathState = null;
+    this.pendingFx = null;
     this.pendingDeath = null;
     this.pendingHp = [];
     this.pendingSpawn = new Set();

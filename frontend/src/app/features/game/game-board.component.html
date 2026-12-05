@@ -56,7 +56,7 @@
         </div>
       </header>
 
-      <div class="mt-2 grid gap-2">
+      <div class="mt-2 grid min-w-0 gap-2">
         <app-player-panel
           [player]="s.players.P2"
           [isCurrent]="s.activePlayer === 'P2'"
@@ -80,225 +80,93 @@
           (hoverCard)="onHoverCard('P2', $event)"
         />
 
-        <section class="glass rounded-2xl px-3 py-3">
-          @if (animating()) {
-            <div class="fade-in py-3 text-center">
-              <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Impacto</div>
-              <p class="mt-1 text-sm font-black text-white">Resolviendo acción…</p>
-              <p class="mt-1 text-[10px] text-slate-500">La mesa se actualizará al terminar la animación.</p>
+        <section class="glass min-w-0 overflow-x-clip rounded-2xl px-2 py-2 sm:px-3 sm:py-3">
+          <div class="flex flex-nowrap items-center gap-1.5 sm:gap-3">
+            <div class="shrink-0">
+              <app-turn-timer
+                [deadline]="turnDeadline()"
+                [durationMs]="turnDurationMs()"
+                [suddenDeath]="suddenDeath()"
+                [active]="s.phase === 'PLAY'"
+              />
             </div>
-          } @else if (s.phase === 'INITIATIVE_TIE') {
-            <div class="fade-in text-center">
-              <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">
-                Empate de Valoración
-              </div>
-              <div class="mt-2 flex items-center justify-center gap-4 text-sm">
-                <div>
-                  <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ s.players.P1.name }}</div>
-                  <div class="text-xl font-black text-white">{{ s.valSums?.P1 }}</div>
-                </div>
-                <div class="text-xs font-black text-slate-600">VS</div>
-                <div>
-                  <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ s.players.P2.name }}</div>
-                  <div class="text-xl font-black text-white">{{ s.valSums?.P2 }}</div>
-                </div>
-              </div>
-              <p class="mx-auto mt-2 max-w-xs text-[11px] leading-snug text-slate-400">
-                Un d6 decide quién empieza: par para {{ s.players.P1.name }}, impar para
-                {{ s.players.P2.name }}.
-              </p>
-              <button
-                type="button"
-                class="mt-3 rounded-xl bg-amber-300 px-5 py-2.5 text-xs font-black text-slate-950 transition hover:bg-amber-200 active:scale-[0.98]"
-                (click)="rollInitiative()"
-              >
-                Lanzar dado de iniciativa
-              </button>
-            </div>
-          } @else {
-            @if (prompt(); as p) {
-              @if (p.kind === 'rollAttack') {
-                <div class="fade-in text-center">
-                  <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Ataque declarado</div>
-                  <p class="mt-1 text-[11px] text-slate-400">{{ playerName(p.playerId) }}, lanza el d6 de ataque.</p>
-                  <button
-                    type="button"
-                    class="mt-2 rounded-xl bg-cyan-300 px-6 py-2.5 text-xs font-black text-slate-950 transition hover:bg-cyan-200 active:scale-[0.98]"
-                    (click)="rollCurrent()"
-                  >
-                    Lanzar dado de ataque
-                  </button>
-                </div>
-              } @else if (p.kind === 'rollCounter') {
-                <div class="fade-in text-center">
-                  <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-300">La carta sobrevive</div>
-                  <p class="mt-1 text-[11px] text-slate-400">
-                    {{ playerName(p.playerId) }}, lanza el d6 de contraataque. Con 4, 5 o 6 se aplica el CA.
-                  </p>
-                  <button
-                    type="button"
-                    class="mt-2 rounded-xl bg-violet-300 px-6 py-2.5 text-xs font-black text-slate-950 transition hover:bg-violet-200 active:scale-[0.98]"
-                    (click)="rollCurrent()"
-                  >
-                    Lanzar contraataque
-                  </button>
-                </div>
-              } @else if (p.kind === 'rollReroll') {
-                <div class="fade-in text-center">
-                  <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-sky-300">Torbellino</div>
-                  <p class="mt-1 text-[11px] text-slate-400">
-                    {{ playerName(p.playerId) }}, repite el dado de ataque.
-                  </p>
-                  <button
-                    type="button"
-                    class="mt-2 rounded-xl bg-sky-300 px-6 py-2.5 text-xs font-black text-slate-950 transition hover:bg-sky-200 active:scale-[0.98]"
-                    (click)="rollCurrent()"
-                  >
-                    Repetir dado
-                  </button>
-                </div>
+
+            <div class="flex min-w-0 flex-1 items-center justify-center">
+              @if (diceValue() !== null) {
+                <app-dice-roller
+                  [value]="diceValue()"
+                  [purpose]="dicePurpose()"
+                  [seq]="diceSeq()"
+                />
               } @else {
-                <div class="fade-in rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-[9px] font-bold uppercase tracking-[0.2em] text-violet-300">
-                      Defensa · {{ playerName(p.playerId) }}
-                    </span>
-                    <span class="rounded-full bg-white/5 px-2 py-0.5 text-[9px] font-bold text-slate-400">
-                      CD 3
-                    </span>
-                  </div>
-                  <div class="mt-1 text-sm font-black text-white">{{ promptCardName(p) }}</div>
-                  <div class="text-[11px] font-bold text-cyan-200">{{ promptAbilityName(p) }}</div>
-                  <p class="mt-1 text-[11px] leading-snug text-slate-400">{{ promptAbilityText(p) }}</p>
-                  <div class="mt-2 flex gap-2">
-                    <button
-                      type="button"
-                      class="flex-1 rounded-lg bg-emerald-300 px-3 py-2 text-[11px] font-black text-slate-950 transition hover:bg-emerald-200"
-                      (click)="respond(true)"
-                    >
-                      Activar defensa
-                    </button>
-                    <button
-                      type="button"
-                      class="flex-1 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
-                      (click)="respond(false)"
-                    >
-                      No usar
-                    </button>
-                  </div>
-                </div>
+                <span class="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                  {{ barCenter() }}
+                </span>
               }
-            } @else if (swapMode()) {
-              <div class="fade-in text-center">
-                <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">Cambio de cartas</div>
-                <p class="mt-1 text-xs text-slate-300">
-                  Selecciona 1-3 cartas de tu mesa. Conservan su daño y la que entra recibe la penalización.
-                </p>
-                <p class="mt-1 text-[10px] text-slate-500">Seleccionadas: {{ selectedSwap().size }}/3</p>
-                <div class="mt-2 flex justify-center gap-2">
+            </div>
+
+            <div class="flex shrink-0 items-center justify-end gap-1 whitespace-nowrap">
+              @if (!animating()) {
+                @if (s.phase === 'INITIATIVE_TIE') {
+                  <button type="button" class="bar-action bar-action--amber" (click)="rollInitiative()">
+                    <span class="hidden sm:inline">Lanzar iniciativa</span>
+                    <span class="sm:hidden">Iniciativa</span>
+                  </button>
+                } @else if (prompt(); as p) {
+                  @if (p.kind === 'rollAttack') {
+                    <button type="button" class="bar-action bar-action--cyan" (click)="rollCurrent()">
+                      <span class="hidden sm:inline">Lanzar ataque</span>
+                      <span class="sm:hidden">Lanzar</span>
+                    </button>
+                  } @else if (p.kind === 'rollCounter') {
+                    <button type="button" class="bar-action bar-action--violet" (click)="rollCurrent()">
+                      Contraatacar
+                    </button>
+                  } @else if (p.kind === 'rollReroll') {
+                    <button type="button" class="bar-action bar-action--sky" (click)="rollCurrent()">
+                      Repetir
+                    </button>
+                  } @else {
+                    <button type="button" class="bar-action bar-action--emerald" (click)="respond(true)">
+                      <span class="hidden sm:inline">Activar defensa</span>
+                      <span class="sm:hidden">Defensa</span>
+                    </button>
+                    <button type="button" class="bar-action" (click)="respond(false)">No usar</button>
+                  }
+                } @else if (swapMode()) {
                   <button
                     type="button"
-                    class="rounded-xl bg-amber-300 px-5 py-2.5 text-xs font-black text-slate-950 transition hover:bg-amber-200 disabled:opacity-40"
+                    class="bar-action bar-action--amber"
                     [disabled]="selectedSwap().size === 0 || selectedSwap().size > 3"
                     (click)="confirmSwap()"
                   >
-                    Confirmar cambio
+                    <span class="hidden sm:inline">Confirmar cambio</span>
+                    <span class="sm:hidden">Confirmar</span>
                   </button>
-                  <button
-                    type="button"
-                    class="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-slate-300"
-                    (click)="cancelSwap()"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </div>
-            } @else if (selectedAttacker(); as atk) {
-              <div class="fade-in text-center">
-                <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Atacante seleccionado</div>
-                <div class="mt-1 text-sm font-black text-white">{{ cardName(atk) }}</div>
-                @if (selectedTarget(); as target) {
-                  <p class="mt-1 text-[11px] text-rose-200">
-                    Objetivo: <b>{{ cardName(target) }}</b>
-                  </p>
-                  <p class="mt-1 text-[10px] text-slate-500">
-                    La flecha marca a quién vas a atacar. Confirmá cuando estés seguro.
-                  </p>
-                  <div class="mt-2 flex flex-wrap justify-center gap-2">
-                    <button
-                      type="button"
-                      class="rounded-xl bg-rose-300 px-5 py-2.5 text-xs font-black text-slate-950 transition hover:bg-rose-200"
-                      (click)="confirmAttack()"
-                    >
-                      Confirmar ataque
+                  <button type="button" class="bar-action" (click)="cancelSwap()">Cancelar</button>
+                } @else if (selectedAttacker()) {
+                  @if (selectedTarget()) {
+                    <button type="button" class="bar-action bar-action--rose" (click)="confirmAttack()">
+                      <span class="hidden sm:inline">Confirmar ataque</span>
+                      <span class="sm:hidden">Confirmar</span>
                     </button>
-                    <button
-                      type="button"
-                      class="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-slate-300"
-                      (click)="cancelAttack()"
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                } @else {
-                  <p class="mt-1 text-[11px] text-slate-400">
-                    Toca una carta rival para elegir el objetivo. Las cartas con mira son válidas.
-                  </p>
-                  <button
-                    type="button"
-                    class="mt-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-[11px] font-bold text-slate-300"
-                    (click)="cancelAttack()"
-                  >
-                    Cancelar
+                  }
+                  <button type="button" class="bar-action" (click)="cancelAttack()">Cancelar</button>
+                } @else if (s.phase === 'PLAY') {
+                  <button type="button" class="bar-action bar-action--amber" (click)="toggleSwapMode()">
+                    <span class="hidden sm:inline">Cambiar cartas</span>
+                    <span class="sm:hidden">Cambiar</span>
                   </button>
                 }
-              </div>
-            } @else if (s.phase === 'PLAY') {
-              <div class="fade-in text-center">
-                <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">
-                  {{ s.activePlayer ? playerName(s.activePlayer) : '' }}
-                </div>
-                <p class="mt-1 text-xs text-slate-300">
-                  Elige una carta para atacar o cambia cartas de tu mesa.
-                </p>
-                <div class="mt-2 flex flex-wrap justify-center gap-2">
-                  <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[10px] font-bold text-slate-300">
-                    Toca una carta para atacar
-                  </span>
-                  <button
-                    type="button"
-                    class="rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1.5 text-[10px] font-bold text-amber-200 transition hover:bg-amber-400/20"
-                    (click)="toggleSwapMode()"
-                  >
-                    Cambiar cartas
-                  </button>
-                </div>
-                <p class="mt-1 text-[10px] text-slate-500">
-                  Una carta ataca una vez por turno. Al atacar queda agotada durante el turno rival y tu siguiente turno.
-                </p>
-              </div>
-            } @else {
-              <div class="text-center">
-                <p class="text-xs text-slate-400">Resolviendo la partida…</p>
-              </div>
-            }
-          }
-
-          <div class="mt-3 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-            <app-turn-timer
-              [deadline]="turnDeadline()"
-              [durationMs]="turnDurationMs()"
-              [suddenDeath]="suddenDeath()"
-              [active]="s.phase === 'PLAY'"
-            />
-            @if (diceValue() !== null) {
-              <app-dice-roller
-                [value]="diceValue()"
-                [purpose]="dicePurpose()"
-                [seq]="diceSeq()"
-              />
-            }
+              }
+            </div>
           </div>
+
+          @if (barDetail()) {
+            <p class="mt-1 line-clamp-1 w-full min-w-0 break-words px-1 text-center text-[10px] leading-tight text-slate-500">
+              {{ barDetail() }}
+            </p>
+          }
         </section>
 
         <app-player-panel

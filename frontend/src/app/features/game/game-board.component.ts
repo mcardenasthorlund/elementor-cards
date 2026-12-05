@@ -110,6 +110,78 @@ export class GameBoardComponent {
   );
   readonly diceSeq = computed(() => this.dice()?.seq ?? 0);
 
+  /** Texto corto que ocupa el centro de la barra cuando no hay dado. */
+  readonly barCenter = computed(() => {
+    const state = this.state();
+    if (!state) return '';
+    if (this.animating()) {
+      return this.battleFx() ? 'Resolviendo acción…' : 'Lanzando dado…';
+    }
+    if (state.phase === 'INITIATIVE_TIE') return 'Desempate';
+    const prompt = this.prompt();
+    if (prompt) {
+      switch (prompt.kind) {
+        case 'rollAttack':
+          return 'Ataque declarado';
+        case 'rollCounter':
+          return 'Contraataque';
+        case 'rollReroll':
+          return 'Torbellino';
+        default:
+          return 'Defensa';
+      }
+    }
+    if (this.swapMode()) return `Cambio de cartas · ${this.selectedSwap().size}/3`;
+    const attacker = this.selectedAttacker();
+    if (attacker) {
+      const target = this.selectedTarget();
+      return target
+        ? `${attacker.definition.name} → ${target.definition.name}`
+        : `Atacante: ${attacker.definition.name}`;
+    }
+    if (state.phase === 'PLAY') {
+      return state.activePlayer ? `Turno de ${this.playerName(state.activePlayer)}` : 'Turno';
+    }
+    return 'Resolviendo…';
+  });
+
+  /** Línea corta de ayuda debajo de la barra. */
+  readonly barDetail = computed(() => {
+    const state = this.state();
+    if (!state) return '';
+    if (this.animating()) return 'La mesa se actualizará al terminar la animación.';
+    if (state.phase === 'INITIATIVE_TIE') {
+      const p1 = state.valSums?.P1 ?? 0;
+      const p2 = state.valSums?.P2 ?? 0;
+      return `Empate ${p1}-${p2}. Un d6 decide: par ${this.playerName('P1')}, impar ${this.playerName('P2')}.`;
+    }
+    const prompt = this.prompt();
+    if (prompt) {
+      switch (prompt.kind) {
+        case 'rollAttack':
+          return `${this.playerName(prompt.playerId)}: lanza el d6 de ataque.`;
+        case 'rollCounter':
+          return 'Con 4, 5 o 6 se aplica el contraataque.';
+        case 'rollReroll':
+          return `${this.playerName(prompt.playerId)} repite el dado de ataque.`;
+        default:
+          return `${this.promptAbilityName(prompt)} · ${this.promptAbilityText(prompt)}`;
+      }
+    }
+    if (this.swapMode()) {
+      return 'Selecciona 1-3 cartas; conservan su daño y la entrante recibe la penalización.';
+    }
+    if (this.selectedAttacker()) {
+      return this.selectedTarget()
+        ? 'La flecha marca a quién vas a atacar.'
+        : 'Toca una carta rival para elegir el objetivo.';
+    }
+    if (state.phase === 'PLAY') {
+      return 'Elige una carta para atacar o cambia cartas de tu mesa. Una carta ataca una vez por turno.';
+    }
+    return '';
+  });
+
   readonly selectedAttacker = computed<CardInstance | null>(() => {
     const state = this.state();
     const selectedId = this.selectedAttackerId();

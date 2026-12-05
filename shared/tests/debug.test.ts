@@ -46,6 +46,19 @@ describe('herramientas de superadmin', () => {
     expect(result.state.players.P1.field.length + result.state.players.P1.deck.length).toBe(20);
   });
 
+  it('coloca el reemplazo en el hueco de la carta eliminada', () => {
+    const state = startedGame();
+    const victim = state.players.P1.field[1]!;
+    const beforeIds = state.players.P1.field.map((card) => card.instanceId);
+    const result = debugKillCard(state, 'P1', victim.instanceId);
+    const replacement = result.events.find((event) => event.type === 'replace');
+    if (replacement?.type !== 'replace') throw new Error('No hubo reemplazo');
+
+    expect(result.state.players.P1.field[1]!.instanceId).toBe(replacement.instanceId);
+    expect(result.state.players.P1.field[0]!.instanceId).toBe(beforeIds[0]);
+    expect(result.state.players.P1.field[2]!.instanceId).toBe(beforeIds[2]);
+  });
+
   it('coloca el Prisma Arcoíris al instante manteniendo 20 cartas', () => {
     const state = startedGame();
     const target = state.players.P1.field[1]!;

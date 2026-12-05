@@ -30,7 +30,7 @@ describe('DeathFxComponent', () => {
     document.body.innerHTML = '';
   });
 
-  it('muestra la cara, la explosión, el -N y el -1 de vida', () => {
+  it('parte la carta, explota y lanza el rayo con un -1 gigante', () => {
     vi.useFakeTimers();
     const card = createGame({ seed: 7 }).players.P1.field[0]!;
     const target = document.createElement('div');
@@ -39,7 +39,10 @@ describe('DeathFxComponent', () => {
     const panel = document.createElement('div');
     panel.setAttribute('data-player-panel', 'P1');
     panel.getBoundingClientRect = () => rect(50, 50);
-    document.body.append(target, panel);
+    const hp = document.createElement('div');
+    hp.setAttribute('data-player-hp', 'P1');
+    hp.getBoundingClientRect = () => rect(180, 40);
+    document.body.append(target, panel, hp);
 
     const death: DeathFx = {
       id: 1,
@@ -49,6 +52,7 @@ describe('DeathFxComponent', () => {
         {
           instanceId: card.instanceId,
           card: { ...card, currentHp: 0 },
+          anchorInstanceId: 'replacement',
           targetInstanceId: 'replacement',
           amount: 5,
           mode: 'penalty',
@@ -64,11 +68,18 @@ describe('DeathFxComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.death-ghost')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelectorAll('.death-ghost__half'),
+    ).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('.death-ghost__burst')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.death-bolt')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.death-fx__life')).toBeTruthy();
+
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain(card.definition.name);
     expect(text).toContain('¡Destruida!');
     expect(text).toContain('-5');
-    expect(text).toContain('-1 vida');
+    expect(text).toContain('-1');
   });
 
   it('no renderiza nada sin muerte', () => {

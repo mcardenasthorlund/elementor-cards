@@ -1,0 +1,102 @@
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createGame } from '@shared/index';
+import type { CardInstance } from '@shared/models/card.model';
+import { ElementalCardComponent } from './elemental-card.component';
+
+function sampleCard(): CardInstance {
+  return createGame({ seed: 41 }).players.P1.field[0]!;
+}
+
+describe('ElementalCardComponent', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ElementalCardComponent],
+    }).compileComponents();
+  });
+
+  it('muestra el sprite y los datos de vida, ataque y CA', () => {
+    const fixture = TestBed.createComponent(ElementalCardComponent);
+    fixture.componentRef.setInput('card', sampleCard());
+    fixture.detectChanges();
+
+    const art = fixture.nativeElement.querySelector(
+      '.card-art img',
+    ) as HTMLImageElement | null;
+    expect(art).toBeTruthy();
+    expect(art?.getAttribute('src')).toBe('assets/cards/fuego.png');
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('VID');
+    expect(text).toContain('ATQ');
+    expect(text).toContain('CA');
+    expect(text).toContain('VAL');
+  });
+
+  it('solo muestra iconos de habilidad cuando existen', () => {
+    const card = sampleCard();
+    card.definition.passive = {
+      name: 'Pasiva X',
+      text: 'Texto pasivo',
+      timing: 'passive',
+      cooldown: 0,
+      effects: [],
+    };
+    card.definition.active = {
+      name: 'Activa Y',
+      text: 'Texto activo',
+      timing: 'active',
+      cooldown: 3,
+      effects: [],
+    };
+    card.cooldownRemaining = 2;
+
+    const fixture = TestBed.createComponent(ElementalCardComponent);
+    fixture.componentRef.setInput('card', card);
+    fixture.detectChanges();
+
+    const passive = fixture.nativeElement.querySelector(
+      '.ability-icon--passive',
+    ) as HTMLElement | null;
+    const active = fixture.nativeElement.querySelector(
+      '.ability-icon--active',
+    ) as HTMLElement | null;
+    expect(passive).toBeTruthy();
+    expect(active).toBeTruthy();
+    expect(passive?.getAttribute('title')).toContain('Pasiva X');
+    expect(active?.getAttribute('title')).toContain('Activa Y');
+    expect(active?.getAttribute('title')).toContain('CD 2');
+    expect(fixture.nativeElement.querySelector('.ability-icon__dot')).toBeTruthy();
+    // El nombre de la habilidad ya no se pinta como texto en la carta.
+    expect(fixture.nativeElement.textContent).not.toContain('Pasiva X');
+    expect(fixture.nativeElement.textContent).not.toContain('Activa Y');
+
+    card.definition.passive = null;
+    card.definition.active = null;
+    fixture.componentRef.setInput('card', { ...card });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.ability-icon--passive')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.ability-icon--active')).toBeNull();
+  });
+
+  it('abre el detalle solo desde el botón del pie', () => {
+    const card = sampleCard();
+    const fixture = TestBed.createComponent(ElementalCardComponent);
+    fixture.componentRef.setInput('card', card);
+    fixture.detectChanges();
+
+    const inspected = vi.fn();
+    const clicked = vi.fn();
+    fixture.componentInstance.inspect.subscribe(inspected);
+    fixture.componentInstance.cardClick.subscribe(clicked);
+
+    const detail = fixture.nativeElement.querySelector('.detail-btn') as HTMLButtonElement;
+    expect(detail).toBeTruthy();
+    detail.click();
+
+    expect(inspected).toHaveBeenCalledTimes(1);
+    expect(inspected.mock.calls[0]?.[0]).toBe(card);
+    expect(clicked).not.toHaveBeenCalled();
+  });
+});

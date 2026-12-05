@@ -4,7 +4,7 @@ import {
   buildDeathFx,
   buildHpFx,
   buildSpawnIds,
-  deathTargetIds,
+  deathHiddenIds,
 } from './animation';
 
 function sampleCard(): CardInstance {
@@ -46,13 +46,16 @@ describe('animación de cambio y muerte', () => {
     expect(death).toBeTruthy();
     expect(death?.cards[0]).toMatchObject({
       instanceId: card.instanceId,
+      anchorInstanceId: card.instanceId,
       targetInstanceId: 'replacement',
       mode: 'battle',
       amount: 0,
     });
     expect(death?.cards[0]?.card.currentHp).toBe(0);
     expect(death?.lifeLoss).toBe(1);
-    expect(deathTargetIds(death)).toEqual(new Set(['replacement']));
+    expect(deathHiddenIds(death)).toEqual(
+      new Set([card.instanceId, 'replacement']),
+    );
   });
 
   it('usa la vista previa de la entrante cuando muere por penalización', () => {
@@ -71,6 +74,7 @@ describe('animación de cambio y muerte', () => {
     const death = buildDeathFx({ P1: [], P2: [] }, [event], 6);
     expect(death?.cards[0]).toMatchObject({
       instanceId: card.instanceId,
+      anchorInstanceId: 'out',
       targetInstanceId: 'free',
       mode: 'penalty',
       amount: 6,

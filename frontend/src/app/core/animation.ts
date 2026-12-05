@@ -11,6 +11,8 @@ export interface HpFx {
 export interface DeathFxCard {
   instanceId: string;
   card: CardInstance;
+  /** Carta que ocupa el hueco en el DOM y sirve de ancla para la animación. */
+  anchorInstanceId: string | null;
   targetInstanceId: string | null;
   amount: number;
   mode: 'battle' | 'penalty';
@@ -45,6 +47,7 @@ export function buildDeathFx(
       cards.push({
         instanceId: event.instanceId,
         card: { ...card, currentHp: 0 },
+        anchorInstanceId: event.instanceId,
         targetInstanceId: event.replacementInstanceId ?? null,
         amount: 0,
         mode: 'battle',
@@ -56,6 +59,7 @@ export function buildDeathFx(
       cards.push({
         instanceId: event.incoming.instanceId,
         card: { ...event.incoming, currentHp: 0 },
+        anchorInstanceId: event.outgoingInstanceId,
         targetInstanceId: event.replacementInstanceId ?? null,
         amount: event.amount,
         mode: 'penalty',
@@ -112,10 +116,15 @@ export function buildSpawnIds(events: GameEvent[]): Set<string> {
   return ids;
 }
 
-export function deathTargetIds(death: DeathFx | null): Set<string> {
+/**
+ * IDs que deben permanecer ocultos durante la animación de muerte: la carta
+ * que sale (o muere) y la que la reemplaza en el mismo hueco.
+ */
+export function deathHiddenIds(death: DeathFx | null): Set<string> {
   const ids = new Set<string>();
   if (!death) return ids;
   for (const card of death.cards) {
+    if (card.anchorInstanceId) ids.add(card.anchorInstanceId);
     if (card.targetInstanceId) ids.add(card.targetInstanceId);
   }
   return ids;

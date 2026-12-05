@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import { damageForCard } from '@shared/index';
+import { cardArtFor } from '../../core/card-art';
 import { themeFor } from '../../core/element-theme';
 import { ElementIconComponent } from './element-icon.component';
 
@@ -69,7 +70,18 @@ import { ElementIconComponent } from './element-icon.component';
 
                     <h2 class="mt-4 text-3xl font-black leading-[0.95] text-white">{{ def.name }}</h2>
 
-                    <div class="mt-5 grid grid-cols-3 gap-2">
+                    <div
+                      class="inspect-art mt-3 flex h-36 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-slate-950/40 sm:h-44"
+                    >
+                      <img
+                        class="h-full w-full object-contain"
+                        [src]="art()"
+                        [alt]="def.name"
+                        draggable="false"
+                      />
+                    </div>
+
+                    <div class="mt-3 grid grid-cols-3 gap-2">
                       <div class="rounded-2xl border border-white/10 bg-slate-950/45 px-3 py-2">
                         <div class="text-[9px] font-bold uppercase tracking-widest text-slate-400">VID</div>
                         <div class="text-2xl font-black text-white">
@@ -228,6 +240,11 @@ export class CardInspectComponent {
   readonly theme = computed(() => {
     const definition = this.definition();
     return definition ? themeFor(definition.element) : null;
+  });
+
+  readonly art = computed(() => {
+    const definition = this.definition();
+    return definition ? cardArtFor(definition.element) : '';
   });
 
   readonly effectiveAtk = computed(() => {

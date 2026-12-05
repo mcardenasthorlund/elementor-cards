@@ -279,6 +279,22 @@ export function swapCards(input: GameState, playerId: PlayerId, instanceIds: str
     lostHp: Math.max(0, card.maxHp - card.currentHp),
   }));
   const incomingIds: string[] = [];
+  // Conserva el hueco de cada carta saliente para colocar ahí su reemplazo.
+  const originalField = [...player.field];
+  const slotCards = new Map<string, CardInstance>();
+
+  const rebuildField = (): CardInstance[] => {
+    const next: CardInstance[] = [];
+    for (const card of originalField) {
+      if (ids.has(card.instanceId)) {
+        const replacement = slotCards.get(card.instanceId);
+        if (replacement) next.push(replacement);
+      } else {
+        next.push(card);
+      }
+    }
+    return next;
+  };
 
   player.field = player.field.filter((card) => !ids.has(card.instanceId));
   returnCardsToDeck(state, player, outgoing, true);
@@ -320,13 +336,14 @@ export function swapCards(input: GameState, playerId: PlayerId, instanceIds: str
       );
 
       if (applyGameOverIfNeeded(state, events)) {
+        player.field = rebuildField();
         return { state, events };
       }
 
       const freeReplacement = drawOne(player);
       if (freeReplacement) {
         resetCardForField(freeReplacement, state.turnNumber);
-        player.field.push(freeReplacement);
+        slotCards.set(outgoingCard.instanceId, freeReplacement);
         incomingIds.push(freeReplacement.instanceId);
         penalty.replacementInstanceId = freeReplacement.instanceId;
         appendLog(
@@ -343,7 +360,7 @@ export function swapCards(input: GameState, playerId: PlayerId, instanceIds: str
 
     replacement.currentHp = hpAfter;
     resetCardForField(replacement, state.turnNumber);
-    player.field.push(replacement);
+    slotCards.set(outgoingCard.instanceId, replacement);
     incomingIds.push(replacement.instanceId);
 
     if (lostHp > 0) {
@@ -365,6 +382,8 @@ export function swapCards(input: GameState, playerId: PlayerId, instanceIds: str
       );
     }
   }
+
+  player.field = rebuildField();
 
   events.push({
     type: 'swap',
@@ -461,7 +480,8 @@ export function handleCardDeath(
   const replacement = drawOne(player);
   if (replacement) {
     resetCardForField(replacement, state.turnNumber);
-    player.field.push(replacement);
+    // La nueva carta ocupa el hueco de la eliminada en vez de ir al final.
+    player.field.splice(index >= 0 ? index : player.field.length, 0, replacement);
     deathEvent.replacementInstanceId = replacement.instanceId;
     events.push({
       type: 'replace',

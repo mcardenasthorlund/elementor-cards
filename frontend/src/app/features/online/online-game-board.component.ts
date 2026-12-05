@@ -119,6 +119,93 @@ export class OnlineGameBoardComponent {
   readonly viewerId = computed(() => this.view()?.viewerId ?? null);
   readonly pending = computed(() => Boolean(this.view()?.pendingAttack));
 
+  /** Texto corto que ocupa el centro de la barra cuando no hay dado. */
+  readonly barCenter = computed(() => {
+    if (this.animating()) {
+      return this.fx() ? 'Resolviendo acción…' : 'Lanzando dado…';
+    }
+    const view = this.view();
+    if (!view) return '';
+    if (view.phase === 'INITIATIVE_TIE') return 'Desempate';
+    const prompt = this.prompt();
+    if (prompt) {
+      if (!this.promptForMe()) return `Esperando a ${this.playerName(prompt.playerId)}…`;
+      switch (prompt.kind) {
+        case 'rollAttack':
+          return 'Ataque declarado';
+        case 'rollCounter':
+          return 'Contraataque';
+        case 'rollReroll':
+          return 'Torbellino';
+        default:
+          return 'Defensa';
+      }
+    }
+    if (this.swapMode()) return `Cambio de cartas · ${this.selectedSwap().size}/3`;
+    if (this.isMyTurn()) {
+      const attacker = this.selectedAttacker();
+      if (attacker) {
+        const target = this.selectedTarget();
+        return target
+          ? `${attacker.definition.name} → ${target.definition.name}`
+          : `Atacante: ${attacker.definition.name}`;
+      }
+      return 'Tu turno';
+    }
+    const intent = this.rivalIntentView();
+    if (intent?.type === 'swap') return 'El rival cambia cartas';
+    if (intent?.type === 'attack') {
+      return intent.target ? 'El rival apunta a tu carta' : 'El rival elige atacante';
+    }
+    if (view.activePlayer) return `Turno de ${this.playerName(view.activePlayer)}`;
+    return 'Resolviendo…';
+  });
+
+  /** Línea corta de ayuda debajo de la barra. */
+  readonly barDetail = computed(() => {
+    const view = this.view();
+    if (!view) return '';
+    if (this.animating()) return 'La mesa se actualizará al terminar la animación.';
+    if (view.phase === 'INITIATIVE_TIE') return 'El servidor está lanzando el dado de iniciativa.';
+    const prompt = this.prompt();
+    if (prompt) {
+      if (!this.promptForMe()) return 'El resultado llegará automáticamente.';
+      switch (prompt.kind) {
+        case 'rollAttack':
+          return 'Lanza el d6 de ataque. El servidor calculará el resultado.';
+        case 'rollCounter':
+          return 'Con 4, 5 o 6 se aplica el contraataque.';
+        case 'rollReroll':
+          return 'Repite el dado de ataque.';
+        default:
+          return `${this.promptAbilityName(prompt)} · ${this.promptAbilityText(prompt)}`;
+      }
+    }
+    if (this.swapMode()) {
+      return 'Selecciona 1-3 cartas; conservan su daño y la entrante recibe la penalización.';
+    }
+    if (this.isMyTurn()) {
+      if (this.selectedAttacker()) {
+        return this.selectedTarget()
+          ? 'La flecha marca a quién vas a atacar.'
+          : 'Toca una carta rival para elegir el objetivo.';
+      }
+      return 'Selecciona una carta para atacar o cambia cartas de tu mesa.';
+    }
+    const intent = this.rivalIntentView();
+    if (intent?.type === 'swap') {
+      const count = intent.cards.length;
+      return `Va a cambiar ${count} carta${count === 1 ? '' : 's'}.`;
+    }
+    if (intent?.type === 'attack') {
+      return intent.target
+        ? `Objetivo: ${intent.target.definition.name}. Esperá su confirmación.`
+        : `${intent.attacker.definition.name} está seleccionada.`;
+    }
+    if (view.activePlayer) return `Esperando a ${this.playerName(view.activePlayer)}.`;
+    return '';
+  });
+
   readonly rivalConnected = computed(() => {
     const rival = this.rival();
     const room = this.room();

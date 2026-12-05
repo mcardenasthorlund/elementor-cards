@@ -487,18 +487,60 @@ button {
   }
 }
 
-/* ---------- Explosión y reemplazo ---------- */
+/* ---------- Eliminación: grieta, explosión, rayo y vida ---------- */
 
 .death-fx {
   position: fixed;
   inset: 0;
   z-index: 80;
   pointer-events: none;
+  overflow: hidden;
 }
 
 .death-ghost {
   position: absolute;
-  animation: death-ghost-life 0.9s ease forwards;
+  animation: death-ghost-life 2.2s ease forwards;
+}
+
+.death-ghost__half {
+  position: absolute;
+  inset: 0;
+  will-change: transform, opacity;
+}
+
+/* Las dos mitades se recortan con una costura zig-zag vertical. */
+.death-ghost__half--left {
+  clip-path: polygon(
+    0 0,
+    54% 0,
+    47% 12%,
+    57% 24%,
+    45% 38%,
+    56% 52%,
+    46% 66%,
+    58% 80%,
+    48% 90%,
+    52% 100%,
+    0 100%
+  );
+  animation: death-split-left 2s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+.death-ghost__half--right {
+  clip-path: polygon(
+    54% 0,
+    100% 0,
+    100% 100%,
+    52% 100%,
+    48% 90%,
+    58% 80%,
+    46% 66%,
+    56% 52%,
+    45% 38%,
+    57% 24%,
+    47% 12%
+  );
+  animation: death-split-right 2s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
 }
 
 .death-ghost__card {
@@ -512,7 +554,7 @@ button {
   border-radius: 18px;
   padding: 8px;
   box-shadow: 0 0 30px rgba(251, 113, 133, 0.35);
-  animation: death-card-shake 0.9s ease forwards;
+  animation: death-card-crack 2s ease forwards;
 }
 
 .death-ghost__element {
@@ -534,11 +576,36 @@ button {
 
 .death-ghost__burst {
   position: absolute;
-  inset: 12%;
+  inset: -30%;
   border-radius: 999px;
   opacity: 0;
-  filter: blur(2px);
-  animation: death-burst 0.9s ease-out forwards;
+  filter: blur(6px);
+  mix-blend-mode: screen;
+  animation: death-burst 1.3s ease-out 0.55s forwards;
+}
+
+.death-ghost__ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 70%;
+  height: 70%;
+  border: 3px solid;
+  border-radius: 999px;
+  transform: translate(-50%, -50%) scale(0.2);
+  opacity: 0;
+  animation: death-ring 1.1s ease-out 0.6s forwards;
+}
+
+.death-ghost__shard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: death-debris 1s ease-out forwards;
 }
 
 .death-ghost__label {
@@ -551,7 +618,7 @@ button {
   transform: translateX(-50%);
   white-space: nowrap;
   opacity: 0;
-  animation: death-label 0.9s ease forwards;
+  animation: death-label 2s ease forwards;
 }
 
 .death-ghost__title {
@@ -572,85 +639,179 @@ button {
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
 }
 
-.death-ghost__life {
-  border-radius: 999px;
-  background: #7f1d1d;
-  padding: 2px 6px;
-  font-size: 8px;
-  font-weight: 900;
-  color: #fecdd3;
-  white-space: nowrap;
+.death-fx__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.death-life {
+.death-bolt {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation:
+    death-bolt-draw 0.26s ease-out var(--death-bolt-delay-ms, 2.29s) forwards,
+    death-bolt-fade 0.7s ease-out calc(var(--death-bolt-delay-ms, 2.29s) + 0.12s) forwards;
+}
+
+.death-bolt--glow {
+  stroke: #fde68a;
+  stroke-width: 12;
+  opacity: 0.55;
+  filter: url(#death-glow);
+}
+
+.death-bolt--core {
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+
+.death-fx__impact {
   position: absolute;
-  transform: translate(-50%, -100%);
+  width: 130px;
+  height: 130px;
+  border: 3px solid #fde68a;
   border-radius: 999px;
-  background: #be123c;
-  padding: 3px 9px;
-  font-size: 11px;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  box-shadow: 0 0 40px 12px rgba(253, 230, 138, 0.5);
+  animation: death-impact 0.5s ease-out var(--death-hit-ms, 2.55s) forwards;
+}
+
+.death-fx__life {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%) scale(0.4);
+  font-size: clamp(84px, 13vw, 170px);
   font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.06em;
   color: #fff;
-  box-shadow: 0 6px 20px rgba(190, 18, 60, 0.5);
-  animation: death-life-float 0.9s ease forwards;
+  text-shadow:
+    0 0 18px rgba(251, 113, 133, 0.95),
+    0 0 50px rgba(190, 18, 60, 0.85),
+    0 4px 0 #7f1d1d;
+  opacity: 0;
+  animation: death-life-big 0.65s ease-out var(--death-hit-ms, 2.55s) forwards;
+}
+
+.death-fx__flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 42%, rgba(248, 113, 113, 0.4), transparent 62%);
+  opacity: 0;
+  animation: death-flash 0.4s ease-out calc(var(--death-hit-ms, 2.55s) - 40ms) forwards;
 }
 
 @keyframes death-ghost-life {
   0% {
     opacity: 0;
-    transform: scale(0.8);
   }
-  12% {
+  6%,
+  82% {
     opacity: 1;
-    transform: scale(1.05);
-  }
-  20%,
-  62% {
-    opacity: 1;
-    transform: scale(1);
   }
   100% {
     opacity: 0;
-    transform: scale(1.25);
   }
 }
 
-@keyframes death-card-shake {
-  0%,
-  100% {
+@keyframes death-split-left {
+  0% {
     transform: translate(0, 0) rotate(0);
   }
-  18% {
+  8% {
     transform: translate(-2px, 0) rotate(-1deg);
+    filter: brightness(1.7);
   }
-  26% {
-    transform: translate(2px, -1px) rotate(1deg);
-  }
-  34% {
-    transform: translate(-1px, 1px) rotate(-0.5deg);
-  }
-  62% {
+  55% {
+    transform: translate(-18px, 6px) rotate(-5deg);
     opacity: 1;
   }
   100% {
+    transform: translate(-40px, 58px) rotate(-14deg);
     opacity: 0;
-    transform: scale(0.6) rotate(6deg);
+  }
+}
+
+@keyframes death-split-right {
+  0% {
+    transform: translate(0, 0) rotate(0);
+  }
+  8% {
+    transform: translate(2px, 0) rotate(1deg);
+    filter: brightness(1.7);
+  }
+  55% {
+    transform: translate(20px, 8px) rotate(6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(44px, 62px) rotate(15deg);
+    opacity: 0;
+  }
+}
+
+@keyframes death-card-crack {
+  0%,
+  6% {
+    filter: brightness(1);
+  }
+  8% {
+    filter: brightness(2.2);
+  }
+  14% {
+    filter: brightness(1.1);
+  }
+  100% {
+    filter: brightness(1);
   }
 }
 
 @keyframes death-burst {
-  0%,
-  28% {
+  0% {
     opacity: 0;
     transform: scale(0.2);
   }
-  38% {
-    opacity: 0.9;
-    transform: scale(1.4);
+  18% {
+    opacity: 0.95;
+    transform: scale(1.1);
   }
   100% {
     opacity: 0;
-    transform: scale(2.4);
+    transform: scale(2.1);
+  }
+}
+
+@keyframes death-ring {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.9);
+  }
+}
+
+@keyframes death-debris {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--shard-angle)) translateY(0) scale(0.3);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--shard-angle)) translateY(-84px) scale(1);
   }
 }
 
@@ -660,8 +821,8 @@ button {
     opacity: 0;
     transform: translate(-50%, 6px);
   }
-  32%,
-  78% {
+  30%,
+  72% {
     opacity: 1;
     transform: translate(-50%, 0);
   }
@@ -671,21 +832,116 @@ button {
   }
 }
 
-@keyframes death-life-float {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -80%);
+@keyframes death-bolt-draw {
+  to {
+    stroke-dashoffset: 0;
   }
-  18% {
-    opacity: 1;
-  }
-  80% {
+}
+
+@keyframes death-bolt-fade {
+  0%,
+  45% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -160%);
   }
+}
+
+@keyframes death-impact {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}
+
+@keyframes death-life-big {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35) rotate(-8deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.15) rotate(2deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -62%) scale(1) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -85%) scale(1.05);
+  }
+}
+
+@keyframes death-flash {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.death-fx--reduced .death-ghost {
+  animation-duration: 0.5s;
+}
+
+.death-fx--reduced .death-ghost__half--left,
+.death-fx--reduced .death-ghost__half--right {
+  animation-duration: 0.38s;
+}
+
+.death-fx--reduced .death-ghost__card {
+  animation-duration: 0.38s;
+}
+
+.death-fx--reduced .death-ghost__burst {
+  animation-delay: 0.08s;
+  animation-duration: 0.3s;
+}
+
+.death-fx--reduced .death-ghost__ring {
+  animation-delay: 0.08s;
+  animation-duration: 0.3s;
+}
+
+.death-fx--reduced .death-ghost__shard {
+  display: none;
+}
+
+.death-fx--reduced .death-ghost__label {
+  animation-delay: 0s;
+  animation-duration: 0.5s;
+}
+
+.death-fx--reduced .death-bolt {
+  animation-duration: 0.12s, 0.3s;
+  animation-delay:
+    var(--death-bolt-delay-ms),
+    calc(var(--death-bolt-delay-ms) + 0.08s);
+}
+
+.death-fx--reduced .death-fx__impact {
+  animation-duration: 0.24s;
+}
+
+.death-fx--reduced .death-fx__life {
+  animation-duration: 0.24s;
+}
+
+.death-fx--reduced .death-fx__flash {
+  animation-duration: 0.2s;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -694,24 +950,10 @@ button {
     animation: none !important;
   }
 
-  .death-ghost,
-  .death-ghost__card,
-  .death-ghost__burst,
-  .death-ghost__label,
-  .death-life,
   .card-shell.spawn-in,
   .hp-dropping,
   .hp-penalty {
     animation: none !important;
-  }
-
-  .death-ghost__label,
-  .death-life {
-    opacity: 1;
-  }
-
-  .death-ghost__burst {
-    display: none;
   }
 }
 
@@ -725,6 +967,94 @@ button {
 .card-back-sigil {
   opacity: 0.45;
   filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.5));
+}
+
+.card-art {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.06), transparent 68%),
+    rgba(2, 6, 23, 0.42);
+}
+
+.card-art img {
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+
+.ability-icon {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ability-icon svg {
+  width: 9px;
+  height: 9px;
+}
+
+.ability-icon--passive {
+  border-color: rgba(148, 163, 184, 0.4);
+  background: rgba(148, 163, 184, 0.14);
+  color: #e2e8f0;
+}
+
+.ability-icon--active {
+  border-color: rgba(196, 181, 253, 0.45);
+  background: rgba(196, 181, 253, 0.16);
+  color: #ddd6fe;
+}
+
+.ability-icon__dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: #fbbf24;
+  box-shadow: 0 0 4px #fbbf24;
+}
+
+.detail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 8px;
+  font-weight: 900;
+  color: #cbd5e1;
+  transition: background 0.15s ease;
+}
+
+.detail-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+@media (min-width: 640px) {
+  .ability-icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  .ability-icon svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  .detail-btn {
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+  }
 }
 
 /* ---------- Animaciones ---------- */
@@ -1803,5 +2133,170 @@ button {
 
   .turn-timer__value {
     font-size: 38px;
+  }
+}
+
+/* ---------- Barra de acciones del centro ---------- */
+
+.bar-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 5px 9px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  color: #e2e8f0;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.bar-action:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.bar-action:disabled {
+  opacity: 0.4;
+}
+
+.bar-action--cyan {
+  border-color: transparent;
+  background: #67e8f9;
+  color: #020617;
+}
+
+.bar-action--cyan:hover {
+  background: #a5f3fc;
+}
+
+.bar-action--amber {
+  border-color: transparent;
+  background: #fcd34d;
+  color: #020617;
+}
+
+.bar-action--amber:hover {
+  background: #fde68a;
+}
+
+.bar-action--rose {
+  border-color: transparent;
+  background: #fda4af;
+  color: #020617;
+}
+
+.bar-action--rose:hover {
+  background: #fecdd3;
+}
+
+.bar-action--emerald {
+  border-color: transparent;
+  background: #6ee7b7;
+  color: #020617;
+}
+
+.bar-action--emerald:hover {
+  background: #a7f3d0;
+}
+
+.bar-action--violet {
+  border-color: transparent;
+  background: #c4b5fd;
+  color: #020617;
+}
+
+.bar-action--violet:hover {
+  background: #ddd6fe;
+}
+
+.bar-action--sky {
+  border-color: transparent;
+  background: #7dd3fc;
+  color: #020617;
+}
+
+.bar-action--sky:hover {
+  background: #bae6fd;
+}
+
+/* Barra compacta: contador + dado en una sola línea. */
+@media (max-width: 640px) {
+  .turn-timer {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 12px;
+  }
+
+  .turn-timer__label {
+    display: none;
+  }
+
+  .turn-timer__row {
+    gap: 0;
+  }
+
+  .turn-timer__value {
+    font-size: 24px;
+  }
+
+  .turn-timer__unit {
+    font-size: 9px;
+  }
+
+  .turn-timer__bar {
+    margin-top: 0;
+    width: 34px;
+    height: 4px;
+    flex-shrink: 0;
+  }
+
+  .dice-roller {
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 12px;
+  }
+
+  .dice-roller__label {
+    display: none;
+  }
+
+  .dice-roller .dice-value {
+    font-size: 1.15rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .dice-stage {
+    --die-size: 56px;
+  }
+
+  .turn-timer__value {
+    font-size: 20px;
+  }
+
+  .turn-timer__bar {
+    width: 24px;
+    height: 3px;
+  }
+
+  .dice-roller {
+    gap: 4px;
+    padding: 3px 6px;
+  }
+
+  .dice-roller .dice-value {
+    font-size: 1rem;
+  }
+
+  .bar-action {
+    padding: 4px 6px;
+    font-size: 9px;
   }
 }

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameState } from '@shared/models/game-state.model';
 import { createGame } from '@shared/index';
+import { diceSettleMs } from '../shared/components/dice-timing';
+import { deathDuration, deathHitDelay } from './death-timing';
 import { LocalGameService } from './local-game.service';
 
 function playableState(): { state: GameState; attackerId: string; targetId: string } {
@@ -55,14 +57,42 @@ describe('LocalGameService: animación de impacto', () => {
 
     service.rollCurrent();
 
+    // Primer tramo: el dado gira y todavía no hay impacto ni cambio de mesa.
     expect(service.animating()).toBe(true);
+    expect(service.fx()).toBeNull();
+    expect(service.state()).toBe(pendingState);
+
+    // Al aterrizar el dado aparece el impacto, pero el estado sigue intacto.
+    vi.advanceTimersByTime(diceSettleMs(false));
     expect(service.fx()?.kind).toBe('attack');
+    expect(service.animating()).toBe(true);
     expect(service.state()).toBe(pendingState);
 
     vi.advanceTimersByTime(1000);
     expect(service.animating()).toBe(false);
     expect(service.state()).not.toBe(pendingState);
     expect(service.state()?.pendingAttack?.stage).not.toBe('ROLL');
+  });
+
+  it('no resuelve el ataque hasta que el dado muestra la puntuación', () => {
+    const service = new LocalGameService();
+    const { state, attackerId, targetId } = playableState();
+    service.state.set(state);
+    service.attack(attackerId, targetId);
+    const pendingState = service.state();
+
+    service.rollCurrent();
+
+    expect(service.dice()?.value).not.toBeNull();
+    expect(service.fx()).toBeNull();
+    expect(service.state()).toBe(pendingState);
+
+    vi.advanceTimersByTime(diceSettleMs(false) - 20);
+    expect(service.fx()).toBeNull();
+    expect(service.state()).toBe(pendingState);
+
+    vi.advanceTimersByTime(20);
+    expect(service.fx()?.kind).toBe('attack');
   });
 
   it('anima la vida de la carta que entra con penalización', () => {
@@ -85,10 +115,12 @@ describe('LocalGameService: animación de impacto', () => {
     expect(service.animating()).toBe(false);
   });
 
-  it('muestra la explosión y el reemplazo cuando la penalización destruye la entrante', () => {
+  it('muestra la explosión y retrasa el reemplazo hasta que el rayo golpea la vida', () => {
     const service = new LocalGameService();
     const { state, outgoingId } = swapState(1, 4, 4);
     service.state.set(state);
+    const hpBefore = state.players.P1.hp;
+    const fieldBefore = [...state.players.P1.field];
 
     service.swap([outgoingId]);
 
@@ -96,8 +128,19 @@ describe('LocalGameService: animación de impacto', () => {
     expect(service.deathFx()?.cards[0]?.mode).toBe('penalty');
     expect(service.hiddenIds().size).toBeGreaterThan(0);
     expect(service.animating()).toBe(true);
+    // La mesa y la vida todavía no cambian.
+    expect(service.state()?.players.P1.hp).toBe(hpBefore);
+    expect(service.state()?.players.P1.field).toEqual(fieldBefore);
 
-    vi.advanceTimersByTime(900);
+    // Impacto del rayo: baja la vida y entra el reemplazo en el mismo hueco.
+    vi.advanceTimersByTime(deathHitDelay(false));
+    expect(service.deathFx()).toBeTruthy();
+    expect(service.animating()).toBe(true);
+    expect(service.state()?.players.P1.hp).toBe(hpBefore - 1);
+    expect(service.state()?.players.P1.field[0]?.instanceId).not.toBe(outgoingId);
+
+    // Fin de la animación: se revela el reemplazo.
+    vi.advanceTimersByTime(deathDuration(false) - deathHitDelay(false));
     expect(service.deathFx()).toBeNull();
     expect(service.hiddenIds().size).toBe(0);
     expect(service.spawnIds().size).toBeGreaterThan(0);
@@ -180,7 +223,7 @@ describe('LocalGameService: temporizador de turno', () => {
 
     service.rollCurrent();
     expect(service.turnDeadline()).toBeNull();
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(diceSettleMs(false) + 1000);
     expect(service.state()?.activePlayer).toBe(active);
     expect(service.state()?.pendingAttack?.stage).toBe('COUNTER');
 

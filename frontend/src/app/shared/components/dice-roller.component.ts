@@ -8,6 +8,11 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import {
+  DICE_REDUCED_ROLL_MS,
+  DICE_ROLL_MS,
+  DICE_START_DELAY_MS,
+} from './dice-timing';
 
 export type DicePurpose = 'attack' | 'counter' | 'initiative' | 'reroll';
 
@@ -51,15 +56,12 @@ const FACES: DieFace[] = [1, 2, 3, 4, 5, 6].map((value) => ({
   cells: PIP_LAYOUT[value] ?? [],
 }));
 
-const ROLL_MS = 1180;
-const REDUCED_ROLL_MS = 200;
-
 @Component({
   selector: 'app-dice-roller',
   standalone: true,
   template: `
     @if (value() !== null) {
-      <div class="flex items-center gap-5 rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-2">
+      <div class="dice-roller flex items-center gap-5 rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-2">
         <div
           class="dice-stage"
           [style.--settle-rx]="settleRx()"
@@ -88,7 +90,7 @@ const REDUCED_ROLL_MS = 200;
           </div>
         </div>
         <div>
-          <div class="text-[10px] uppercase tracking-[0.18em] text-slate-400">{{ label() }}</div>
+          <div class="dice-roller__label text-[10px] uppercase tracking-[0.18em] text-slate-400">{{ label() }}</div>
           @if (rolling()) {
             <div class="dice-value dice-value--pending" aria-hidden="true">···</div>
           } @else {
@@ -138,14 +140,14 @@ export class DiceRollerComponent {
           this.rollTimer = null;
           this.rolling.set(false);
         }, this.rollDuration());
-      }, 10);
+      }, DICE_START_DELAY_MS);
     });
 
     this.destroyRef.onDestroy(() => this.clearTimers());
   }
 
   private rollDuration(): number {
-    return this.prefersReducedMotion() ? REDUCED_ROLL_MS : ROLL_MS;
+    return this.prefersReducedMotion() ? DICE_REDUCED_ROLL_MS : DICE_ROLL_MS;
   }
 
   private clearTimers(): void {
