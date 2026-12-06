@@ -287,6 +287,16 @@ function generateNormalCard(
   return createInstance(playerId, slot, definition);
 }
 
+/** Crea una carta normal del elemento pedido (para herramientas de prueba). */
+export function createElementCard(
+  state: GameState,
+  playerId: PlayerId,
+  slot: number,
+  element: Element,
+): CardInstance {
+  return generateNormalCard(state, playerId, slot, element);
+}
+
 /**
  * Reparte los 20 elementos del mazo: garantiza al menos una carta de cada uno
  * de los 9 elementos y completa el resto al azar. Así Gravedad (y cualquier

@@ -1,4 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
+import type { Element } from '@shared/models/card.model';
 import type {
   AbilityTarget,
   ActionResult,
@@ -13,6 +14,7 @@ import {
   debugKillCard,
   debugLose,
   debugSetBothLife,
+  debugSwapWithElement,
   declareAttack,
   getAttackPrompt,
   passTurn,
@@ -182,6 +184,10 @@ export class LocalGameService {
 
   debugForceSpecial(playerId: PlayerId, instanceId: string): void {
     this.run(() => debugForceSpecial(this.requireState(), playerId, instanceId));
+  }
+
+  debugSwapWithElement(playerId: PlayerId, instanceId: string, element: Element): void {
+    this.run(() => debugSwapWithElement(this.requireState(), playerId, instanceId, element));
   }
 
   debugLose(playerId: PlayerId): void {

@@ -1,13 +1,15 @@
-import { createSpecialCard } from '../data/card-factory';
+import { createElementCard, createSpecialCard } from '../data/card-factory';
+import type { CardInstance, Element } from '../models/card.model';
 import {
   MAX_PLAYER_HP,
   type ActionResult,
   type GameEvent,
   type GameState,
   type PlayerId,
+  type PlayerState,
 } from '../models/game-state.model';
 import { resetCardForDeck, resetCardForField, shuffleDeck } from './deck-manager';
-import { handleCardDeath } from './game-engine';
+import { handleCardDeath, swapCardsWith } from './game-engine';
 import { appendLog, applyGameOverIfNeeded, assert, cloneState } from './state-utils';
 
 /**
@@ -128,6 +130,55 @@ export function debugForceSpecial(
     { playerId, cardName: special.definition.name },
   );
   return { state, events };
+}
+
+function nextFreeSlot(player: PlayerState): number {
+  const used = new Set(
+    [...player.field, ...player.deck].map((card) => slotOf(card.instanceId)),
+  );
+  let slot = 1;
+  while (used.has(slot)) slot += 1;
+  return slot;
+}
+
+/**
+ * Cambia una carta de la mesa por otra del elemento elegido, aplicando la
+ * penalización normal y terminando el turno. Si el mazo ya tiene una carta de
+ * ese elemento la reutiliza; si no, genera una y descarta otra para mantener
+ * las 20 cartas por jugador.
+ */
+export function debugSwapWithElement(
+  input: GameState,
+  playerId: PlayerId,
+  instanceId: string,
+  element: Element,
+): ActionResult {
+  assert(element !== 'arcoiris', 'Usa la herramienta Arcoíris para esa carta.');
+
+  const pickIncoming = (state: GameState, player: PlayerState): CardInstance => {
+    const existing = player.deck.find((card) => card.definition.element === element);
+    if (existing) {
+      player.deck = player.deck.filter((card) => card !== existing);
+      return existing;
+    }
+
+    const discardable =
+      player.deck.find((card) => card.definition.element !== 'arcoiris') ?? player.deck[0];
+    if (discardable) {
+      player.deck = player.deck.filter((card) => card !== discardable);
+    }
+    const slot = nextFreeSlot(player);
+    return createElementCard(state, playerId, slot, element);
+  };
+
+  const result = swapCardsWith(input, playerId, [instanceId], pickIncoming);
+  appendLog(
+    result.state,
+    'system',
+    `Superadmin: cambio forzado a ${element} para ${result.state.players[playerId].name}.`,
+    { playerId },
+  );
+  return result;
 }
 
 /** Deja a un jugador a 0 de vida y resuelve el final de la partida. */

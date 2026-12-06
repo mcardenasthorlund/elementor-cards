@@ -1,4 +1,5 @@
 import type { BattleFx } from '../engine/battle-fx';
+import type { Element } from '../models/card.model';
 import type {
   AbilityTarget,
   AttackPrompt,
@@ -53,7 +54,12 @@ export type RoomAck =
     }
   | { ok: false; error: SocketError };
 
-export type DebugOperation = 'setLife' | 'killCard' | 'forceSpecial' | 'lose';
+export type DebugOperation =
+  | 'setLife'
+  | 'killCard'
+  | 'forceSpecial'
+  | 'swapWithElement'
+  | 'lose';
 
 export type GameAction =
   | { type: 'prepare'; instanceIds: string[] }
@@ -62,7 +68,13 @@ export type GameAction =
   | { type: 'respond'; accept: boolean }
   | { type: 'roll' }
   | { type: 'activateAbility'; instanceId: string; target: AbilityTarget }
-  | { type: 'debug'; operation: DebugOperation; playerId?: PlayerId; instanceId?: string }
+  | {
+      type: 'debug';
+      operation: DebugOperation;
+      playerId?: PlayerId;
+      instanceId?: string;
+      element?: Element;
+    }
   | { type: 'rematch' };
 
 export interface GameActionAck {

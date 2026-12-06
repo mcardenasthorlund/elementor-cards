@@ -45,6 +45,45 @@ describe('DebugMenuComponent', () => {
     });
   });
 
+  it('emite el cambio con el elemento elegido', () => {
+    const fixture = TestBed.createComponent(DebugMenuComponent);
+    const data = players();
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('players', data);
+    fixture.componentRef.setInput('activePlayer', 'P1');
+    fixture.detectChanges();
+
+    const swap = vi.fn();
+    fixture.componentInstance.swapWithElement.subscribe(swap);
+
+    const buttons = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+    const fire = buttons.find((button) => button.textContent?.trim() === 'Fuego');
+    fire?.click();
+    fixture.detectChanges();
+
+    const change = buttons.find((button) => button.textContent?.trim() === 'Cambiar');
+    change?.click();
+
+    expect(swap).toHaveBeenCalledWith({
+      playerId: 'P1',
+      instanceId: data[0]!.field[0]!.instanceId,
+      element: 'fuego',
+    });
+  });
+
+  it('deshabilita el cambio para el jugador sin turno', () => {
+    const fixture = TestBed.createComponent(DebugMenuComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('players', players());
+    fixture.componentRef.setInput('activePlayer', 'P2');
+    fixture.detectChanges();
+
+    const change = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (button: HTMLButtonElement) => button.textContent?.trim() === 'Cambiar',
+    ) as HTMLButtonElement | undefined;
+    expect(change?.disabled).toBe(true);
+  });
+
   it('no renderiza nada cuando está cerrado', () => {
     const fixture = TestBed.createComponent(DebugMenuComponent);
     fixture.componentRef.setInput('open', false);

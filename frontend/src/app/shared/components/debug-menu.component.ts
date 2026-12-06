@@ -1,7 +1,11 @@
-import { Component, HostListener, input, output } from '@angular/core';
-import type { CardInstance } from '@shared/models/card.model';
+import { Component, HostListener, input, output, signal } from '@angular/core';
+import type { CardInstance, Element } from '@shared/models/card.model';
 import { ELEMENT_LABELS } from '@shared/models/card.model';
 import type { PlayerId } from '@shared/models/game-state.model';
+
+const DEBUG_ELEMENTS: ReadonlyArray<{ value: Element; label: string }> = (
+  ['agua', 'fuego', 'luz', 'oscuridad', 'hielo', 'viento', 'tierra', 'gravedad', 'rayo'] as const
+).map((value) => ({ value, label: ELEMENT_LABELS[value] }));
 
 export interface DebugPlayer {
   id: PlayerId;
@@ -47,6 +51,30 @@ export interface DebugPlayer {
             Poner a ambos a 4 de vida
           </button>
 
+          <div class="mt-3 rounded-2xl border border-fuchsia-300/20 bg-fuchsia-400/[0.06] p-3">
+            <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-fuchsia-300">
+              Cambio por elemento
+            </p>
+            <p class="mt-1 text-[9px] leading-snug text-slate-500">
+              Elegí qué carta entra al pulsar “Cambiar” en una carta de la mesa.
+            </p>
+            <div class="mt-2 grid grid-cols-3 gap-1.5">
+              @for (element of elements; track element.value) {
+                <button
+                  type="button"
+                  [class]="
+                    selectedElement() === element.value
+                      ? 'rounded-lg border border-fuchsia-300/60 bg-fuchsia-400/25 px-1.5 py-1 text-[8px] font-bold text-fuchsia-100'
+                      : 'rounded-lg border border-white/10 bg-white/5 px-1.5 py-1 text-[8px] font-bold text-slate-400 hover:bg-white/10'
+                  "
+                  (click)="selectedElement.set(element.value)"
+                >
+                  {{ element.label }}
+                </button>
+              }
+            </div>
+          </div>
+
           <div class="mt-4 space-y-3">
             @for (player of players(); track player.id) {
               <section class="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
@@ -66,7 +94,21 @@ export interface DebugPlayer {
                             {{ elementLabel(card) }} · {{ card.currentHp }}/{{ card.maxHp }} VID
                           </div>
                         </div>
-                        <div class="flex shrink-0 gap-1">
+                        <div class="flex shrink-0 flex-wrap justify-end gap-1">
+                          <button
+                            type="button"
+                            class="rounded-lg border border-emerald-300/25 bg-emerald-400/10 px-2 py-1 text-[9px] font-bold text-emerald-200 hover:bg-emerald-400/20 disabled:cursor-not-allowed disabled:opacity-30"
+                            [disabled]="player.id !== activePlayer()"
+                            (click)="
+                              swapWithElement.emit({
+                                playerId: player.id,
+                                instanceId: card.instanceId,
+                                element: selectedElement(),
+                              })
+                            "
+                          >
+                            Cambiar
+                          </button>
                           <button
                             type="button"
                             class="rounded-lg border border-rose-300/25 bg-rose-400/10 px-2 py-1 text-[9px] font-bold text-rose-200 hover:bg-rose-400/20"
@@ -120,12 +162,21 @@ export interface DebugPlayer {
 export class DebugMenuComponent {
   readonly open = input(false);
   readonly players = input<DebugPlayer[]>([]);
+  readonly activePlayer = input<PlayerId | null>(null);
 
   readonly close = output<void>();
   readonly setLife = output<void>();
   readonly killCard = output<{ playerId: PlayerId; instanceId: string }>();
   readonly forceSpecial = output<{ playerId: PlayerId; instanceId: string }>();
+  readonly swapWithElement = output<{
+    playerId: PlayerId;
+    instanceId: string;
+    element: Element;
+  }>();
   readonly lose = output<PlayerId>();
+
+  protected readonly elements = DEBUG_ELEMENTS;
+  protected readonly selectedElement = signal<Element>('agua');
 
   @HostListener('document:keydown.escape')
   onEscape(): void {

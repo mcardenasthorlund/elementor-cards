@@ -158,6 +158,29 @@ describe('MatchController', () => {
     expect(room.status).toBe('FINISHED');
   });
 
+  it('aplica un cambio controlado con el elemento elegido', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+    const outgoing = room.state.players.P1.field[0]!;
+
+    const result = controller.handle(room, 'P1', {
+      type: 'debug',
+      operation: 'swapWithElement',
+      playerId: 'P1',
+      instanceId: outgoing.instanceId,
+      element: 'agua',
+    });
+
+    expect(result.events.some((event) => event.type === 'swap')).toBe(true);
+    expect(room.state.players.P1.field.some((card) => card.definition.element === 'agua')).toBe(
+      true,
+    );
+    expect(room.state.activePlayer).toBe('P2');
+  });
+
   it('rechaza debug con un ataque pendiente o una carta ajena', () => {
     const { room, controller } = startedRoom();
     if (!room.state) throw new Error('Sin estado');

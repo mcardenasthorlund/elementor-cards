@@ -84,9 +84,22 @@ const actionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('debug'),
-    operation: z.enum(['setLife', 'killCard', 'forceSpecial', 'lose']),
+    operation: z.enum(['setLife', 'killCard', 'forceSpecial', 'swapWithElement', 'lose']),
     playerId: z.enum(['P1', 'P2']).optional(),
     instanceId: z.string().min(1).optional(),
+    element: z
+      .enum([
+        'agua',
+        'fuego',
+        'luz',
+        'oscuridad',
+        'hielo',
+        'viento',
+        'tierra',
+        'gravedad',
+        'rayo',
+      ])
+      .optional(),
   }),
   z.object({ type: z.literal('rematch') }),
 ]);

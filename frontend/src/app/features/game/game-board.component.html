@@ -308,10 +308,12 @@
 <app-debug-menu
   [open]="debugOpen()"
   [players]="debugPlayers()"
+  [activePlayer]="activePlayer()"
   (close)="debugOpen.set(false)"
   (setLife)="debugSetLife()"
   (killCard)="debugKillCard($event)"
   (forceSpecial)="debugForceSpecial($event)"
+  (swapWithElement)="debugSwapWithElement($event)"
   (lose)="debugLose($event)"
 />
 

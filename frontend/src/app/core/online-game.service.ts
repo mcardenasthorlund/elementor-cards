@@ -3,6 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 import type {
   AttackPrompt,
   ClientToServerEvents,
+  Element,
   GameAction,
   GameActionAck,
   GameEvent,
@@ -253,6 +254,10 @@ export class OnlineGameService {
 
   debugForceSpecial(playerId: PlayerId, instanceId: string): void {
     this.action({ type: 'debug', operation: 'forceSpecial', playerId, instanceId });
+  }
+
+  debugSwapWithElement(playerId: PlayerId, instanceId: string, element: Element): void {
+    this.action({ type: 'debug', operation: 'swapWithElement', playerId, instanceId, element });
   }
 
   debugLose(playerId: PlayerId): void {

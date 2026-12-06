@@ -253,7 +253,26 @@ export function rollInitiative(input: GameState, d6?: number): ActionResult {
  * con la misma cantidad de vida perdida. Si la entrante muere por la
  * penalización, el jugador pierde 1 de vida y se roba otra carta sin penalización.
  */
+export type IncomingCardPicker = (
+  state: GameState,
+  player: PlayerState,
+) => CardInstance | null;
+
 export function swapCards(input: GameState, playerId: PlayerId, instanceIds: string[]): ActionResult {
+  return swapCardsWith(input, playerId, instanceIds, (_state, player) => drawOne(player));
+}
+
+/**
+ * Núcleo del cambio de cartas. `pickIncoming` decide qué carta entra en cada
+ * hueco; el cambio normal roba del mazo, y las herramientas de prueba pueden
+ * forzar el elemento de la carta entrante.
+ */
+export function swapCardsWith(
+  input: GameState,
+  playerId: PlayerId,
+  instanceIds: string[],
+  pickIncoming: IncomingCardPicker,
+): ActionResult {
   const state = cloneState(input);
   const events: GameEvent[] = [];
   assert(state.phase === 'PLAY', 'Solo se pueden cambiar cartas durante la partida.');
@@ -300,7 +319,7 @@ export function swapCards(input: GameState, playerId: PlayerId, instanceIds: str
   returnCardsToDeck(state, player, outgoing, true);
 
   for (const { card: outgoingCard, hpRemaining, lostHp } of penalties) {
-    const replacement = drawOne(player);
+    const replacement = pickIncoming(state, player);
     assert(replacement, 'No quedan cartas en el mazo.');
     const hpBefore = Math.max(1, replacement.currentHp);
     const hpAfter = hpBefore - lostHp;

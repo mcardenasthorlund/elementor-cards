@@ -366,10 +366,12 @@
   <app-debug-menu
     [open]="debugOpen()"
     [players]="debugPlayers()"
+    [activePlayer]="view()?.activePlayer ?? null"
     (close)="debugOpen.set(false)"
     (setLife)="debugSetLife()"
     (killCard)="debugKillCard($event)"
     (forceSpecial)="debugForceSpecial($event)"
+    (swapWithElement)="debugSwapWithElement($event)"
     (lose)="debugLose($event)"
   />
 }

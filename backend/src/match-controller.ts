@@ -5,6 +5,7 @@ import {
   debugKillCard,
   debugLose,
   debugSetBothLife,
+  debugSwapWithElement,
   declareAttack,
   getAttackPrompt,
   passTurn,
@@ -210,6 +211,18 @@ export class MatchController {
         );
         if (!card) {
           throw new MatchError('INVALID_ACTION', 'Esa carta no está en la mesa del jugador.');
+        }
+        if (action.operation === 'swapWithElement') {
+          if (!action.element) {
+            throw new MatchError('INVALID_ACTION', 'Falta el elemento de la carta entrante.');
+          }
+          result = debugSwapWithElement(
+            preState,
+            action.playerId,
+            action.instanceId,
+            action.element,
+          );
+          break;
         }
         result =
           action.operation === 'killCard'

@@ -16,8 +16,11 @@ describe('ElementalCardComponent', () => {
   });
 
   it('muestra el sprite y los datos de vida, ataque y CA', () => {
+    const card = sampleCard();
+    // Elemento sin sprite propio: se usa fuego como marcador.
+    card.definition.element = 'rayo';
     const fixture = TestBed.createComponent(ElementalCardComponent);
-    fixture.componentRef.setInput('card', sampleCard());
+    fixture.componentRef.setInput('card', card);
     fixture.detectChanges();
 
     const art = fixture.nativeElement.querySelector(
@@ -42,6 +45,26 @@ describe('ElementalCardComponent', () => {
     expect(text).toContain('VID');
     expect(text).not.toContain('ATQ');
     expect(text).not.toContain('VAL');
+  });
+
+  it('usa los sprites propios de agua y gravedad', () => {
+    const cases = [
+      { element: 'agua', path: 'assets/cards/agua.png' },
+      { element: 'gravedad', path: 'assets/cards/gravedad.png' },
+    ] as const;
+
+    for (const { element, path } of cases) {
+      const card = sampleCard();
+      card.definition.element = element;
+      const fixture = TestBed.createComponent(ElementalCardComponent);
+      fixture.componentRef.setInput('card', card);
+      fixture.detectChanges();
+
+      const art = fixture.nativeElement.querySelector(
+        '.card-art img',
+      ) as HTMLImageElement | null;
+      expect(art?.getAttribute('src')).toBe(path);
+    }
   });
 
   it('solo muestra iconos de habilidad cuando existen', () => {

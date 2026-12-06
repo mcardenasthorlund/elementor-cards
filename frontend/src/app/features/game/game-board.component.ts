@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import type { CardInstance } from '@shared/models/card.model';
+import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, GameState, PlayerId } from '@shared/models/game-state.model';
 import { canBeTargeted } from '@shared/engine/abilities';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
@@ -541,6 +541,16 @@ export class GameBoardComponent {
     if (!this.canDebug()) return;
     this.debugOpen.set(false);
     this.game.debugForceSpecial(event.playerId, event.instanceId);
+  }
+
+  protected debugSwapWithElement(event: {
+    playerId: PlayerId;
+    instanceId: string;
+    element: Element;
+  }): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugSwapWithElement(event.playerId, event.instanceId, event.element);
   }
 
   protected debugLose(playerId: PlayerId): void {

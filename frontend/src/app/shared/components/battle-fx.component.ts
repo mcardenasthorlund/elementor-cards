@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import type { Element } from '@shared/models/card.model';
 import type { BattleFx } from '../../core/battle-fx';
 import { themeFor } from '../../core/element-theme';
 
@@ -9,46 +10,68 @@ interface FxGeometry {
   y1: number;
   x2: number;
   y2: number;
-  path: string;
+  distance: number;
+  angle: number;
   labelX: number;
   labelY: number;
   labelBelow: boolean;
+  zigzag: string;
+  viscous: string;
 }
+
+const IMPACT_PARTICLES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+const GRAVITY_RINGS = [0, 1, 2, 3];
 
 function escapeAttribute(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
-/** Relampago determinista a partir del id del efecto. */
-function lightningPath(x1: number, y1: number, x2: number, y2: number, seedValue: number): string {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const length = Math.max(1, Math.hypot(dx, dy));
-  const ux = dx / length;
-  const uy = dy / length;
-  const nx = -uy;
-  const ny = ux;
-  const segments = Math.max(4, Math.min(14, Math.round(length / 34)));
-
+function seededRandom(seedValue: number): () => number {
   let seed = (seedValue * 9301 + 49297) % 233280;
-  const next = (): number => {
+  return () => {
     seed = (seed * 9301 + 49297) % 233280;
     return seed / 233280;
   };
+}
 
-  const points: Array<[number, number]> = [[x1, y1]];
+/** Relámpago en coordenadas locales: de (0, 60) a (distance, 60). */
+function zigzagPath(distance: number, seedValue: number): string {
+  const length = Math.max(1, distance);
+  const segments = Math.max(5, Math.min(16, Math.round(length / 28)));
+  const next = seededRandom(seedValue);
+  const amplitude = Math.min(26, 10 + length * 0.045);
+  const centerY = 60;
+
+  const points: Array<[number, number]> = [[0, centerY]];
   for (let index = 1; index < segments; index += 1) {
     const t = index / segments;
-    const baseX = x1 + dx * t;
-    const baseY = y1 + dy * t;
-    const offset = (next() * 2 - 1) * Math.min(16, 6 + length * 0.025);
-    points.push([baseX + nx * offset, baseY + ny * offset]);
+    points.push([
+      length * t,
+      centerY + (next() * 2 - 1) * amplitude,
+    ]);
   }
-  points.push([x2, y2]);
+  points.push([length, centerY]);
 
   return points
     .map(([x, y], index) => `${index === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`)
     .join(' ');
+}
+
+/** Masa viscosa: una curva gruesa y ondulada de origen a destino. */
+function viscousPath(distance: number, seedValue: number): string {
+  const length = Math.max(1, distance);
+  const next = seededRandom(seedValue + 17);
+  const centerY = 60;
+  const bend = 16 + next() * 20;
+  const y1 = centerY - bend;
+  const y2 = centerY + bend;
+
+  return [
+    `M 0 ${centerY}`,
+    `C ${length * 0.14} ${y1}, ${length * 0.28} ${y2}, ${length * 0.42} ${centerY}`,
+    `S ${length * 0.72} ${y1}, ${length * 0.82} ${centerY}`,
+    `S ${length * 0.94} ${y2}, ${length} ${centerY}`,
+  ].join(' ');
 }
 
 @Component({
@@ -56,29 +79,121 @@ function lightningPath(x1: number, y1: number, x2: number, y2: number, seedValue
   standalone: true,
   template: `
     @if (geometry(); as g) {
-      <div class="battle-fx" aria-hidden="true">
-        <svg
-          class="battle-fx__svg"
-          [attr.viewBox]="'0 0 ' + g.width + ' ' + g.height"
-          preserveAspectRatio="none"
+      <div
+        class="battle-fx"
+        [attr.data-effect]="effect()"
+        [attr.data-element]="element()"
+        [class.battle-fx--miss]="!isHit()"
+        [style.--fx-color]="color()"
+      >
+        <div
+          class="fx-lane"
+          [style.left.px]="g.x1"
+          [style.top.px]="g.y1"
+          [style.transform]="'rotate(' + g.angle + 'deg)'"
+          [style.--fx-distance]="g.distance + 'px'"
+          [style.--fx-ring-scale]="g.distance / 90 + 0.4"
         >
-          <defs>
-            <filter id="fx-glow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="4" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-          <path
-            class="fx-beam fx-beam--glow"
-            [attr.d]="g.path"
-            [attr.stroke]="color()"
-            pathLength="1"
-          />
-          <path class="fx-beam fx-beam--core" [attr.d]="g.path" pathLength="1" />
-        </svg>
+          @switch (effect()) {
+            @case ('rayo') {
+              <svg
+                class="fx-lane-svg"
+                [attr.viewBox]="'0 0 ' + g.distance + ' 120'"
+                [style.width.px]="g.distance"
+              >
+                <path
+                  class="fx-beam fx-beam--glow"
+                  [attr.d]="g.zigzag"
+                  [attr.stroke]="color()"
+                  pathLength="1"
+                />
+                <path class="fx-beam fx-beam--core" [attr.d]="g.zigzag" pathLength="1" />
+              </svg>
+            }
+
+            @case ('luz') {
+              <span class="fx-light-beam" [style.width.px]="g.distance"></span>
+              <div class="fx-mover fx-mover--fast">
+                <span class="fx-light-head"></span>
+              </div>
+            }
+
+            @case ('arcoiris') {
+              <span class="fx-rainbow-beam" [style.width.px]="g.distance"></span>
+              <div class="fx-mover fx-mover--fast">
+                <span class="fx-rainbow-head"></span>
+              </div>
+            }
+
+            @case ('oscuridad') {
+              <svg
+                class="fx-lane-svg"
+                [attr.viewBox]="'0 0 ' + g.distance + ' 120'"
+                [style.width.px]="g.distance"
+              >
+                <path class="fx-darkness-glow" [attr.d]="g.viscous" pathLength="1" />
+                <path class="fx-darkness-mass" [attr.d]="g.viscous" pathLength="1" />
+                <path class="fx-darkness-core" [attr.d]="g.viscous" pathLength="1" />
+              </svg>
+            }
+
+            @case ('gravedad') {
+              @for (ring of gravityRings; track ring) {
+                <span
+                  class="fx-gravity-ring"
+                  [style.animation-delay]="ring * 90 + 'ms'"
+                ></span>
+              }
+            }
+
+            @case ('fuego') {
+              <div class="fx-mover fx-mover--fire">
+                <span class="fx-fire-arrow"></span>
+              </div>
+            }
+
+            @case ('agua') {
+              <div class="fx-mover fx-mover--water">
+                <svg class="fx-water-wave" viewBox="-60 -60 120 120">
+                  <path
+                    class="fx-water-body"
+                    d="M 46 0 Q 18 -46 -34 -40 Q 6 -20 6 0 Q 6 20 -34 40 Q 18 46 46 0 Z"
+                  />
+                  <path
+                    class="fx-water-foam"
+                    d="M 46 0 Q 18 -46 -34 -40 Q 6 -20 6 0 Q 6 20 -34 40 Q 18 46 46 0"
+                  />
+                  <circle class="fx-water-drop" cx="-34" cy="-30" r="4" />
+                  <circle class="fx-water-drop" cx="-40" cy="-12" r="3" />
+                  <circle class="fx-water-drop" cx="-38" cy="16" r="4" />
+                </svg>
+              </div>
+            }
+
+            @case ('viento') {
+              <div class="fx-mover fx-mover--cloud">
+                <span class="fx-wind-streak fx-wind-streak--one"></span>
+                <span class="fx-wind-streak fx-wind-streak--two"></span>
+                <span class="fx-cloud"></span>
+              </div>
+            }
+
+            @case ('tierra') {
+              <div class="fx-mover fx-mover--rock">
+                <span class="fx-rock"></span>
+              </div>
+            }
+
+            @case ('hielo') {
+              <div class="fx-mover fx-mover--ice">
+                <span class="fx-ice-trail"></span>
+                <span class="fx-ice-shard fx-ice-shard--top"></span>
+                <span class="fx-ice-shard fx-ice-shard--mid"></span>
+                <span class="fx-ice-shard fx-ice-shard--bottom"></span>
+              </div>
+            }
+          }
+        </div>
 
         <div
           class="fx-source"
@@ -89,25 +204,31 @@ function lightningPath(x1: number, y1: number, x2: number, y2: number, seedValue
         ></div>
 
         <div
-          class="fx-blast"
+          class="fx-impact"
           [style.left.px]="g.x2"
           [style.top.px]="g.y2"
-          [style.border-color]="color()"
-          [style.background]="
-            'radial-gradient(circle, ' + color() + '66 0%, ' + color() + '1a 42%, transparent 72%)'
-          "
-        ></div>
+        >
+          <span class="fx-blast"></span>
 
-        @for (particle of particles; track particle) {
-          <span
-            class="fx-particle"
-            [style.left.px]="g.x2"
-            [style.top.px]="g.y2"
-            [style.background]="color()"
-            [style.transform]="'translate(-50%, -50%) rotate(' + particle * 45 + 'deg)'"
-            [style.animation-delay]="particle * 12 + 'ms'"
-          ></span>
-        }
+          @if (effect() === 'gravedad') {
+            @for (ring of gravityRings; track ring) {
+              <span
+                class="fx-impact-ring"
+                [style.animation-delay]="ring * 55 + 'ms'"
+              ></span>
+            }
+          }
+
+          @for (particle of particles; track particle) {
+            <span
+              class="fx-particle"
+              [class]="'fx-particle fx-particle--' + effect()"
+              [style.background]="particleColor(particle)"
+              [style.--fx-angle]="particle * 36 + 'deg'"
+              [style.animation-delay]="particle * 16 + 'ms'"
+            ></span>
+          }
+        </div>
 
         <div
           class="fx-label"
@@ -132,15 +253,22 @@ function lightningPath(x1: number, y1: number, x2: number, y2: number, seedValue
 export class BattleFxComponent {
   readonly battle = input<BattleFx | null>(null);
 
-  protected readonly particles = [0, 1, 2, 3, 4, 5, 6, 7];
+  protected readonly particles = IMPACT_PARTICLES;
+  protected readonly gravityRings = GRAVITY_RINGS;
   protected readonly geometry = signal<FxGeometry | null>(null);
-  protected readonly color = computed(() =>
-    themeFor(this.battle()?.sourceElement ?? 'rayo').color,
-  );
+
+  protected readonly element = computed<Element>(() => this.battle()?.sourceElement ?? 'rayo');
+  protected readonly effect = computed(() => this.element());
+  protected readonly color = computed(() => themeFor(this.element()).color);
 
   protected readonly isFail = computed(() => {
     const outcome = this.battle()?.outcome;
     return outcome === 'miss' || outcome === 'blocked' || outcome === 'counter-miss';
+  });
+
+  protected readonly isHit = computed(() => {
+    const outcome = this.battle()?.outcome;
+    return outcome === 'hit' || outcome === 'blocked' || outcome === 'counter-hit';
   });
 
   protected readonly title = computed(() => {
@@ -209,6 +337,29 @@ export class BattleFxComponent {
     });
   }
 
+  protected particleColor(index: number): string {
+    switch (this.effect()) {
+      case 'arcoiris':
+        return `hsl(${index * 36} 90% 62%)`;
+      case 'fuego':
+        return index % 2 === 0 ? '#fb923c' : '#facc15';
+      case 'tierra':
+        return index % 2 === 0 ? '#a8a29e' : '#78716c';
+      case 'hielo':
+        return index % 2 === 0 ? '#e0f2fe' : '#67e8f9';
+      case 'oscuridad':
+        return index % 2 === 0 ? '#0b0614' : '#6d28d9';
+      case 'viento':
+        return index % 2 === 0 ? '#e2e8f0' : '#a7f3d0';
+      case 'agua':
+        return index % 2 === 0 ? '#93c5fd' : '#3b82f6';
+      case 'luz':
+        return index % 2 === 0 ? '#ffffff' : '#fef9c3';
+      default:
+        return this.color();
+    }
+  }
+
   private measure(battle: BattleFx): FxGeometry {
     const width = window.innerWidth;
     const height = window.innerHeight;
@@ -229,6 +380,10 @@ export class BattleFxComponent {
     const y1 = sourceRect ? sourceRect.top + sourceRect.height / 2 : height * 0.32;
     const x2 = targetRect ? targetRect.left + targetRect.width / 2 : width / 2;
     const y2 = targetRect ? targetRect.top + targetRect.height / 2 : height * 0.68;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const distance = Math.max(1, Math.hypot(dx, dy));
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
     const labelX = Math.min(Math.max(x2, 92), width - 92);
     const labelY = Math.min(Math.max(y2, 80), height - 40);
 
@@ -239,10 +394,13 @@ export class BattleFxComponent {
       y1,
       x2,
       y2,
-      path: lightningPath(x1, y1, x2, y2, battle.id),
+      distance,
+      angle,
       labelX,
       labelY,
       labelBelow: false,
+      zigzag: zigzagPath(distance, battle.id),
+      viscous: viscousPath(distance, battle.id),
     };
   }
 }

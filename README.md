@@ -23,9 +23,10 @@ Node/Socket.IO y Docker listo para desplegar.
   la entrante; animaciones de vida, explosión y reemplazo.
 - **Temporizador de turno**: 30 s para decidir, pausa al tirar el dado y modo
   crítico de 15 s con ondas de sonido cuando ambos jugadores están a 5 o menos.
-- **48 tests del motor + 50 de Angular + 29 del backend**.
+- **53 tests del motor + 63 de Angular + 30 del backend**.
 - **Menú Superadmin** de pruebas: triple clic en «Turno» para vida 4/4, eliminar
-  cartas, forzar el Prisma Arcoíris o hacer perder a un jugador.
+  cartas, forzar el Prisma Arcoíris, cambiar por un elemento elegido o hacer
+  perder a un jugador.
 - Angular 22 standalone + Signals + Tailwind CSS 4.
 - Modo local con pantalla de privacidad en la preparación.
 - **Modo online por salas** `ELM-XXX`, servidor autoritativo y vistas saneadas.
@@ -35,7 +36,9 @@ Node/Socket.IO y Docker listo para desplegar.
   de daño.
 - Ficha de carta con giro 3D y información completa (pasiva, activa, tabla de
   daño, CD).
-- Rayo y explosión en ataques y contraataques, con acierto/fallo y bloqueo.
+- Ataques y contraataques con un efecto propio por elemento (flecha de fuego,
+  ola, luz, masa oscura, ondas de gravedad, nube, roca, hielo y arcoíris), con
+  acierto/fallo y bloqueo.
 - PWA: manifest, iconos y service worker de producción.
 - `Dockerfile` multi-stage y `docker-compose.yml`.
 
@@ -303,6 +306,9 @@ Acciones disponibles:
 
 - **Poner a ambos a 4 de vida**: activa el modo crítico de 15 s y las ondas.
 - **Eliminar carta**: resuelve una muerte real (explosión, −1 de vida, reemplazo).
+- **Cambio por elemento**: elegí Agua, Fuego, Luz, Oscuridad, Hielo, Viento,
+  Tierra, Gravedad o Rayo y usá **Cambiar** en una carta de la mesa del jugador
+  activo. Se aplica el cambio real con su penalización y termina el turno.
 - **Forzar Arcoíris**: reemplaza al instante una carta de la mesa por el Prisma
   Arcoíris, manteniendo 20 cartas por jugador y sin duplicados.
 - **Hacer perder**: deja a un jugador a 0 y muestra el final de partida.
@@ -371,8 +377,8 @@ Cobertura actual del motor:
 - Daño retenido en el mazo, penalización de la entrante, emparejamiento y
   muerte por penalización con -1 de vida y reemplazo libre.
 - Cierre de turno por tiempo, cancelación de ataque declarado y duración 30/15 s.
-- Herramientas de superadmin: vida 4/4, muerte forzada, arcoíris sin duplicados
-  y derrota inmediata.
+- Herramientas de superadmin: vida 4/4, muerte forzada, arcoíris sin duplicados,
+  cambio controlado por elemento y derrota inmediata.
 - Muerte, pérdida de 1 vida y reemplazo inmediato.
 - Tablas de daño, contraataques, bloqueos y reducción.
 - Pasivas nuevas (regeneración, robo de vida, intocable, furia).
@@ -382,6 +388,7 @@ Cobertura actual del motor:
 Cobertura de la interfaz:
 
 - Constructor puro de `BattleFx`: acierto, fallo, bloqueo y contraataque.
+- Efectos por elemento: montaje, orientación, impacto y fallo.
 - Planificación de animaciones de penalización, explosión y aparición.
 - Temporizador: cuenta regresiva, pausa y modo crítico con ondas de sonido.
 - Dado 3D: giro, valor oculto durante el vuelo, aterrizaje y caras correctas.

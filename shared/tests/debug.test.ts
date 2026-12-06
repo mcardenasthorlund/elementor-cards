@@ -5,6 +5,7 @@ import {
   debugKillCard,
   debugLose,
   debugSetBothLife,
+  debugSwapWithElement,
   prepare,
   rollInitiative,
 } from '../src/index';
@@ -92,6 +93,49 @@ describe('herramientas de superadmin', () => {
         (card) => card.definition.element === 'arcoiris',
       ),
     ).toHaveLength(1);
+  });
+
+  it('cambia una carta por el elemento elegido y pasa el turno', () => {
+    const state = startedGame();
+    state.activePlayer = 'P1';
+    const outgoing = state.players.P1.field[0]!;
+    const result = debugSwapWithElement(state, 'P1', outgoing.instanceId, 'agua');
+    const player = result.state.players.P1;
+
+    expect(player.field.some((card) => card.definition.element === 'agua')).toBe(true);
+    expect(player.field).toHaveLength(3);
+    expect(player.field.length + player.deck.length).toBe(20);
+    expect(result.state.activePlayer).not.toBe('P1');
+    expect(result.events.some((event) => event.type === 'swap')).toBe(true);
+  });
+
+  it('genera la carta si el elemento no está en el mazo', () => {
+    const state = startedGame();
+    state.activePlayer = 'P1';
+    const outgoing = state.players.P1.field[0]!;
+    const target = outgoing.definition.element === 'viento' ? 'agua' : 'viento';
+    // Quita el elemento del mazo sin reducir el total de cartas del jugador.
+    const replacementElement = target === 'agua' ? 'tierra' : 'rayo';
+    for (const card of state.players.P1.deck) {
+      if (card.definition.element === target) {
+        card.definition.element = replacementElement;
+      }
+    }
+
+    const result = debugSwapWithElement(state, 'P1', outgoing.instanceId, target);
+    const player = result.state.players.P1;
+
+    expect(player.field.some((card) => card.definition.element === target)).toBe(true);
+    expect(player.field.length + player.deck.length).toBe(20);
+  });
+
+  it('rechaza forzar el arcoíris por el cambio controlado', () => {
+    const state = startedGame();
+    state.activePlayer = 'P1';
+    const outgoing = state.players.P1.field[0]!;
+    expect(() =>
+      debugSwapWithElement(state, 'P1', outgoing.instanceId, 'arcoiris'),
+    ).toThrow('Arcoíris');
   });
 
   it('hace perder a un jugador y cierra la partida', () => {
