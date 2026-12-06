@@ -7,6 +7,7 @@ import {
   debugSetBothLife,
   debugSwapWithElement,
   declareAttack,
+  fuseCards,
   getAttackPrompt,
   passTurn,
   prepare,
@@ -29,6 +30,7 @@ import type { Room, RoomManager } from './room-manager';
 const FX_LOCK_MS = 1000;
 const DEATH_LOCK_MS = 1000;
 const PENALTY_LOCK_MS = 800;
+const FUSION_LOCK_MS = 6200;
 
 export class MatchError extends Error {
   constructor(
@@ -139,7 +141,16 @@ export class MatchController {
         break;
 
       case 'attack':
-        result = declareAttack(preState, action.attackerInstanceId, action.targetInstanceId);
+        result = declareAttack(
+          preState,
+          action.attackerInstanceId,
+          action.targetInstanceId,
+          action.secondTargetInstanceId,
+        );
+        break;
+
+      case 'fusion':
+        result = fuseCards(preState, playerId, action.instanceIds);
         break;
 
       case 'respond': {
@@ -258,6 +269,9 @@ export class MatchController {
     if (fx) lockMs += FX_LOCK_MS;
     if (hasDeath) lockMs += DEATH_LOCK_MS;
     else if (hasPenalty) lockMs += PENALTY_LOCK_MS;
+    if (result.events.some((event) => event.type === 'fusion')) {
+      lockMs = Math.max(lockMs, FUSION_LOCK_MS);
+    }
     if (lockMs > 0) room.actionLockUntil = Date.now() + lockMs;
 
     if (result.state.phase === 'GAME_OVER') {

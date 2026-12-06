@@ -74,6 +74,11 @@ const actionSchema = z.discriminatedUnion('type', [
     type: z.literal('attack'),
     attackerInstanceId: z.string().min(1),
     targetInstanceId: z.string().min(1),
+    secondTargetInstanceId: z.string().min(1).optional(),
+  }),
+  z.object({
+    type: z.literal('fusion'),
+    instanceIds: z.tuple([z.string().min(1), z.string().min(1)]),
   }),
   z.object({ type: z.literal('respond'), accept: z.boolean() }),
   z.object({ type: z.literal('roll') }),

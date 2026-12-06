@@ -154,6 +154,16 @@ import { ElementIconComponent } from './element-icon.component';
                       }
                     </div>
 
+                    @if (def.fusionPassive; as fusion) {
+                      <div class="mt-2 rounded-xl border border-orange-300/25 bg-orange-400/5 p-3">
+                        <div class="text-[9px] font-bold uppercase tracking-[0.2em] text-orange-300">
+                          Pasiva de fusión · Nv.2
+                        </div>
+                        <div class="mt-0.5 text-[11px] font-bold text-white">{{ fusion.name }}</div>
+                        <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ fusion.text }}</p>
+                      </div>
+                    }
+
                     @if (def.active; as active) {
                       <div class="mt-2 rounded-xl border border-violet-300/20 bg-violet-400/5 p-3">
                         <div class="flex items-center justify-between">
@@ -238,7 +248,7 @@ export class CardInspectComponent {
 
   readonly art = computed(() => {
     const definition = this.definition();
-    return definition ? cardArtFor(definition.element) : '';
+    return definition ? cardArtFor(definition) : '';
   });
 
   readonly effectiveAtk = computed(() => {

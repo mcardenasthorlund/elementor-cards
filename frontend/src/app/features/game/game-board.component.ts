@@ -12,6 +12,8 @@ import { CombatLogComponent } from '../../shared/components/combat-log.component
 import { DeathFxComponent } from '../../shared/components/death-fx.component';
 import { DebugMenuComponent, type DebugPlayer } from '../../shared/components/debug-menu.component';
 import { DiceRollerComponent } from '../../shared/components/dice-roller.component';
+import { FusionConfirmComponent } from '../../shared/components/fusion-confirm.component';
+import { FusionFxComponent } from '../../shared/components/fusion-fx.component';
 import { PrivacyScreenComponent } from '../../shared/components/privacy-screen.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 import { SelectionArrowComponent } from '../../shared/components/selection-arrow.component';
@@ -42,6 +44,8 @@ interface PickerTarget {
     DeathFxComponent,
     DebugMenuComponent,
     DiceRollerComponent,
+    FusionConfirmComponent,
+    FusionFxComponent,
     PrivacyScreenComponent,
     RulesModalComponent,
     SelectionArrowComponent,
@@ -63,6 +67,7 @@ export class GameBoardComponent {
   readonly error = this.game.error;
   readonly animating = this.game.animating;
   readonly battleFx = this.game.fx;
+  readonly fusionFx = this.game.fusionFx;
   readonly deathFx = this.game.deathFx;
   readonly hpFx = this.game.hpFx;
   readonly hiddenIds = this.game.hiddenIds;
@@ -83,6 +88,8 @@ export class GameBoardComponent {
   readonly preparing = signal<PlayerId>('P1');
   readonly selectedAttackerId = signal<string | null>(null);
   readonly selectedTargetId = signal<string | null>(null);
+  readonly selectedSecondaryTargetId = signal<string | null>(null);
+  readonly splitMode = signal(false);
   readonly hoverTargetId = signal<string | null>(null);
   readonly selectedSwap = signal<ReadonlySet<string>>(new Set<string>());
   readonly swapMode = signal(false);
@@ -91,7 +98,14 @@ export class GameBoardComponent {
   readonly rulesOpen = signal(false);
   readonly debugOpen = signal(false);
   readonly picker = signal<AbilityPicker | null>(null);
-  readonly attackConfirm = signal<{ attacker: CardInstance; target: CardInstance } | null>(null);
+  readonly attackConfirm = signal<{
+    attacker: CardInstance;
+    targets: CardInstance[];
+  } | null>(null);
+  readonly fusionConfirm = signal<{
+    first: CardInstance;
+    second: CardInstance;
+  } | null>(null);
 
   readonly debugPlayers = computed<DebugPlayer[]>(() => {
     const state = this.state();
@@ -135,6 +149,10 @@ export class GameBoardComponent {
       }
     }
     if (this.swapMode()) return `Cambio de cartas · ${this.selectedSwap().size}/3`;
+    if (this.splitMode()) {
+      const count = (this.selectedTarget() ? 1 : 0) + (this.selectedSecondaryTarget() ? 1 : 0);
+      return `Ataque dividido · ${count}/2`;
+    }
     const attacker = this.selectedAttacker();
     if (attacker) {
       const target = this.selectedTarget();
@@ -174,7 +192,15 @@ export class GameBoardComponent {
     if (this.swapMode()) {
       return 'Selecciona 1-3 cartas; conservan su daño y la entrante recibe la penalización.';
     }
+    if (this.splitMode()) {
+      return this.selectedSecondaryTarget()
+        ? 'Confirma el ataque dividido: el daño se repartirá entre las dos cartas.'
+        : 'Elige dos cartas rivales: el daño del dado se repartirá entre ambas.';
+    }
     if (this.selectedAttacker()) {
+      if (this.sameTypeFusionAvailable()) {
+        return 'Toca otra carta de Fuego para fusionarlas.';
+      }
       return this.selectedTarget()
         ? 'La flecha marca a quién vas a atacar.'
         : 'Toca una carta rival para elegir el objetivo.';
@@ -211,6 +237,51 @@ export class GameBoardComponent {
     if (!card || card.currentHp <= 0 || !this.targetableIds().has(targetId)) return null;
     return card;
   });
+
+  readonly selectedSecondaryTarget = computed<CardInstance | null>(() => {
+    const state = this.state();
+    const targetId = this.selectedSecondaryTargetId();
+    const attacker = this.selectedAttacker();
+    if (!state || !targetId || !attacker || state.phase !== 'PLAY' || state.pendingAttack) {
+      return null;
+    }
+    const defenderId = this.opponent(state.activePlayer);
+    const card = state.players[defenderId].field.find(
+      (candidate) => candidate.instanceId === targetId,
+    );
+    if (
+      !card ||
+      card.currentHp <= 0 ||
+      card.instanceId === this.selectedTarget()?.instanceId ||
+      !this.targetableIds().has(targetId)
+    ) {
+      return null;
+    }
+    return card;
+  });
+
+  readonly isSplitAttacker = computed(() => Boolean(this.selectedAttacker()?.definition.splitAttack));
+
+  readonly sameTypeFusionAvailable = computed(() => {
+    const state = this.state();
+    const attacker = this.selectedAttacker();
+    if (!state || !attacker) return false;
+    return state.players[state.activePlayer!].field.some(
+      (card) => card.instanceId !== attacker.instanceId && this.canFuse(attacker, card),
+    );
+  });
+
+  private canFuse(first: CardInstance, second: CardInstance): boolean {
+    return (
+      first.instanceId !== second.instanceId &&
+      first.currentHp > 0 &&
+      second.currentHp > 0 &&
+      first.definition.element === 'fuego' &&
+      second.definition.element === 'fuego' &&
+      (first.definition.tier ?? 1) === 1 &&
+      (second.definition.tier ?? 1) === 1
+    );
+  }
 
   readonly displayTargetId = computed(
     () => this.selectedTarget()?.instanceId ?? this.hoverTargetId() ?? null,
@@ -328,6 +399,7 @@ export class GameBoardComponent {
       if (key === this.lastTurnKey) return;
       this.lastTurnKey = key;
       this.clearAttackSelection();
+      this.fusionConfirm.set(null);
       this.swapMode.set(false);
       this.selectedSwap.set(new Set<string>());
     });
@@ -432,21 +504,65 @@ export class GameBoardComponent {
     }
 
     if (ownerId === state.activePlayer) {
-      if (card.currentHp <= 0 || card.actedThisTurn) return;
+      if (card.currentHp <= 0) return;
+      const selected = this.selectedAttacker();
+      if (
+        selected &&
+        selected.instanceId !== card.instanceId &&
+        this.canFuse(selected, card) &&
+        !card.actedThisTurn
+      ) {
+        this.fusionConfirm.set({ first: selected, second: card });
+        return;
+      }
+      if (card.actedThisTurn) return;
       const same = this.selectedAttackerId() === card.instanceId;
       this.selectedAttackerId.set(same ? null : card.instanceId);
       this.selectedTargetId.set(null);
+      this.selectedSecondaryTargetId.set(null);
+      this.splitMode.set(false);
       this.hoverTargetId.set(null);
+      this.attackConfirm.set(null);
       return;
     }
 
     if (!this.targetableIds().has(card.instanceId)) return;
     const attacker = this.selectedAttacker();
     if (!attacker) return;
+
+    if (attacker.definition.splitAttack && this.splitMode()) {
+      if (this.selectedTargetId() === card.instanceId) {
+        this.selectedTargetId.set(null);
+        return;
+      }
+      if (this.selectedSecondaryTargetId() === card.instanceId) {
+        this.selectedSecondaryTargetId.set(null);
+        return;
+      }
+      if (!this.selectedTargetId()) {
+        this.selectedTargetId.set(card.instanceId);
+        return;
+      }
+      if (!this.selectedSecondaryTargetId()) {
+        this.selectedSecondaryTargetId.set(card.instanceId);
+      }
+      return;
+    }
+
     this.selectedTargetId.set(card.instanceId);
+    this.selectedSecondaryTargetId.set(null);
     this.hoverTargetId.set(null);
     // Al elegir el objetivo se abre directamente la confirmación.
-    this.attackConfirm.set({ attacker, target: card });
+    this.attackConfirm.set({ attacker, targets: [card] });
+  }
+
+  protected toggleSplitMode(): void {
+    if (!this.selectedAttacker()?.definition.splitAttack) return;
+    this.splitMode.update((value) => !value);
+    this.selectedTargetId.set(null);
+    this.selectedSecondaryTargetId.set(null);
+    this.hoverTargetId.set(null);
+    this.attackConfirm.set(null);
   }
 
   protected onHoverCard(ownerId: PlayerId, card: CardInstance | null): void {
@@ -475,16 +591,39 @@ export class GameBoardComponent {
     const attacker = this.selectedAttacker();
     const target = this.selectedTarget();
     if (!attacker || !target) return;
-    this.attackConfirm.set({ attacker, target });
+    if (this.splitMode() && !this.selectedSecondaryTarget()) return;
+    const targets = this.splitMode()
+      ? [target, this.selectedSecondaryTarget()!]
+      : [target];
+    this.attackConfirm.set({ attacker, targets });
   }
 
   protected onConfirmAttack(): void {
     const pair = this.attackConfirm();
     this.attackConfirm.set(null);
     if (!pair) return;
-    this.game.attack(pair.attacker.instanceId, pair.target.instanceId);
+    this.game.attack(
+      pair.attacker.instanceId,
+      pair.targets[0]!.instanceId,
+      pair.targets[1]?.instanceId,
+    );
     if (this.game.error()) return;
     this.clearAttackSelection();
+  }
+
+  protected confirmFusion(): void {
+    const pair = this.fusionConfirm();
+    this.fusionConfirm.set(null);
+    if (!pair) return;
+    this.game.fuse([pair.first.instanceId, pair.second.instanceId]);
+    if (this.game.error()) return;
+    this.clearAttackSelection();
+  }
+
+  protected cancelFusion(): void {
+    this.fusionConfirm.set(null);
+    this.selectedTargetId.set(null);
+    this.hoverTargetId.set(null);
   }
 
   protected closeAttackConfirm(): void {
@@ -517,6 +656,8 @@ export class GameBoardComponent {
     this.attackConfirm.set(null);
     this.selectedAttackerId.set(null);
     this.selectedTargetId.set(null);
+    this.selectedSecondaryTargetId.set(null);
+    this.splitMode.set(false);
     this.hoverTargetId.set(null);
   }
 

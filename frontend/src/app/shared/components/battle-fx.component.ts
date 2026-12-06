@@ -3,6 +3,13 @@ import type { Element } from '@shared/models/card.model';
 import type { BattleFx } from '../../core/battle-fx';
 import { themeFor } from '../../core/element-theme';
 
+interface FxExtraImpact {
+  targetInstanceId: string;
+  x: number;
+  y: number;
+  damage: number;
+}
+
 interface FxGeometry {
   width: number;
   height: number;
@@ -17,6 +24,7 @@ interface FxGeometry {
   labelBelow: boolean;
   zigzag: string;
   viscous: string;
+  extras: FxExtraImpact[];
 }
 
 const IMPACT_PARTICLES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -230,6 +238,17 @@ function viscousPath(distance: number, seedValue: number): string {
           }
         </div>
 
+        @for (extra of g.extras; track extra.targetInstanceId) {
+          <span
+            class="fx-extra-impact"
+            [style.left.px]="extra.x"
+            [style.top.px]="extra.y"
+          >
+            <span class="fx-extra-impact__ring"></span>
+            <span class="fx-extra-impact__damage">-{{ extra.damage }}</span>
+          </span>
+        }
+
         <div
           class="fx-label"
           [class.fx-label--below]="g.labelBelow"
@@ -387,6 +406,19 @@ export class BattleFxComponent {
     const labelX = Math.min(Math.max(x2, 92), width - 92);
     const labelY = Math.min(Math.max(y2, 80), height - 40);
 
+    const extras: FxExtraImpact[] = (battle.extraTargets ?? []).map((extra) => {
+      const element = document.querySelector<HTMLElement>(
+        `[data-card-id="${escapeAttribute(extra.targetInstanceId)}"]`,
+      );
+      const rect = element?.getBoundingClientRect();
+      return {
+        targetInstanceId: extra.targetInstanceId,
+        x: rect ? rect.left + rect.width / 2 : width / 2,
+        y: rect ? rect.top + rect.height / 2 : height / 2,
+        damage: extra.damage,
+      };
+    });
+
     return {
       width,
       height,
@@ -401,6 +433,7 @@ export class BattleFxComponent {
       labelBelow: false,
       zigzag: zigzagPath(distance, battle.id),
       viscous: viscousPath(distance, battle.id),
+      extras,
     };
   }
 }

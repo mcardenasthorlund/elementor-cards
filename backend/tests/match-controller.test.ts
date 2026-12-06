@@ -181,6 +181,32 @@ describe('MatchController', () => {
     expect(room.state.activePlayer).toBe('P2');
   });
 
+  it('fusiona cartas de fuego y bloquea la animación', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+    const [first, second] = room.state.players.P1.field;
+    for (const card of [first!, second!]) {
+      card.definition.element = 'fuego';
+      card.definition.name = 'Fuego';
+      card.definition.tier = 1;
+    }
+
+    const result = controller.handle(room, 'P1', {
+      type: 'fusion',
+      instanceIds: [first!.instanceId, second!.instanceId],
+    });
+
+    expect(result.events.some((event) => event.type === 'fusion')).toBe(true);
+    expect(
+      room.state.players.P1.field.some((card) => card.definition.name === 'Magma'),
+    ).toBe(true);
+    expect(room.state.activePlayer).toBe('P2');
+    expect(room.actionLockUntil).toBeGreaterThan(Date.now() + 5000);
+  });
+
   it('rechaza debug con un ataque pendiente o una carta ajena', () => {
     const { room, controller } = startedRoom();
     if (!room.state) throw new Error('Sin estado');

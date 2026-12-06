@@ -83,6 +83,12 @@ export interface CardDefinition {
   passive: CardAbility | null;
   /** Habilidad manual CD 3, si la carta la tiene. */
   active: CardAbility | null;
+  /** Nivel de la carta. 2 = carta fusionada. */
+  tier?: 1 | 2;
+  /** Pasiva especial de fusión (texto y reglas). */
+  fusionPassive?: CardAbility | null;
+  /** Puede repartir el daño de un ataque entre dos cartas. */
+  splitAttack?: boolean;
 }
 
 /**

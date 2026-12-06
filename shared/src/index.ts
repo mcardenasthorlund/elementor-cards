@@ -8,6 +8,7 @@ export * from './engine/deck-manager';
 export * from './engine/abilities';
 export * from './engine/game-engine';
 export * from './engine/debug';
+export * from './engine/fusion';
 export * from './engine/combat-resolver';
 export * from './engine/state-utils';
 export * from './engine/battle-fx';

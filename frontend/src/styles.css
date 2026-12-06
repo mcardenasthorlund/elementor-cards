@@ -2203,7 +2203,69 @@ button {
   }
 }
 
-.battle-fx--miss .fx-impact {
+.fx-extra-impact {
+  position: absolute;
+  width: 0;
+  height: 0;
+  color: #fb7185;
+  animation: fx-extra-impact 900ms ease-out forwards;
+}
+
+.fx-extra-impact__ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 84px;
+  height: 84px;
+  margin: -42px 0 0 -42px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  animation: fx-extra-ring 700ms ease-out forwards;
+}
+
+.fx-extra-impact__damage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fecdd3;
+  text-shadow: 0 2px 12px rgba(2, 6, 23, 0.9);
+}
+
+@keyframes fx-extra-impact {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes fx-extra-ring {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+.battle-fx--miss .fx-impact,
+.battle-fx--miss .fx-extra-impact {
   display: none;
 }
 
@@ -2405,6 +2467,285 @@ button {
   .fx-rainbow-beam {
     opacity: 0.8;
     transform: none;
+  }
+}
+
+/* ---------- Fusión de cartas ---------- */
+
+.fusion-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 125;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(124, 45, 18, 0.58), transparent 42%),
+    radial-gradient(circle at 50% 50%, rgba(249, 115, 22, 0.16), transparent 70%),
+    rgba(3, 6, 13, 0.97);
+  animation: fusion-fade 6.1s ease forwards;
+}
+
+.fusion-fx__title {
+  position: absolute;
+  top: 12%;
+  z-index: 6;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.5em;
+  text-transform: uppercase;
+  color: #fdba74;
+  text-shadow: 0 0 24px rgba(249, 115, 22, 0.8);
+  animation: fusion-title 3.8s ease forwards;
+}
+
+.fusion-fx__orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: 2;
+  animation: fusion-orbit 3.9s cubic-bezier(0.35, 0, 0.85, 0.35) forwards;
+}
+
+.fusion-mini {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 104px;
+  padding: 6px;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(253, 186, 116, 0.35);
+  border-radius: 16px;
+  background: rgba(4, 8, 18, 0.92);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+}
+
+.fusion-mini img {
+  width: 100%;
+  height: 84px;
+  object-fit: contain;
+}
+
+.fusion-mini__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.fusion-mini__stats {
+  font-size: 8px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.fusion-mini--left {
+  left: -92px;
+}
+
+.fusion-mini--right {
+  left: 92px;
+}
+
+.fusion-fx__flash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: 200vmax;
+  height: 200vmax;
+  margin: -100vmax 0 0 -100vmax;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    #ffffff 0%,
+    #fde68a 16%,
+    #fb923c 34%,
+    rgba(239, 68, 68, 0.55) 52%,
+    transparent 72%
+  );
+  opacity: 0;
+  animation: fusion-flash 1.7s ease-out 3.6s forwards;
+}
+
+.fusion-mini--result {
+  z-index: 4;
+  left: 50%;
+  top: 50%;
+  width: 150px;
+  padding: 9px;
+  border-color: rgba(253, 186, 116, 0.8);
+  box-shadow:
+    0 0 0 2px rgba(249, 115, 22, 0.35),
+    0 0 60px rgba(249, 115, 22, 0.55),
+    0 24px 60px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  animation: fusion-result 1.6s cubic-bezier(0.2, 1.2, 0.3, 1) 4.2s forwards;
+}
+
+.fusion-mini--result img {
+  height: 118px;
+}
+
+.fusion-mini--result .fusion-mini__name {
+  font-size: 15px;
+  color: #fdba74;
+}
+
+.fusion-mini--drawn {
+  z-index: 5;
+  left: calc(50% + 140px);
+  top: calc(50% + 18px);
+  width: 82px;
+  padding: 4px;
+  opacity: 0;
+  animation: fusion-drawn 1.1s ease-out 4.9s forwards;
+}
+
+.fusion-mini--drawn img {
+  height: 58px;
+}
+
+.fusion-mini--drawn .fusion-mini__name {
+  font-size: 8px;
+}
+
+.fusion-fx__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@keyframes fusion-fade {
+  0% {
+    opacity: 0;
+  }
+  2% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes fusion-title {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.9em;
+  }
+  20% {
+    opacity: 1;
+    letter-spacing: 0.5em;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes fusion-orbit {
+  0% {
+    transform: rotate(0deg) scale(1.15);
+    opacity: 1;
+  }
+  60% {
+    transform: rotate(540deg) scale(0.9);
+    opacity: 1;
+  }
+  84% {
+    transform: rotate(1000deg) scale(0.45);
+    opacity: 1;
+  }
+  96% {
+    transform: rotate(1180deg) scale(0.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: rotate(1220deg) scale(0.02);
+    opacity: 0;
+  }
+}
+
+@keyframes fusion-flash {
+  0% {
+    transform: scale(0.05);
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes fusion-result {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2) rotate(-16deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.12) rotate(3deg);
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes fusion-drawn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateX(46px) scale(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translateX(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fusion-fx,
+  .fusion-fx__title,
+  .fusion-fx__orbit,
+  .fusion-fx__flash,
+  .fusion-mini--result,
+  .fusion-mini--drawn {
+    animation: none !important;
+  }
+
+  .fusion-fx__orbit,
+  .fusion-fx__flash {
+    display: none;
+  }
+
+  .fusion-mini--result,
+  .fusion-mini--drawn {
+    opacity: 1;
   }
 }
 

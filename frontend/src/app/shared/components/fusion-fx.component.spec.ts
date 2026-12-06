@@ -1,0 +1,44 @@
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+import { createFusedFireCard, createGame } from '@shared/index';
+import { FusionFxComponent } from './fusion-fx.component';
+
+function fusionData() {
+  const state = createGame({ seed: 71 });
+  const first = state.players.P1.field[0]!;
+  const second = state.players.P1.field[1]!;
+  first.definition.element = 'fuego';
+  first.definition.name = 'Fuego';
+  second.definition.element = 'fuego';
+  second.definition.name = 'Fuego';
+  const slot = Number(first.instanceId.split('-')[1]);
+  const fused = createFusedFireCard(state, 'P1', slot, first.definition.passive);
+  return {
+    playerId: 'P1' as const,
+    sources: [first, second] as [typeof first, typeof second],
+    fused,
+    drawn: state.players.P1.field[2]!,
+  };
+}
+
+describe('FusionFxComponent', () => {
+  it('muestra las dos cartas, Magma y la carta robada', () => {
+    const fixture = TestBed.createComponent(FusionFxComponent);
+    fixture.componentRef.setInput('data', fusionData());
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement.querySelector('.fusion-fx') as HTMLElement | null;
+    expect(root).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Magma');
+    expect(fixture.nativeElement.textContent).toContain('Nueva carta');
+    expect(fixture.nativeElement.querySelectorAll('.fusion-mini')).toHaveLength(4);
+    expect(fixture.nativeElement.querySelectorAll('img')).toHaveLength(4);
+  });
+
+  it('no renderiza nada sin datos', () => {
+    const fixture = TestBed.createComponent(FusionFxComponent);
+    fixture.componentRef.setInput('data', null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.fusion-fx')).toBeNull();
+  });
+});

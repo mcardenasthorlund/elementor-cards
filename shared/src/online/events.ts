@@ -64,7 +64,13 @@ export type DebugOperation =
 export type GameAction =
   | { type: 'prepare'; instanceIds: string[] }
   | { type: 'swap'; instanceIds: string[] }
-  | { type: 'attack'; attackerInstanceId: string; targetInstanceId: string }
+  | {
+      type: 'attack';
+      attackerInstanceId: string;
+      targetInstanceId: string;
+      secondTargetInstanceId?: string;
+    }
+  | { type: 'fusion'; instanceIds: [string, string] }
   | { type: 'respond'; accept: boolean }
   | { type: 'roll' }
   | { type: 'activateAbility'; instanceId: string; target: AbilityTarget }

@@ -64,6 +64,7 @@
           [selectedAttackerId]="selectedId()"
           [selectedIds]="selectedSwap()"
           [targetId]="selectedTarget()?.instanceId ?? null"
+          [secondaryTargetId]="selectedSecondaryTarget()?.instanceId ?? null"
           [selectionOwner]="'self'"
           [hpFx]="hpFx()"
           [hiddenIds]="hiddenIds()"
@@ -132,8 +133,21 @@
                   </button>
                   <button type="button" class="bar-action" (click)="cancelSwap()">Cancelar</button>
                 } @else if (selectedAttacker()) {
+                  @if (isSplitAttacker()) {
+                    <button type="button" class="bar-action bar-action--violet" (click)="toggleSplitMode()">
+                      <span class="hidden sm:inline">
+                        {{ splitMode() ? 'Ataque normal' : 'Ataque dividido' }}
+                      </span>
+                      <span class="sm:hidden">{{ splitMode() ? 'Normal' : 'Dividir' }}</span>
+                    </button>
+                  }
                   @if (selectedTarget()) {
-                    <button type="button" class="bar-action bar-action--rose" (click)="confirmAttack()">
+                    <button
+                      type="button"
+                      class="bar-action bar-action--rose"
+                      [disabled]="splitMode() && !selectedSecondaryTarget()"
+                      (click)="confirmAttack()"
+                    >
                       <span class="hidden sm:inline">Confirmar ataque</span>
                       <span class="sm:hidden">Confirmar</span>
                     </button>
@@ -297,11 +311,22 @@
 @if (attackConfirm(); as pair) {
   <app-attack-confirm
     [attacker]="pair.attacker"
-    [target]="pair.target"
+    [targets]="pair.targets"
     (confirm)="onConfirmAttack()"
     (cancel)="closeAttackConfirm()"
   />
 }
+
+@if (fusionConfirm(); as pair) {
+  <app-fusion-confirm
+    [first]="pair.first"
+    [second]="pair.second"
+    (confirm)="confirmFusion()"
+    (cancel)="cancelFusion()"
+  />
+}
+
+<app-fusion-fx [data]="fusionFx()" />
 
 <app-rules-modal [open]="rulesOpen()" (close)="rulesOpen.set(false)" />
 

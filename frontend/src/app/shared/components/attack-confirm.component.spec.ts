@@ -22,7 +22,7 @@ describe('AttackConfirmComponent', () => {
     const { attacker, target } = cards();
     const fixture = TestBed.createComponent(AttackConfirmComponent);
     fixture.componentRef.setInput('attacker', attacker);
-    fixture.componentRef.setInput('target', target);
+    fixture.componentRef.setInput('targets', [target]);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent as string;
@@ -39,7 +39,7 @@ describe('AttackConfirmComponent', () => {
     const { attacker, target } = cards();
     const fixture = TestBed.createComponent(AttackConfirmComponent);
     fixture.componentRef.setInput('attacker', attacker);
-    fixture.componentRef.setInput('target', target);
+    fixture.componentRef.setInput('targets', [target]);
     fixture.detectChanges();
 
     const confirmed = vi.fn();
@@ -65,5 +65,21 @@ describe('AttackConfirmComponent', () => {
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(cancelled).toHaveBeenCalledTimes(2);
+  });
+
+  it('muestra dos objetivos y avisa del reparto', () => {
+    const game = createGame({ seed: 52 });
+    const fixture = TestBed.createComponent(AttackConfirmComponent);
+    fixture.componentRef.setInput('attacker', game.players.P1.field[0]!);
+    fixture.componentRef.setInput('targets', [
+      game.players.P2.field[0]!,
+      game.players.P2.field[1]!,
+    ]);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Confirmar ataque dividido');
+    expect(text).toContain('repartirá entre las dos cartas');
+    expect(fixture.nativeElement.querySelectorAll('img')).toHaveLength(3);
   });
 });

@@ -27,6 +27,10 @@ export interface PendingAttack {
   blocked: number;
   counterRoll: number | null;
   rerolled: boolean;
+  /** Segundo objetivo cuando la carta fusionada reparte el daño. */
+  secondTargetInstanceId?: string | null;
+  /** El ataque reparte el daño entre dos objetivos. */
+  split?: boolean;
 }
 
 export interface PlayerState {
@@ -122,6 +126,14 @@ export type GameEvent =
     }
   | { type: 'ability'; playerId: PlayerId; instanceId: string; abilityName: string }
   | { type: 'reveal'; playerId: PlayerId; instanceIds: string[] }
+  | {
+      type: 'fusion';
+      playerId: PlayerId;
+      sourceInstanceIds: [string, string];
+      sources: [CardInstance, CardInstance];
+      fused: CardInstance;
+      drawn: CardInstance | null;
+    }
   | { type: 'turn'; turn: number; playerId: PlayerId }
   | { type: 'timeout'; playerId: PlayerId }
   | { type: 'gameover'; winner: PlayerId | 'draw' };

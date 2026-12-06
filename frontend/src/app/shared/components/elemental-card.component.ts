@@ -66,6 +66,11 @@ export type CardSelectionState =
               <span class="line-clamp-2 text-[9px] font-bold leading-[1.05] text-slate-50 sm:text-[10px]">
                 {{ definition().name }}
               </span>
+              @if (definition().tier === 2) {
+                <span class="shrink-0 rounded bg-orange-400/20 px-1 py-0.5 text-[7px] font-black text-orange-200">
+                  Nv.2
+                </span>
+              }
             </div>
             <button
               type="button"
@@ -330,7 +335,7 @@ export class ElementalCardComponent {
     }
   });
 
-  readonly art = computed(() => cardArtFor(this.definition().element));
+  readonly art = computed(() => cardArtFor(this.definition()));
 
   protected openInspect(event: Event): void {
     event.stopPropagation();

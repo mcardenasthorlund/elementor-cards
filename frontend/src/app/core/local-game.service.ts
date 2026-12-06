@@ -16,6 +16,7 @@ import {
   debugSetBothLife,
   debugSwapWithElement,
   declareAttack,
+  fuseCards,
   getAttackPrompt,
   passTurn,
   prepare,
@@ -32,6 +33,11 @@ import type { DicePurpose } from '../shared/components/dice-roller.component';
 import { diceSettleMs } from '../shared/components/dice-timing';
 import { buildBattleFx, type BattleFx, type BattleFxKind } from './battle-fx';
 import { deathDuration, deathHitDelay } from './death-timing';
+import {
+  FUSION_ANIMATION_MS,
+  fusionFxFromEvent,
+  type FusionFxData,
+} from './fusion-fx';
 import {
   buildDeathFx,
   buildHpFx,
@@ -63,6 +69,7 @@ export class LocalGameService {
   readonly error = signal<string | null>(null);
   readonly lastEvents = signal<GameEvent[]>([]);
   readonly fx = signal<BattleFx | null>(null);
+  readonly fusionFx = signal<FusionFxData | null>(null);
   readonly deathFx = signal<DeathFx | null>(null);
   readonly hpFx = signal<HpFx[]>([]);
   readonly hiddenIds = signal<ReadonlySet<string>>(new Set());
@@ -85,6 +92,7 @@ export class LocalGameService {
   private hpSeq = 0;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
   private diceTimer: ReturnType<typeof setTimeout> | null = null;
+  private fusionTimer: ReturnType<typeof setTimeout> | null = null;
   private commitTimer: ReturnType<typeof setTimeout> | null = null;
   private clearFxTimer: ReturnType<typeof setTimeout> | null = null;
   private deathHitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -136,13 +144,31 @@ export class LocalGameService {
     this.run(() => swapCards(state, active, instanceIds));
   }
 
+  fuse(instanceIds: [string, string]): void {
+    const state = this.requireState();
+    const active = state.activePlayer;
+    if (!active) return;
+    this.run(() => fuseCards(state, active, instanceIds));
+  }
+
   rollInitiative(): void {
     this.run(() => rollInitiative(this.requireState()));
   }
 
-  attack(attackerInstanceId: string, targetInstanceId: string): void {
+  attack(
+    attackerInstanceId: string,
+    targetInstanceId: string,
+    secondTargetInstanceId?: string,
+  ): void {
     const before = this.state();
-    this.run(() => declareAttack(this.requireState(), attackerInstanceId, targetInstanceId));
+    this.run(() =>
+      declareAttack(
+        this.requireState(),
+        attackerInstanceId,
+        targetInstanceId,
+        secondTargetInstanceId,
+      ),
+    );
     if (this.error()) return;
     if (this.state() === before) return;
     // Confirmar el ataque lanza el dado automáticamente.
@@ -230,6 +256,25 @@ export class LocalGameService {
       if (hpFx.length > 0) this.hpSeq += hpFx.length;
       const spawn = buildSpawnIds(result.events);
       const hidden = deathHiddenIds(death);
+
+      const fusionEvent = result.events.find(
+        (event): event is Extract<GameEvent, { type: 'fusion' }> => event.type === 'fusion',
+      );
+      if (fusionEvent) {
+        this.state.set(result.state);
+        this.fusionFx.set(fusionFxFromEvent(fusionEvent));
+        this.animating.set(true);
+        this.pauseTurnClock();
+        if (this.fusionTimer) clearTimeout(this.fusionTimer);
+        this.fusionTimer = setTimeout(() => {
+          this.fusionTimer = null;
+          this.fusionFx.set(null);
+          this.animating.set(false);
+          if (spawn.size > 0) this.flashSpawn(spawn);
+          this.syncTurnClock();
+        }, FUSION_ANIMATION_MS);
+        return;
+      }
 
       const hasDamage = result.events.some((event) => event.type === 'damage');
       let battleFx: BattleFx | null = null;
@@ -572,6 +617,7 @@ export class LocalGameService {
       this.postTimer,
       this.spawnTimer,
       this.errorTimer,
+      this.fusionTimer,
     ]) {
       if (timer) clearTimeout(timer);
     }
@@ -582,6 +628,8 @@ export class LocalGameService {
     this.postTimer = null;
     this.spawnTimer = null;
     this.errorTimer = null;
+    this.fusionTimer = null;
+    this.fusionFx.set(null);
     this.pendingState = null;
     this.pendingDeathState = null;
     this.pendingFx = null;

@@ -20,10 +20,10 @@ import { themeFor } from '../../core/element-theme';
         (click)="$event.stopPropagation()"
       >
         <p class="text-center text-[10px] font-bold uppercase tracking-[0.24em] text-rose-300">
-          Confirmar ataque
+          Confirmar ataque{{ targets().length > 1 ? ' dividido' : '' }}
         </p>
 
-        <div class="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <div class="mt-3 grid grid-cols-[1fr_auto_1.1fr] items-center gap-2">
           <div
             class="rounded-2xl border bg-slate-900/60 p-2 text-center"
             [style.border-color]="attackerTheme().color"
@@ -49,32 +49,37 @@ import { themeFor } from '../../core/element-theme';
 
           <div class="text-xl font-black leading-none text-rose-300">→</div>
 
-          <div
-            class="rounded-2xl border bg-slate-900/60 p-2 text-center"
-            [style.border-color]="targetTheme().color"
-          >
-            <div class="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl bg-slate-950/60">
-              <img
-                class="h-full w-full object-contain"
-                [src]="targetArt()"
-                [alt]="target().definition.name"
-                draggable="false"
-              />
-            </div>
-            <div class="mt-1 line-clamp-2 text-[10px] font-black text-white">
-              {{ target().definition.name }}
-            </div>
-            <div class="text-[9px] text-slate-400">
-              VID {{ target().currentHp }}/{{ target().maxHp }}
-            </div>
-            <div class="text-[9px] text-slate-400">
-              ATQ {{ targetAtk() }} · CA {{ targetCa() }}
-            </div>
+          <div class="flex flex-col gap-2">
+            @for (target of targets(); track target.instanceId) {
+              <div
+                class="rounded-2xl border bg-slate-900/60 p-2 text-center"
+                [style.border-color]="themeOf(target).color"
+              >
+                <div class="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl bg-slate-950/60">
+                  <img
+                    class="h-full w-full object-contain"
+                    [src]="artOf(target)"
+                    [alt]="target.definition.name"
+                    draggable="false"
+                  />
+                </div>
+                <div class="mt-1 line-clamp-1 text-[9px] font-black text-white">
+                  {{ target.definition.name }}
+                </div>
+                <div class="text-[8px] text-slate-400">
+                  VID {{ target.currentHp }}/{{ target.maxHp }}
+                </div>
+              </div>
+            }
           </div>
         </div>
 
         <p class="mt-3 text-center text-[11px] leading-snug text-slate-400">
-          El dado se lanzará automáticamente al confirmar.
+          @if (targets().length > 1) {
+            El daño del dado se repartirá entre las dos cartas. No habrá contraataque.
+          } @else {
+            El dado se lanzará automáticamente al confirmar.
+          }
         </p>
 
         <div class="mt-4 flex gap-2">
@@ -99,22 +104,24 @@ import { themeFor } from '../../core/element-theme';
 })
 export class AttackConfirmComponent {
   readonly attacker = input.required<CardInstance>();
-  readonly target = input.required<CardInstance>();
+  readonly targets = input.required<CardInstance[]>();
   readonly confirm = output<void>();
   readonly cancel = output<void>();
 
   readonly attackerTheme = computed(() => themeFor(this.attacker().definition.element));
-  readonly targetTheme = computed(() => themeFor(this.target().definition.element));
-  readonly attackerArt = computed(() => cardArtFor(this.attacker().definition.element));
-  readonly targetArt = computed(() => cardArtFor(this.target().definition.element));
+  readonly attackerArt = computed(() => cardArtFor(this.attacker().definition));
   readonly attackerAtk = computed(() =>
     Math.max(0, this.attacker().definition.atk + this.attacker().atkModifier),
   );
-  readonly targetAtk = computed(() =>
-    Math.max(0, this.target().definition.atk + this.target().atkModifier),
-  );
   readonly attackerCa = computed(() => Math.max(0, Math.ceil(this.attackerAtk() / 2)));
-  readonly targetCa = computed(() => Math.max(0, Math.ceil(this.targetAtk() / 2)));
+
+  protected themeOf(card: CardInstance) {
+    return themeFor(card.definition.element);
+  }
+
+  protected artOf(card: CardInstance): string {
+    return cardArtFor(card.definition);
+  }
 
   @HostListener('document:keydown.escape')
   protected onEscape(): void {

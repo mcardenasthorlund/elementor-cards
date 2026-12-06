@@ -1,4 +1,4 @@
-import type { Element } from '@shared/models/card.model';
+import type { CardDefinition, Element } from '@shared/models/card.model';
 
 /**
  * Arte de cada elemento. Los elementos sin sprite propio usan el de fuego como
@@ -8,10 +8,17 @@ const ELEMENT_ART: Partial<Record<Element, string>> = {
   fuego: 'assets/cards/fuego.png',
   agua: 'assets/cards/agua.png',
   gravedad: 'assets/cards/gravedad.png',
+  rayo: 'assets/cards/rayo.png',
 };
 
 const DEFAULT_ART = ELEMENT_ART.fuego ?? 'assets/cards/fuego.png';
 
-export function cardArtFor(element: Element): string {
+export function cardArtFor(
+  card: Pick<CardDefinition, 'element' | 'tier'> | Element,
+): string {
+  const element = typeof card === 'string' ? card : card.element;
+  if (element === 'fuego' && typeof card !== 'string' && card.tier === 2) {
+    return 'assets/cards/fuego-nivel2.png';
+  }
   return ELEMENT_ART[element] ?? DEFAULT_ART;
 }

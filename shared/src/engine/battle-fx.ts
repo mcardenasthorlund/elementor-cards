@@ -5,6 +5,13 @@ export type BattleFxKind = 'attack' | 'counter';
 
 export type BattleFxOutcome = 'hit' | 'miss' | 'blocked' | 'counter-hit' | 'counter-miss';
 
+export interface BattleFxExtraTarget {
+  targetInstanceId: string;
+  targetPlayerId: PlayerId;
+  damage: number;
+  blocked: number;
+}
+
 export interface BattleFx {
   id: number;
   kind: BattleFxKind;
@@ -20,6 +27,8 @@ export interface BattleFx {
   damage: number;
   /** Daño bloqueado por la defensa. */
   blocked: number;
+  /** Impactos adicionales de un ataque repartido. */
+  extraTargets: BattleFxExtraTarget[];
 }
 
 interface FieldEntry {
@@ -82,6 +91,20 @@ export function buildBattleFx(
       event.type === 'damage' && event.target === 'card' && event.instanceId === targetInstanceId,
   );
 
+  const extraTargets: BattleFxExtraTarget[] = events
+    .filter(
+      (event): event is Extract<GameEvent, { type: 'damage' }> =>
+        event.type === 'damage' &&
+        event.target === 'card' &&
+        event.instanceId !== targetInstanceId,
+    )
+    .map((event) => ({
+      targetInstanceId: event.instanceId,
+      targetPlayerId: event.playerId,
+      damage: event.amount,
+      blocked: event.blocked,
+    }));
+
   if (!cardDamage) {
     return {
       id,
@@ -94,6 +117,7 @@ export function buildBattleFx(
       outcome: kind === 'counter' ? 'counter-miss' : 'miss',
       damage: 0,
       blocked: 0,
+      extraTargets,
     };
   }
 
@@ -119,5 +143,6 @@ export function buildBattleFx(
     outcome,
     damage: cardDamage.amount,
     blocked: cardDamage.blocked,
+    extraTargets,
   };
 }

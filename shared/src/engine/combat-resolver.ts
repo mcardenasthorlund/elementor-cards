@@ -101,6 +101,7 @@ export function declareAttack(
   input: GameState,
   attackerInstanceId: string,
   targetInstanceId: string,
+  secondTargetInstanceId?: string,
 ): ActionResult {
   const state = cloneState(input);
   assert(state.phase === 'PLAY', 'La partida no está en curso.');
@@ -126,6 +127,24 @@ export function declareAttack(
     `${target.definition.name} no puede ser objetivo mientras tenga otra aliada viva.`,
   );
 
+  let secondTarget: CardInstance | null = null;
+  if (secondTargetInstanceId) {
+    assert(
+      attacker.card.definition.splitAttack,
+      'Esta carta no puede repartir el ataque entre dos objetivos.',
+    );
+    assert(
+      secondTargetInstanceId !== targetInstanceId,
+      'Debes elegir dos cartas rivales distintas.',
+    );
+    secondTarget = findCardInField(defender, secondTargetInstanceId) ?? null;
+    assert(secondTarget && isAlive(secondTarget), 'La segunda carta objetivo no es válida.');
+    assert(
+      allUntargetable || canBeTargeted(secondTarget, defender.field),
+      `${secondTarget.definition.name} no puede ser objetivo mientras tenga otra aliada viva.`,
+    );
+  }
+
   state.pendingAttack = {
     attackerInstanceId,
     targetInstanceId,
@@ -135,12 +154,16 @@ export function declareAttack(
     blocked: 0,
     counterRoll: null,
     rerolled: false,
+    secondTargetInstanceId: secondTarget?.instanceId ?? null,
+    split: Boolean(secondTarget),
   };
 
   appendLog(
     state,
     'attack',
-    `${attacker.card.definition.name} (${attacker.player.name}) ataca a ${target.definition.name} (${defender.name}).`,
+    secondTarget
+      ? `${attacker.card.definition.name} (${attacker.player.name}) reparte su ataque entre ${target.definition.name} y ${secondTarget.definition.name}.`
+      : `${attacker.card.definition.name} (${attacker.player.name}) ataca a ${target.definition.name} (${defender.name}).`,
     { playerId: attacker.playerId, cardName: attacker.card.definition.name },
   );
 
@@ -197,6 +220,12 @@ export function rollAttack(input: GameState, d6?: number): ActionResult {
     `${attacker.card.definition.name} saca ${roll}: ${damage} de daño a ${target.card.definition.name}.`,
     { playerId: attacker.playerId, cardName: attacker.card.definition.name, value: damage },
   );
+
+  if (pending.split && pending.secondTargetInstanceId) {
+    const secondary = ownerOf(state, pending.secondTargetInstanceId);
+    applySplitDamage(state, events, attacker, target, secondary, damage);
+    return { state, events };
+  }
 
   if (getDefenseAbility(target.card, roll)) {
     pending.stage = 'DEFENSE';
@@ -380,6 +409,85 @@ export function rollCounter(input: GameState, d6?: number): ActionResult {
 
   finishAttack(state, events);
   return { state, events };
+}
+
+/**
+ * Ataque repartido: el daño total se divide lo más parejo posible entre dos
+ * cartas. No hay defensa ni contraataque; cada carta aplica su reducción.
+ */
+function applySplitDamage(
+  state: GameState,
+  events: GameEvent[],
+  attacker: CardOwner,
+  primary: CardOwner,
+  secondary: CardOwner,
+  total: number,
+): void {
+  const firstAmount = Math.ceil(total / 2);
+  const secondAmount = Math.floor(total / 2);
+
+  for (const { owner, amount } of [
+    { owner: primary, amount: firstAmount },
+    { owner: secondary, amount: secondAmount },
+  ]) {
+    if (!isAlive(owner.card)) continue;
+
+    const reduction = effectsOf(owner.card, 'damageReduction').reduce(
+      (sum, effect) => sum + (effect.type === 'damageReduction' ? effect.amount : 0),
+      0,
+    );
+    const effective = Math.max(0, amount - reduction);
+
+    owner.card.currentHp -= effective;
+    owner.card.attacksReceived += 1;
+    if (owner.card.currentHp > 0) owner.card.survivedAttack = true;
+
+    events.push({
+      type: 'damage',
+      target: 'card',
+      playerId: owner.playerId,
+      instanceId: owner.card.instanceId,
+      amount: effective,
+      blocked: 0,
+    });
+    appendLog(
+      state,
+      'damage',
+      `${attacker.card.definition.name} reparte ${effective} de daño a ${owner.card.definition.name}` +
+        (reduction > 0 ? ` (${reduction} reducido).` : '.'),
+      { playerId: owner.playerId, cardName: owner.card.definition.name, value: effective },
+    );
+
+    if (effective > 0) {
+      for (const effect of effectsOf(attacker.card, 'lifesteal')) {
+        if (effect.type !== 'lifesteal') continue;
+        const healed = healCard(attacker.card, effect.amount);
+        if (healed > 0) {
+          events.push({
+            type: 'heal',
+            playerId: attacker.playerId,
+            instanceId: attacker.card.instanceId,
+            amount: healed,
+          });
+          appendLog(state, 'heal', `${attacker.card.definition.name} absorbe ${healed} de VID.`, {
+            playerId: attacker.playerId,
+            cardName: attacker.card.definition.name,
+            value: healed,
+          });
+        }
+      }
+    }
+
+    if (owner.card.currentHp <= 0) {
+      handleCardDeath(state, events, owner.playerId, owner.card);
+      if (state.phase === 'GAME_OVER') {
+        finishAttack(state, events);
+        return;
+      }
+    }
+  }
+
+  finishAttack(state, events);
 }
 
 function applyDamageAndContinue(state: GameState, events: GameEvent[]): void {

@@ -17,13 +17,15 @@ Node/Socket.IO y Docker listo para desplegar.
 - **Generación aleatoria de mazos**: vida 5-10, ATQ 2-7, VAL 1-5, pasivas y
   activas CD 3.
 - **Carta especial Prisma Arcoíris** con un 1 % de probabilidad por mazo.
+- **Fusión de Fuego**: dos cartas de Fuego se combinan en **Magma** (11 VID,
+  ATQ alto, pasiva heredada y ataque dividido entre dos rivales).
 - **Modo tablero sin rondas**: 3 cartas en mesa, 10 puntos de vida y turnos
   alternos.
 - **Cambios con daño retenido**: la carta que sale conserva su daño y penaliza a
   la entrante; animaciones de vida, explosión y reemplazo.
 - **Temporizador de turno**: 30 s para decidir, pausa al tirar el dado y modo
   crítico de 15 s con ondas de sonido cuando ambos jugadores están a 5 o menos.
-- **53 tests del motor + 63 de Angular + 30 del backend**.
+- **58 tests del motor + 67 de Angular + 31 del backend**.
 - **Menú Superadmin** de pruebas: triple clic en «Turno» para vida 4/4, eliminar
   cartas, forzar el Prisma Arcoíris, cambiar por un elemento elegido o hacer
   perder a un jugador.
@@ -224,6 +226,22 @@ por turno**. Las defensivas se ofrecen al ser atacada.
 - Si el defensor sobrevive, contraataca con `d6`: 4, 5 o 6 aplican su CA.
 - Las pasivas y activas se resuelven en `shared/src/engine/combat-resolver.ts`.
 
+### Fusión
+
+- Si el jugador activo tiene **dos cartas de Fuego normales** en la mesa, puede
+  seleccionar una y después la otra para abrir la confirmación de fusión.
+- La fusión consume ambas cartas, coloca **Magma** en el hueco de la primera,
+  roba una carta nueva para el otro hueco y **termina el turno**.
+- Magma tiene **11 VID**, ATQ aleatorio entre 2 y 7 con más peso en los valores
+  altos, conserva la pasiva normal de la primera carta y añade la pasiva
+  **Fusión ígnea**.
+- Ataque dividido: al atacar con Magma se puede elegir **un objetivo** (ataque
+  normal) o **dos objetivos**. Con dos, se tira un solo d6, el daño se reparte
+  `ceil(total / 2)` y `floor(total / 2)`, cada carta aplica su reducción y no hay
+  defensa ni contraataque.
+- La animación de fusión dura más de 5 segundos: las cartas orbitan, chocan,
+  una explosión cubre la pantalla y aparecen Magma y la carta nueva.
+
 ---
 
 ## Generación aleatoria
@@ -239,6 +257,7 @@ Todo el catálogo se genera en `shared/src/data/card-factory.ts`:
 | Pasiva | Siempre una, sorteada del pool |
 | Activa CD 3 | ~35 % de las cartas |
 | Prisma Arcoíris | 1 % por mazo (11 VID, ATQ 10, sin habilidad) |
+| Magma (fusión) | 11 VID, ATQ 2-7 ponderado a 5-7, pasiva heredada + Fusión ígnea |
 
 Los nombres de las cartas normales son exactamente su elemento: **Agua, Fuego,
 Luz, Oscuridad, Hielo, Viento, Tierra, Gravedad y Rayo**. Cada mazo garantiza al
@@ -380,6 +399,8 @@ Cobertura actual del motor:
 - Herramientas de superadmin: vida 4/4, muerte forzada, arcoíris sin duplicados,
   cambio controlado por elemento y derrota inmediata.
 - Muerte, pérdida de 1 vida y reemplazo inmediato.
+- Fusión de dos cartas de Fuego en Magma, robo de reemplazo y fin de turno.
+- Ataque dividido: un d6, reparto `ceil/floor`, sin contraataque.
 - Tablas de daño, contraataques, bloqueos y reducción.
 - Pasivas nuevas (regeneración, robo de vida, intocable, furia).
 - Fin de partida y empate.
@@ -393,6 +414,8 @@ Cobertura de la interfaz:
 - Temporizador: cuenta regresiva, pausa y modo crítico con ondas de sonido.
 - Dado 3D: giro, valor oculto durante el vuelo, aterrizaje y caras correctas.
 - Menú Superadmin: listado de cartas, acciones y estado cerrado.
+- Fusión: modal de confirmación, overlay de 5+ segundos y sprite Nv.2.
+- Ataque dividido: selección de dos objetivos y confirmación.
 - Estado diferido del servicio y cancelación de la animación.
 - Apertura, giro y cierre de la ficha de carta.
 - Duelo ambiental de la home.
@@ -406,4 +429,5 @@ Cobertura del backend:
   acciones fuera de turno, cambiar cartas, atacar y reconectar.
 - Validación de payloads, bloqueo durante animaciones de ataque, penalización y
   muerte, timeout autoritativo del turno y revancha por votación.
+- Fusión autoritativa con bloqueo de 6 s para la animación.
 - Acciones de superadmin autoritativas y bandera `DEBUG_TOOLS`.

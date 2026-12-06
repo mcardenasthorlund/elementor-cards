@@ -22,6 +22,11 @@ import { diceSettleMs } from '../shared/components/dice-timing';
 import type { DiceState } from './local-game.service';
 import { deathDuration, deathHitDelay } from './death-timing';
 import {
+  FUSION_ANIMATION_MS,
+  fusionFxFromEvent,
+  type FusionFxData,
+} from './fusion-fx';
+import {
   buildDeathFx,
   buildHpFx,
   buildSpawnIds,
@@ -52,6 +57,7 @@ export class OnlineGameService {
   readonly events = signal<GameEvent[]>([]);
   readonly dice = signal<DiceState | null>(null);
   readonly fx = signal<BattleFx | null>(null);
+  readonly fusionFx = signal<FusionFxData | null>(null);
   readonly deathFx = signal<DeathFx | null>(null);
   readonly hpFx = signal<HpFx[]>([]);
   readonly hiddenIds = signal<ReadonlySet<string>>(new Set());
@@ -83,6 +89,7 @@ export class OnlineGameService {
   private hpSeq = 0;
   private fxTimer: ReturnType<typeof setTimeout> | null = null;
   private diceTimer: ReturnType<typeof setTimeout> | null = null;
+  private fusionTimer: ReturnType<typeof setTimeout> | null = null;
   private deathHitTimer: ReturnType<typeof setTimeout> | null = null;
   private postTimer: ReturnType<typeof setTimeout> | null = null;
   private spawnTimer: ReturnType<typeof setTimeout> | null = null;
@@ -219,8 +226,21 @@ export class OnlineGameService {
     this.action({ type: 'swap', instanceIds });
   }
 
-  attack(attackerInstanceId: string, targetInstanceId: string): void {
-    this.action({ type: 'attack', attackerInstanceId, targetInstanceId });
+  attack(
+    attackerInstanceId: string,
+    targetInstanceId: string,
+    secondTargetInstanceId?: string,
+  ): void {
+    this.action({
+      type: 'attack',
+      attackerInstanceId,
+      targetInstanceId,
+      ...(secondTargetInstanceId ? { secondTargetInstanceId } : {}),
+    });
+  }
+
+  fuse(instanceIds: [string, string]): void {
+    this.action({ type: 'fusion', instanceIds });
   }
 
   respond(accept: boolean): void {
@@ -364,6 +384,27 @@ export class OnlineGameService {
     if (hpFx.length > 0) this.hpSeq += hpFx.length;
     const spawn = buildSpawnIds(update.events);
     const hidden = deathHiddenIds(death);
+
+    const fusionEvent = update.events.find(
+      (event): event is Extract<GameEvent, { type: 'fusion' }> => event.type === 'fusion',
+    );
+    if (fusionEvent) {
+      this.view.set(update.view);
+      this.prompt.set(update.prompt);
+      this.turnDeadline.set(update.turnDeadline);
+      this.turnDurationMs.set(update.turnDurationMs);
+      this.fusionFx.set(fusionFxFromEvent(fusionEvent));
+      this.animating.set(true);
+      if (this.fusionTimer) clearTimeout(this.fusionTimer);
+      this.fusionTimer = setTimeout(() => {
+        this.fusionTimer = null;
+        this.fusionFx.set(null);
+        this.animating.set(false);
+        if (spawn.size > 0) this.flashSpawn(spawn);
+        this.drainQueue();
+      }, FUSION_ANIMATION_MS);
+      return;
+    }
 
     // El reloj se actualiza ya, aunque la animación se aplique después.
     this.turnDeadline.set(update.turnDeadline);
@@ -548,12 +589,14 @@ export class OnlineGameService {
   private reset(): void {
     if (this.fxTimer) clearTimeout(this.fxTimer);
     if (this.diceTimer) clearTimeout(this.diceTimer);
+    if (this.fusionTimer) clearTimeout(this.fusionTimer);
     if (this.deathHitTimer) clearTimeout(this.deathHitTimer);
     if (this.errorTimer) clearTimeout(this.errorTimer);
     if (this.postTimer) clearTimeout(this.postTimer);
     if (this.spawnTimer) clearTimeout(this.spawnTimer);
     this.fxTimer = null;
     this.diceTimer = null;
+    this.fusionTimer = null;
     this.deathHitTimer = null;
     this.errorTimer = null;
     this.postTimer = null;
@@ -564,6 +607,7 @@ export class OnlineGameService {
     this.events.set([]);
     this.dice.set(null);
     this.fx.set(null);
+    this.fusionFx.set(null);
     this.deathFx.set(null);
     this.hpFx.set([]);
     this.hiddenIds.set(new Set());
@@ -591,11 +635,13 @@ export class OnlineGameService {
   private clearRoomState(): void {
     if (this.fxTimer) clearTimeout(this.fxTimer);
     if (this.diceTimer) clearTimeout(this.diceTimer);
+    if (this.fusionTimer) clearTimeout(this.fusionTimer);
     if (this.deathHitTimer) clearTimeout(this.deathHitTimer);
     if (this.postTimer) clearTimeout(this.postTimer);
     if (this.spawnTimer) clearTimeout(this.spawnTimer);
     this.fxTimer = null;
     this.diceTimer = null;
+    this.fusionTimer = null;
     this.deathHitTimer = null;
     this.postTimer = null;
     this.spawnTimer = null;
@@ -604,6 +650,7 @@ export class OnlineGameService {
     this.prompt.set(null);
     this.events.set([]);
     this.fx.set(null);
+    this.fusionFx.set(null);
     this.deathFx.set(null);
     this.hpFx.set([]);
     this.hiddenIds.set(new Set());

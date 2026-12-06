@@ -260,6 +260,58 @@ export function createSpecialCard(playerId: PlayerId, slot = 0): CardInstance {
   return createInstance(playerId, slot, definition);
 }
 
+export const FUSED_FIRE_NAME = 'Magma';
+
+/** ATQ de la fusión: mismos valores normales, cargado a los más altos. */
+export function rollFusedAtk(state: GameState): number {
+  const roll = randomInt(state, 100);
+  if (roll < 5) return 2;
+  if (roll < 13) return 3;
+  if (roll < 25) return 4;
+  if (roll < 45) return 5;
+  if (roll < 70) return 6;
+  return 7;
+}
+
+/**
+ * Carta resultante de fusionar dos cartas de Fuego: 11 de VID, pasiva normal
+ * heredada y una pasiva especial que permite repartir el ataque entre dos
+ * cartas rivales.
+ */
+export function createFusedFireCard(
+  state: GameState,
+  playerId: PlayerId,
+  slot: number,
+  inheritedPassive: CardAbility | null,
+): CardInstance {
+  const atk = rollFusedAtk(state);
+  const definition = buildDefinition(
+    playerId,
+    slot,
+    'fuego',
+    FUSED_FIRE_NAME,
+    11,
+    atk,
+    5,
+    inheritedPassive,
+    null,
+  );
+  const card = createInstance(playerId, slot, definition);
+  // Id propio para no chocar con la carta de fuego que ocupaba el hueco.
+  card.instanceId = `${playerId}-${slot}-magma`;
+  card.definition.id = `${playerId}-${slot}-magma`;
+  card.definition.tier = 2;
+  card.definition.splitAttack = true;
+  card.definition.fusionPassive = {
+    name: 'Fusión ígnea',
+    text: 'Al atacar puede repartir el daño entre dos cartas rivales.',
+    timing: 'passive',
+    cooldown: 0,
+    effects: [],
+  };
+  return card;
+}
+
 function generateNormalCard(
   state: GameState,
   playerId: PlayerId,

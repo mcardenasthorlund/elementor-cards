@@ -129,6 +129,7 @@ export class PlayerPanelComponent {
   readonly selectedAttackerId = input<string | null>(null);
   readonly selectedIds = input<ReadonlySet<string>>(new Set<string>());
   readonly targetId = input<string | null>(null);
+  readonly secondaryTargetId = input<string | null>(null);
   readonly selectionOwner = input<'self' | 'rival' | null>(null);
   readonly hpFx = input<HpFx[]>([]);
   readonly hiddenIds = input<ReadonlySet<string>>(new Set());
@@ -198,7 +199,8 @@ export class PlayerPanelComponent {
   isTargetable(card: CardInstance): boolean {
     return (
       this.targetableIds().has(card.instanceId) &&
-      card.instanceId !== this.targetId()
+      card.instanceId !== this.targetId() &&
+      card.instanceId !== this.secondaryTargetId()
     );
   }
 
@@ -210,7 +212,7 @@ export class PlayerPanelComponent {
     if (card.instanceId === this.selectedAttackerId()) {
       return this.selectionOwner() === 'rival' ? 'rival-attacker' : 'attacker';
     }
-    if (card.instanceId === this.targetId()) {
+    if (card.instanceId === this.targetId() || card.instanceId === this.secondaryTargetId()) {
       return this.selectionOwner() === 'rival' ? 'rival-target' : 'target';
     }
     if (this.selectedIds().has(card.instanceId)) {

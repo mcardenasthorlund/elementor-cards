@@ -16,6 +16,7 @@ function battleFor(element: Element, outcome: BattleFxOutcome = 'hit'): BattleFx
     outcome,
     damage: outcome === 'hit' ? 3 : 0,
     blocked: 0,
+    extraTargets: [],
   };
 }
 

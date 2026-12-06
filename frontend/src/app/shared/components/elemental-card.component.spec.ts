@@ -18,7 +18,7 @@ describe('ElementalCardComponent', () => {
   it('muestra el sprite y los datos de vida, ataque y CA', () => {
     const card = sampleCard();
     // Elemento sin sprite propio: se usa fuego como marcador.
-    card.definition.element = 'rayo';
+    card.definition.element = 'tierra';
     const fixture = TestBed.createComponent(ElementalCardComponent);
     fixture.componentRef.setInput('card', card);
     fixture.detectChanges();
@@ -47,10 +47,11 @@ describe('ElementalCardComponent', () => {
     expect(text).not.toContain('VAL');
   });
 
-  it('usa los sprites propios de agua y gravedad', () => {
+  it('usa los sprites propios de agua, gravedad y rayo', () => {
     const cases = [
       { element: 'agua', path: 'assets/cards/agua.png' },
       { element: 'gravedad', path: 'assets/cards/gravedad.png' },
+      { element: 'rayo', path: 'assets/cards/rayo.png' },
     ] as const;
 
     for (const { element, path } of cases) {
@@ -65,6 +66,22 @@ describe('ElementalCardComponent', () => {
       ) as HTMLImageElement | null;
       expect(art?.getAttribute('src')).toBe(path);
     }
+  });
+
+  it('usa el sprite de Magma para las cartas fusionadas', () => {
+    const card = sampleCard();
+    card.definition.element = 'fuego';
+    card.definition.tier = 2;
+    card.definition.name = 'Magma';
+    const fixture = TestBed.createComponent(ElementalCardComponent);
+    fixture.componentRef.setInput('card', card);
+    fixture.detectChanges();
+
+    const art = fixture.nativeElement.querySelector(
+      '.card-art img',
+    ) as HTMLImageElement | null;
+    expect(art?.getAttribute('src')).toBe('assets/cards/fuego-nivel2.png');
+    expect(fixture.nativeElement.textContent).toContain('Nv.2');
   });
 
   it('solo muestra iconos de habilidad cuando existen', () => {
