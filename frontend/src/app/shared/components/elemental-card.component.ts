@@ -21,7 +21,9 @@ export type CardSelectionState =
   | 'swap'
   | 'rival-attacker'
   | 'rival-target'
-  | 'rival-swap';
+  | 'rival-swap'
+  | 'ability'
+  | 'rival-ability';
 
 @Component({
   selector: 'app-elemental-card',
@@ -35,7 +37,7 @@ export type CardSelectionState =
       [class.selected]="selected()"
       [class.highlight]="highlight()"
       [class.dimmed]="dimmed() || isDead()"
-      [class.attacker-selected]="isAttacker()"
+      [class.attacker-selected]="isAttacker() || isAbility()"
       [class.target-selected]="isTarget()"
       [class.swap-selected]="isSwap()"
       [class.rival-selected]="isRival()"
@@ -301,6 +303,9 @@ export class ElementalCardComponent {
   readonly isSwap = computed(
     () => this.selection() === 'swap' || this.selection() === 'rival-swap',
   );
+  readonly isAbility = computed(
+    () => this.selection() === 'ability' || this.selection() === 'rival-ability',
+  );
   readonly isRival = computed(() => this.selection()?.startsWith('rival-') ?? false);
 
   readonly selectionBadge = computed<string | null>(() => {
@@ -311,12 +316,16 @@ export class ElementalCardComponent {
         return 'Objetivo';
       case 'swap':
         return 'Cambio';
+      case 'ability':
+        return 'Habilidad';
       case 'rival-attacker':
         return 'Rival ataca';
       case 'rival-target':
         return 'Objetivo rival';
       case 'rival-swap':
         return 'Rival cambia';
+      case 'rival-ability':
+        return 'Habilidad rival';
       default:
         return null;
     }

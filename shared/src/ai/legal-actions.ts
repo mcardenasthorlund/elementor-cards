@@ -5,7 +5,6 @@ import type {
   PlayerId,
 } from '../models/game-state.model';
 import {
-  canBeTargeted,
   getActiveAbility,
   isAlive,
 } from '../engine/abilities';
@@ -47,13 +46,7 @@ export function attackActions(state: GameState, playerId: PlayerId): TurnAction[
   );
   const aliveTargets = defender.field.filter(isAlive);
   if (aliveTargets.length === 0) return [];
-
-  const allUntargetable = aliveTargets.every(
-    (card) => !canBeTargeted(card, aliveTargets),
-  );
-  const targets = aliveTargets.filter(
-    (card) => allUntargetable || canBeTargeted(card, aliveTargets),
-  );
+  const targets = aliveTargets;
 
   const result: TurnAction[] = [];
   for (const attacker of attackers) {

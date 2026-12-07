@@ -1,7 +1,6 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { io as ioClient, type Socket } from 'socket.io-client';
-import { canBeTargeted } from '../../shared/src/index';
 import type {
   ClientToServerEvents,
   GameActionAck,
@@ -172,8 +171,7 @@ describe('online sockets', () => {
     const attacker = currentView.view.players[currentId].field[0]!;
     const rivalField = currentView.view.players[rivalId].field;
     const alive = rivalField.filter((card) => card.currentHp > 0);
-    const valid = alive.filter((card) => canBeTargeted(card, alive));
-    const target = (valid[0] ?? alive[0])!;
+    const target = alive[0]!;
     const intent = {
       type: 'attack' as const,
       attackerId: attacker.instanceId,
@@ -224,8 +222,7 @@ describe('online sockets', () => {
     const attacker = currentView.view.players[currentId!].field[0]!;
     const rivalField = currentView.view.players[rivalId].field;
     const alive = rivalField.filter((card) => card.currentHp > 0);
-    const validTargets = alive.filter((card) => canBeTargeted(card, alive));
-    const target = (validTargets[0] ?? alive[0])!;
+    const target = alive[0]!;
 
     const illegalAttack = await request<GameActionAck>((callback) =>
       nonCurrentSocket.emit(

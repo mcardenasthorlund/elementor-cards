@@ -31,6 +31,7 @@ import {
   turnDurationForHp,
   type BotAction,
   type BotDifficulty,
+  type BotIntent,
 } from '@shared/index';
 import type { DicePurpose } from '../shared/components/dice-roller.component';
 import { diceSettleMs } from '../shared/components/dice-timing';
@@ -65,6 +66,7 @@ const HP_MS = 700;
 const HP_REDUCED_MS = 250;
 const SPAWN_MS = 500;
 const BOT_DELAY_MS = 650;
+const BOT_INTENT_MS = 1200;
 
 export type LocalGameMode = 'dev' | 'bot';
 
@@ -74,6 +76,7 @@ export class LocalGameService {
   readonly mode = signal<LocalGameMode>('dev');
   readonly difficulty = signal<BotDifficulty>('normal');
   readonly botThinking = signal(false);
+  readonly botIntent = signal<BotIntent | null>(null);
   readonly dice = signal<DiceState | null>(null);
   readonly error = signal<string | null>(null);
   readonly lastEvents = signal<GameEvent[]>([]);
@@ -124,6 +127,7 @@ export class LocalGameService {
   private pendingHp: HpFx[] = [];
   private pendingSpawn: ReadonlySet<string> = new Set();
   private pendingHidden: ReadonlySet<string> = new Set();
+  private pendingBotAction: BotAction | null = null;
 
   startGame(p1Name: string, p2Name: string): void {
     this.startGameWithMode(p1Name, p2Name, 'dev', this.difficulty());
@@ -269,11 +273,20 @@ export class LocalGameService {
 
   // --- Modo Bot ---------------------------------------------------------
 
+  private scheduleBotTimer(delay: number): void {
+    if (this.botTimer) return;
+    this.botTimer = setTimeout(() => {
+      this.botTimer = null;
+      this.runBotStep();
+    }, delay);
+  }
+
   private maybeScheduleBot(): void {
     if (this.mode() !== 'bot') {
       this.botThinking.set(false);
       return;
     }
+    if (this.pendingBotAction) return;
     if (this.botTimer) return;
     if (this.animating()) return;
     if (!this.hasBotDecision()) {
@@ -282,11 +295,7 @@ export class LocalGameService {
     }
 
     this.botThinking.set(true);
-    this.botTimer = setTimeout(() => {
-      this.botTimer = null;
-      this.botThinking.set(false);
-      this.runBotStep();
-    }, BOT_DELAY_MS);
+    this.scheduleBotTimer(BOT_DELAY_MS);
   }
 
   private hasBotDecision(): boolean {
@@ -306,22 +315,30 @@ export class LocalGameService {
     return state.phase === 'PLAY' && state.activePlayer === 'P2';
   }
 
-  private runBotStep(): void {
-    const state = this.state();
-    if (!state || this.mode() !== 'bot' || this.animating()) return;
-    if (!this.hasBotDecision()) {
-      this.maybeScheduleBot();
-      return;
+  private intentFor(action: BotAction): BotIntent | null {
+    switch (action.type) {
+      case 'attack':
+        return {
+          type: 'attack',
+          attackerId: action.attackerId,
+          targetIds: action.targetIds,
+        };
+      case 'swap':
+        return { type: 'swap', instanceIds: action.instanceIds };
+      case 'fuse':
+        return { type: 'fuse', instanceIds: action.instanceIds };
+      case 'activateAbility':
+        return {
+          type: 'ability',
+          instanceId: action.instanceId,
+          target: action.target,
+        };
+      default:
+        return null;
     }
+  }
 
-    let action: BotAction;
-    try {
-      action = chooseBotAction(state, 'P2', this.difficulty());
-    } catch {
-      this.botThinking.set(false);
-      return;
-    }
-
+  private executeBotAction(action: BotAction): void {
     switch (action.type) {
       case 'prepare':
         this.prepare('P2', action.instanceIds);
@@ -353,7 +370,54 @@ export class LocalGameService {
       default:
         break;
     }
+  }
 
+  private runBotStep(): void {
+    const state = this.state();
+    if (!state || this.mode() !== 'bot') return;
+
+    if (this.animating()) {
+      this.scheduleBotTimer(150);
+      return;
+    }
+
+    if (this.pendingBotAction) {
+      const action = this.pendingBotAction;
+      this.pendingBotAction = null;
+      this.botIntent.set(null);
+      this.botThinking.set(false);
+      this.executeBotAction(action);
+      if (this.error()) {
+        this.botThinking.set(false);
+        return;
+      }
+      this.maybeScheduleBot();
+      return;
+    }
+
+    if (!this.hasBotDecision()) {
+      this.maybeScheduleBot();
+      return;
+    }
+
+    let action: BotAction;
+    try {
+      action = chooseBotAction(state, 'P2', this.difficulty());
+    } catch {
+      this.botThinking.set(false);
+      return;
+    }
+
+    const intent = this.intentFor(action);
+    if (intent) {
+      this.botIntent.set(intent);
+      this.pendingBotAction = action;
+      this.botThinking.set(false);
+      this.scheduleBotTimer(BOT_INTENT_MS);
+      return;
+    }
+
+    this.executeBotAction(action);
     if (this.error()) {
       this.botThinking.set(false);
       return;
@@ -786,6 +850,8 @@ export class LocalGameService {
     this.fusionTimer = null;
     this.botTimer = null;
     this.botThinking.set(false);
+    this.botIntent.set(null);
+    this.pendingBotAction = null;
     this.fusionFx.set(null);
     this.pendingState = null;
     this.pendingDeathState = null;

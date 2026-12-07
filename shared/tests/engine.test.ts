@@ -506,20 +506,6 @@ describe('pasivas', () => {
     expect(fieldCard(result.state, 'P2', target.instanceId).currentHp).toBe(6);
   });
 
-  it('Manto impide ser objetivo si hay otra aliada viva', () => {
-    const attacker = makeCard({ playerId: 'P1', atk: 4, hp: 6 });
-    const target = makeCard({
-      playerId: 'P2',
-      hp: 10,
-      passive: passive([{ type: 'untargetableWhileAlly' }]),
-    });
-    const state = makeBattleState(
-      [attacker, makeCard({ playerId: 'P1' }), makeCard({ playerId: 'P1' })],
-      [target, makeCard({ playerId: 'P2' }), makeCard({ playerId: 'P2' })],
-    );
-    expect(() => declareAttack(state, attacker.instanceId, target.instanceId)).toThrow('otra aliada');
-  });
-
   it('Sed de batalla cura al atacante', () => {
     const attacker = makeCard({
       playerId: 'P1',

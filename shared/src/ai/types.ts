@@ -43,6 +43,16 @@ export type BotAction =
   | { type: 'activateAbility'; instanceId: string; target: AbilityTarget }
   | { type: 'pass' };
 
+/**
+ * Selección efímera que la UI muestra mientras el bot "elige" su jugada.
+ * No forma parte del estado de la partida ni se envía al servidor.
+ */
+export type BotIntent =
+  | { type: 'attack'; attackerId: string; targetIds: string[] }
+  | { type: 'swap'; instanceIds: string[] }
+  | { type: 'fuse'; instanceIds: [string, string] }
+  | { type: 'ability'; instanceId: string; target: AbilityTarget };
+
 export class BotError extends Error {
   constructor(message: string) {
     super(message);

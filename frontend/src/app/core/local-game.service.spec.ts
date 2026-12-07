@@ -279,6 +279,40 @@ describe('LocalGameService: modo bot', () => {
     service.reset();
   });
 
+  it('muestra la selección del bot antes de ejecutar la acción', () => {
+    const service = new LocalGameService();
+    service.startGame('Jugador 1', 'Bot Sistema');
+    service.mode.set('bot');
+    service.difficulty.set('easy');
+
+    const state = createGame({ seed: 1 });
+    state.phase = 'PLAY';
+    state.activePlayer = 'P2';
+    state.initiativeWinner = 'P2';
+    state.turnNumber = 1;
+    state.pendingAttack = null;
+    state.players.P1.hp = 4;
+    state.players.P2.hp = 4;
+    for (const card of state.players.P2.field) {
+      card.actedThisTurn = false;
+      card.exhaustedUntilTurn = 0;
+    }
+    service.state.set(state);
+
+    service.debugSetLife();
+    vi.advanceTimersByTime(700);
+
+    const intent = service.botIntent();
+    expect(intent).not.toBeNull();
+    expect(['attack', 'swap', 'fuse', 'ability']).toContain(intent?.type);
+
+    vi.advanceTimersByTime(1_300);
+    expect(service.botIntent()).toBeNull();
+
+    service.reset();
+    expect(service.botIntent()).toBeNull();
+  });
+
   it('mantiene modo y dificultad en la revancha', () => {
     const service = new LocalGameService();
     service.startBotGame('expert');

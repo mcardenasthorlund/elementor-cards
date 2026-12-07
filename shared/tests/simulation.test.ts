@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   activateActiveAbility,
-  canBeTargeted,
   createGame,
   declareAttack,
   getActiveAbility,
@@ -101,9 +100,7 @@ function playRandomGame(seed: number): GameState {
     const rival = state.players[active === 'P1' ? 'P2' : 'P1'];
     const alive = rival.field.filter((card) => card.currentHp > 0);
     expect(alive.length).toBeGreaterThan(0);
-    const valid = alive.filter((card) => canBeTargeted(card, alive));
-    const pool = valid.length > 0 ? valid : alive;
-    const target = pool[randomInt(state, pool.length)]!;
+    const target = alive[randomInt(state, alive.length)]!;
     state = declareAttack(state, attacker.instanceId, target.instanceId).state;
   }
 

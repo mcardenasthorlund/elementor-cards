@@ -127,6 +127,7 @@ export class PlayerPanelComponent {
   readonly isCurrent = input(false);
   readonly hasInitiative = input(false);
   readonly selectedAttackerId = input<string | null>(null);
+  readonly abilityInstanceId = input<string | null>(null);
   readonly selectedIds = input<ReadonlySet<string>>(new Set<string>());
   readonly targetId = input<string | null>(null);
   readonly secondaryTargetId = input<string | null>(null);
@@ -209,6 +210,9 @@ export class PlayerPanelComponent {
   }
 
   selectionFor(card: CardInstance): CardSelectionState | null {
+    if (card.instanceId === this.abilityInstanceId()) {
+      return this.selectionOwner() === 'rival' ? 'rival-ability' : 'ability';
+    }
     if (card.instanceId === this.selectedAttackerId()) {
       return this.selectionOwner() === 'rival' ? 'rival-attacker' : 'attacker';
     }

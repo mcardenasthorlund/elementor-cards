@@ -279,9 +279,9 @@ en ese mazo y, si sale, ocupa una posición aleatoria entre las 20.
 ### Habilidades
 
 **Pasivas:** bonus por tirada, ventaja contra elemento, dado mínimo contra
-elemento, penalización al próximo dado, intocable mientras tenga aliadas,
-bonus al contraataque, reducción de daño, regeneración, furia por vida baja y
-robo de vida.
+elemento, penalización al próximo dado, bonus al contraataque (incluido
+contragolpe), reducción de daño, regeneración, furia por vida baja y robo de
+vida.
 
 **Activas CD 3:** curar aliado o a sí misma, buff/debuff de ATQ, daño directo a
 una carta, bloqueo, bloqueo total y repetición del dado.
@@ -363,6 +363,10 @@ confirmación.
 - **Difícil:** añade la mejor respuesta del rival mediante heurísticas.
 - **Experto:** más candidatos y decisiones de defensa ramificadas.
 
+El bot muestra su selección antes de actuar: atacante y objetivo, cartas que va
+a cambiar, pareja de fusión o habilidad activa. La selección es solo visual,
+dura 1,2 s y no forma parte del estado de la partida.
+
 La IA es **100 % determinista**: mismo estado y dificultad producen la misma
 jugada, sin llamadas a APIs externas. El bot no lee los mazos ocultos; las
 acciones que roban cartas (cambio y fusión) se valoran con la distribución
@@ -427,7 +431,7 @@ Cobertura actual del motor:
 - Fusión de dos cartas de Fuego en Magma, robo de reemplazo y fin de turno.
 - Ataque dividido: un d6, reparto `ceil/floor`, sin contraataque.
 - Tablas de daño, contraataques, bloqueos y reducción.
-- Pasivas nuevas (regeneración, robo de vida, intocable, furia).
+- Pasivas nuevas (regeneración, robo de vida, contragolpe, furia).
 - Fin de partida y empate.
 - Simulación de partidas completas aleatorias sin bloqueos.
 

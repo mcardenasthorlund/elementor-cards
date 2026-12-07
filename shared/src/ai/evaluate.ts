@@ -41,7 +41,6 @@ export function cardValue(card: CardInstance): number {
   if (effectsOf(card, 'damageReduction').length > 0) value += 2;
   if (effectsOf(card, 'lifesteal').length > 0) value += 1.5;
   if (effectsOf(card, 'regen').length > 0) value += 1.5;
-  if (effectsOf(card, 'untargetableWhileAlly').length > 0) value += 2;
   if (effectsOf(card, 'bonusCounterDamage').length > 0) value += 0.8;
   if (effectsOf(card, 'bonusCounterIfSurvived').length > 0) value += 0.8;
   if (card.actedThisTurn) value -= 1.2;

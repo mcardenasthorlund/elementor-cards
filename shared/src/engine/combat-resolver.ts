@@ -9,7 +9,6 @@ import type {
   PlayerState,
 } from '../models/game-state.model';
 import {
-  canBeTargeted,
   damageForCard,
   effectiveCa,
   effectsOf,
@@ -120,12 +119,6 @@ export function declareAttack(
   const defender = state.players[defenderId];
   const target = findCardInField(defender, targetInstanceId);
   assert(target && isAlive(target), 'La carta objetivo no es válida.');
-  const aliveDefenders = defender.field.filter(isAlive);
-  const allUntargetable = aliveDefenders.every((card) => !canBeTargeted(card, aliveDefenders));
-  assert(
-    allUntargetable || canBeTargeted(target, defender.field),
-    `${target.definition.name} no puede ser objetivo mientras tenga otra aliada viva.`,
-  );
 
   let secondTarget: CardInstance | null = null;
   if (secondTargetInstanceId) {
@@ -139,10 +132,6 @@ export function declareAttack(
     );
     secondTarget = findCardInField(defender, secondTargetInstanceId) ?? null;
     assert(secondTarget && isAlive(secondTarget), 'La segunda carta objetivo no es válida.');
-    assert(
-      allUntargetable || canBeTargeted(secondTarget, defender.field),
-      `${secondTarget.definition.name} no puede ser objetivo mientras tenga otra aliada viva.`,
-    );
   }
 
   state.pendingAttack = {

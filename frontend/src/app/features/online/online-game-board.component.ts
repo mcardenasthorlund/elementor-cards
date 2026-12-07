@@ -2,7 +2,6 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, PlayerId } from '@shared/models/game-state.model';
-import { canBeTargeted } from '@shared/engine/abilities';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
 import type { PlayerView } from '@shared/online/view';
 import { OnlineGameService } from '../../core/online-game.service';
@@ -399,7 +398,6 @@ export class OnlineGameBoardComponent {
     const result = new Set<string>();
     for (const card of rival.field) {
       if (card.currentHp <= 0) continue;
-      if (!canBeTargeted(card, rival.field)) continue;
       result.add(card.instanceId);
     }
     return result;

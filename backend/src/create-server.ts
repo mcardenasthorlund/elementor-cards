@@ -7,7 +7,6 @@ import { Server } from 'socket.io';
 import type { DefaultEventsMap, Socket } from 'socket.io';
 import { z } from 'zod';
 import {
-  canBeTargeted,
   getAttackPrompt,
   toGameView,
   turnDurationForState,
@@ -438,7 +437,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
           const target = rivalField.find(
             (card) => card.instanceId === intent.targetId && card.currentHp > 0,
           );
-          if (!target || !canBeTargeted(target, rivalField)) {
+          if (!target) {
             ack?.({ ok: false, error: socketError('INVALID_ACTION', 'El objetivo no es válido.') });
             return;
           }

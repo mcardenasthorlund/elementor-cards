@@ -2,7 +2,6 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, GameState, PlayerId } from '@shared/models/game-state.model';
-import { canBeTargeted } from '@shared/engine/abilities';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
 import { difficultyLabel } from '@shared/index';
 import { LocalGameService } from '../../core/local-game.service';
@@ -33,6 +32,17 @@ interface PickerTarget {
   label: string;
   target: AbilityTarget;
 }
+
+type BotIntentView =
+  | { type: 'attack'; attacker: CardInstance; targets: CardInstance[] }
+  | { type: 'swap'; cards: CardInstance[] }
+  | { type: 'fuse'; cards: [CardInstance, CardInstance] }
+  | {
+      type: 'ability';
+      card: CardInstance;
+      target: CardInstance | null;
+      targetOwner: PlayerId | null;
+    };
 
 @Component({
   selector: 'app-game-board',
@@ -66,6 +76,7 @@ export class GameBoardComponent {
   readonly mode = this.game.mode;
   readonly difficulty = this.game.difficulty;
   readonly botThinking = this.game.botThinking;
+  readonly botIntent = this.game.botIntent;
   readonly dice = this.game.dice;
   readonly prompt = this.game.prompt;
   readonly error = this.game.error;
@@ -101,6 +112,181 @@ export class GameBoardComponent {
       return state.activePlayer === 'P2';
     }
     return state.phase === 'PLAY' && state.activePlayer === 'P2';
+  });
+
+  readonly botIntentView = computed<BotIntentView | null>(() => {
+    const intent = this.botIntent();
+    const state = this.state();
+    if (!intent || !state || !this.botMode()) return null;
+
+    const bot = state.players.P2;
+    const human = state.players.P1;
+
+    switch (intent.type) {
+      case 'attack': {
+        const attacker = bot.field.find(
+          (card) => card.instanceId === intent.attackerId && card.currentHp > 0,
+        );
+        if (!attacker) return null;
+        const targets = intent.targetIds
+          .map((instanceId) =>
+            human.field.find(
+              (card) => card.instanceId === instanceId && card.currentHp > 0,
+            ),
+          )
+          .filter((card): card is CardInstance => Boolean(card));
+        if (targets.length === 0) return null;
+        return { type: 'attack', attacker, targets };
+      }
+      case 'swap': {
+        const cards = bot.field.filter((card) =>
+          intent.instanceIds.includes(card.instanceId),
+        );
+        return cards.length > 0 ? { type: 'swap', cards } : null;
+      }
+      case 'fuse': {
+        const cards = bot.field.filter((card) =>
+          intent.instanceIds.includes(card.instanceId),
+        );
+        if (cards.length !== 2) return null;
+        return { type: 'fuse', cards: [cards[0]!, cards[1]!] };
+      }
+      case 'ability': {
+        const card = bot.field.find(
+          (candidate) => candidate.instanceId === intent.instanceId,
+        );
+        if (!card) return null;
+
+        if (intent.target.kind === 'self') {
+          return { type: 'ability', card, target: card, targetOwner: 'P2' };
+        }
+
+        const targetId = intent.target.instanceId;
+        const humanTarget = human.field.find((c) => c.instanceId === targetId);
+        if (humanTarget) {
+          return { type: 'ability', card, target: humanTarget, targetOwner: 'P1' };
+        }
+        const botTarget = bot.field.find((c) => c.instanceId === targetId);
+        return {
+          type: 'ability',
+          card,
+          target: botTarget ?? null,
+          targetOwner: botTarget ? 'P2' : null,
+        };
+      }
+      default:
+        return null;
+    }
+  });
+
+  readonly botAttackerId = computed(() => {
+    const view = this.botIntentView();
+    return view?.type === 'attack' ? view.attacker.instanceId : null;
+  });
+
+  readonly botAbilityCardId = computed(() => {
+    const view = this.botIntentView();
+    return view?.type === 'ability' ? view.card.instanceId : null;
+  });
+
+  readonly botSwapIds = computed<ReadonlySet<string>>(() => {
+    const view = this.botIntentView();
+    if (!view) return new Set<string>();
+    if (view.type === 'swap' || view.type === 'fuse') {
+      return new Set(view.cards.map((card) => card.instanceId));
+    }
+    return new Set<string>();
+  });
+
+  readonly botTargetIdsOnP1 = computed<string[]>(() => {
+    const view = this.botIntentView();
+    if (!view) return [];
+    if (view.type === 'attack') {
+      return view.targets.map((card) => card.instanceId);
+    }
+    if (view.type === 'ability' && view.targetOwner === 'P1' && view.target) {
+      return [view.target.instanceId];
+    }
+    return [];
+  });
+
+  readonly botTargetIdsOnP2 = computed<string[]>(() => {
+    const view = this.botIntentView();
+    if (!view) return [];
+    if (view.type === 'ability' && view.targetOwner === 'P2' && view.target) {
+      return [view.target.instanceId];
+    }
+    return [];
+  });
+
+  readonly botIntentText = computed<string | null>(() => {
+    const view = this.botIntentView();
+    if (!view) return null;
+
+    switch (view.type) {
+      case 'attack': {
+        const names = view.targets
+          .map((card) => card.definition.name)
+          .join(' y ');
+        return `${view.attacker.definition.name} → ${names}`;
+      }
+      case 'swap': {
+        const count = view.cards.length;
+        return `cambiará ${count} carta${count === 1 ? '' : 's'}`;
+      }
+      case 'fuse':
+        return `fusionará ${view.cards[0].definition.name} y ${view.cards[1].definition.name}`;
+      case 'ability': {
+        const ability = view.card.definition.active?.name ?? 'su habilidad';
+        const target = view.target?.definition.name ?? view.card.definition.name;
+        return `usará ${ability} en ${target}`;
+      }
+      default:
+        return null;
+    }
+  });
+
+  readonly arrowState = computed(() => {
+    const view = this.botIntentView();
+    if (view?.type === 'attack') {
+      return {
+        attackerId: view.attacker.instanceId,
+        targetId: view.targets[0]?.instanceId ?? null,
+        secondaryTargetId: view.targets[1]?.instanceId ?? null,
+        tone: 'rival' as const,
+      };
+    }
+    if (view?.type === 'ability' && view.target) {
+      return {
+        attackerId: view.card.instanceId,
+        targetId: view.target.instanceId,
+        secondaryTargetId: null,
+        tone: 'rival' as const,
+      };
+    }
+    return {
+      attackerId: this.selectedId(),
+      targetId: this.displayTargetId(),
+      secondaryTargetId: this.selectedSecondaryTarget()?.instanceId ?? null,
+      tone: 'self' as const,
+    };
+  });
+
+  readonly botIntentDetail = computed<string | null>(() => {
+    const view = this.botIntentView();
+    if (!view) return null;
+    switch (view.type) {
+      case 'attack':
+        return 'El Bot Sistema ha elegido atacante y objetivo.';
+      case 'swap':
+        return 'Estas cartas volverán al mazo; las entrantes reciben la penalización.';
+      case 'fuse':
+        return 'Las dos cartas de Fuego se fusionarán en Magma.';
+      case 'ability':
+        return view.card.definition.active?.text ?? 'El Bot Sistema usará una habilidad.';
+      default:
+        return null;
+    }
   });
 
   readonly privacyFor = signal<PlayerId | null>(null);
@@ -153,6 +339,10 @@ export class GameBoardComponent {
     if (this.animating()) {
       return this.battleFx() ? 'Resolviendo acción…' : 'Lanzando dado…';
     }
+    const botIntent = this.botIntentText();
+    if (this.botMode() && botIntent) {
+      return `Bot Sistema ${botIntent}`;
+    }
     if (this.botMode() && this.botTurn()) {
       return this.botThinking() ? 'Bot Sistema está pensando…' : 'Bot Sistema está jugando…';
     }
@@ -194,6 +384,8 @@ export class GameBoardComponent {
     const state = this.state();
     if (!state) return '';
     if (this.animating()) return 'La mesa se actualizará al terminar la animación.';
+    const botIntentDetail = this.botIntentDetail();
+    if (this.botMode() && botIntentDetail) return botIntentDetail;
     if (this.botMode() && this.botTurn()) {
       return this.botThinking()
         ? 'El Bot Sistema está calculando su jugada.'
@@ -327,7 +519,6 @@ export class GameBoardComponent {
     const result = new Set<string>();
     for (const card of defender.field) {
       if (card.currentHp <= 0) continue;
-      if (!canBeTargeted(card, defender.field)) continue;
       result.add(card.instanceId);
     }
     return result;

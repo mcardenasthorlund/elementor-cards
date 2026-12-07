@@ -64,11 +64,12 @@
           [player]="s.players.P2"
           [isCurrent]="s.activePlayer === 'P2'"
           [hasInitiative]="s.initiativeWinner === 'P2'"
-          [selectedAttackerId]="selectedId()"
-          [selectedIds]="selectedSwap()"
-          [targetId]="selectedTarget()?.instanceId ?? null"
-          [secondaryTargetId]="selectedSecondaryTarget()?.instanceId ?? null"
-          [selectionOwner]="'self'"
+          [selectedAttackerId]="botMode() ? botAttackerId() : selectedId()"
+          [abilityInstanceId]="botMode() ? botAbilityCardId() : null"
+          [selectedIds]="botMode() ? botSwapIds() : selectedSwap()"
+          [targetId]="botMode() ? (botTargetIdsOnP2()[0] ?? null) : (selectedTarget()?.instanceId ?? null)"
+          [secondaryTargetId]="botMode() ? (botTargetIdsOnP2()[1] ?? null) : (selectedSecondaryTarget()?.instanceId ?? null)"
+          [selectionOwner]="botMode() ? 'rival' : 'self'"
           [hpFx]="hpFx()"
           [hiddenIds]="hiddenIds()"
           [spawnIds]="spawnIds()"
@@ -113,7 +114,7 @@
               @if (!animating()) {
                 @if (botTurn()) {
                   <span class="max-w-[10rem] truncate text-[9px] font-bold uppercase tracking-[0.16em] text-violet-300">
-                    {{ botThinking() ? 'Bot pensando…' : 'Bot jugando…' }}
+                    {{ botIntent() ? 'Bot selecciona…' : (botThinking() ? 'Bot pensando…' : 'Bot jugando…') }}
                   </span>
                 } @else if (s.phase === 'INITIATIVE_TIE') {
                   <button type="button" class="bar-action bar-action--amber" (click)="rollInitiative()">
@@ -187,8 +188,9 @@
           [hasInitiative]="s.initiativeWinner === 'P1'"
           [selectedAttackerId]="selectedId()"
           [selectedIds]="selectedSwap()"
-          [targetId]="selectedTarget()?.instanceId ?? null"
-          [selectionOwner]="'self'"
+          [targetId]="botMode() ? (botTargetIdsOnP1()[0] ?? null) : (selectedTarget()?.instanceId ?? null)"
+          [secondaryTargetId]="botMode() ? (botTargetIdsOnP1()[1] ?? null) : null"
+          [selectionOwner]="botMode() && botTargetIdsOnP1().length > 0 ? 'rival' : 'self'"
           [hpFx]="hpFx()"
           [hiddenIds]="hiddenIds()"
           [spawnIds]="spawnIds()"
@@ -263,10 +265,17 @@
 }
 
 <app-selection-arrow
-  [attackerId]="selectedId()"
-  [targetId]="displayTargetId()"
-  tone="self"
+  [attackerId]="arrowState().attackerId"
+  [targetId]="arrowState().targetId"
+  [tone]="arrowState().tone"
 />
+@if (arrowState().secondaryTargetId) {
+  <app-selection-arrow
+    [attackerId]="arrowState().attackerId"
+    [targetId]="arrowState().secondaryTargetId"
+    [tone]="arrowState().tone"
+  />
+}
 <app-sound-wave [active]="suddenDeath()" />
 <app-death-fx [death]="deathFx()" />
 <app-battle-fx [battle]="battleFx()" />

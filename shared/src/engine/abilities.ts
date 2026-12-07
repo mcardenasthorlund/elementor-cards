@@ -95,9 +95,3 @@ export function healPlayer(player: PlayerState, amount: number): number {
   player.hp = Math.min(MAX_PLAYER_HP, player.hp + amount);
   return player.hp - before;
 }
-
-/** Una carta con Manto no puede ser objetivo si tiene otra aliada viva. */
-export function canBeTargeted(card: CardInstance, allies: CardInstance[]): boolean {
-  if (!hasEffect(card, 'untargetableWhileAlly')) return true;
-  return allies.every((ally) => ally.instanceId === card.instanceId || ally.currentHp <= 0);
-}

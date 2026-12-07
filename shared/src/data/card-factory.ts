@@ -68,11 +68,11 @@ const PASSIVE_FACTORIES: PassiveFactory[] = [
     effects: [{ type: 'modifyNextRoll', amount: -1 }],
   }),
   () => ({
-    name: 'Manto sombrío',
-    text: 'Pasiva: no puede ser objetivo mientras tenga otra carta aliada viva.',
+    name: 'Contragolpe',
+    text: 'Pasiva: su contraataque inflige +1 de daño.',
     timing: 'passive',
     cooldown: 0,
-    effects: [{ type: 'untargetableWhileAlly' }],
+    effects: [{ type: 'bonusCounterDamage', amount: 1 }],
   }),
   () => ({
     name: 'Cimientos sólidos',

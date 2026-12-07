@@ -53,8 +53,7 @@ export type AbilityEffect =
   /** Pasivas nuevas. */
   | { type: 'regen'; amount: number }
   | { type: 'bonusDamageIfLowHp'; amount: number }
-  | { type: 'lifesteal'; amount: number }
-  | { type: 'untargetableWhileAlly' };
+  | { type: 'lifesteal'; amount: number };
 
 export interface CardAbility {
   name: string;
