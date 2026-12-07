@@ -47,11 +47,13 @@ describe('ElementalCardComponent', () => {
     expect(text).not.toContain('VAL');
   });
 
-  it('usa los sprites propios de agua, gravedad y rayo', () => {
+  it('usa los sprites propios de agua, gravedad, rayo, luz y oscuridad', () => {
     const cases = [
       { element: 'agua', path: 'assets/cards/agua.png' },
       { element: 'gravedad', path: 'assets/cards/gravedad.png' },
       { element: 'rayo', path: 'assets/cards/rayo.png' },
+      { element: 'luz', path: 'assets/cards/luz.png' },
+      { element: 'oscuridad', path: 'assets/cards/oscuridad.png' },
     ] as const;
 
     for (const { element, path } of cases) {

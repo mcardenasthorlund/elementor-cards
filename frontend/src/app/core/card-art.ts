@@ -9,6 +9,8 @@ const ELEMENT_ART: Partial<Record<Element, string>> = {
   agua: 'assets/cards/agua.png',
   gravedad: 'assets/cards/gravedad.png',
   rayo: 'assets/cards/rayo.png',
+  luz: 'assets/cards/luz.png',
+  oscuridad: 'assets/cards/oscuridad.png',
 };
 
 const DEFAULT_ART = ELEMENT_ART.fuego ?? 'assets/cards/fuego.png';

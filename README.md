@@ -1,9 +1,9 @@
 # Elemental Cards
 
-Duelo táctico 1v1 de cartas elementales con **cartas generadas al azar**. Dos
-jugadores pueden compartir un dispositivo (*pass-and-play*) o jugar **online por
-salas** desde navegadores distintos, con el servidor como autoridad de reglas,
-dados y barajados.
+Duelo táctico 1v1 de cartas elementales con **cartas generadas al azar**. Juega
+contra el **Bot Sistema** en solitario, comparte el dispositivo en **Modo DEV**
+(*pass-and-play*) o juega **online por salas** desde navegadores distintos, con el
+servidor como autoridad de reglas, dados y barajados.
 
 Este repositorio contiene el **MVP local y online** completo: motor de reglas
 puro, generador de cartas, tests, aplicación Angular con PWA, servidor
@@ -25,12 +25,14 @@ Node/Socket.IO y Docker listo para desplegar.
   la entrante; animaciones de vida, explosión y reemplazo.
 - **Temporizador de turno**: 30 s para decidir, pausa al tirar el dado y modo
   crítico de 15 s con ondas de sonido cuando ambos jugadores están a 5 o menos.
-- **58 tests del motor + 67 de Angular + 31 del backend**.
+- Suite de tests del motor e IA, Angular y backend.
 - **Menú Superadmin** de pruebas: triple clic en «Turno» para vida 4/4, eliminar
   cartas, forzar el Prisma Arcoíris, cambiar por un elemento elegido o hacer
   perder a un jugador.
 - Angular 22 standalone + Signals + Tailwind CSS 4.
-- Modo local con pantalla de privacidad en la preparación.
+- **Modo Bot** en solitario con cuatro dificultades (Fácil, Normal, Difícil y
+  Experto), IA determinista y búsqueda sobre el motor real.
+- **Modo DEV** para pass-and-play y pruebas, con el menú Superadmin.
 - **Modo online por salas** `ELM-XXX`, servidor autoritativo y vistas saneadas.
 - Reconexión por token, revancha por votación y desempate de iniciativa
   automático.
@@ -98,6 +100,12 @@ elemental-cards/
 │   │   │   ├── combat-resolver.ts # ataque, defensa, contraataque
 │   │   │   ├── battle-fx.ts  # efecto visual compartido por local y online
 │   │   │   └── state-utils.ts# clonado, logs, fin de partida
+│   │   ├── ai/
+│   │   │   ├── legal-actions.ts # acciones legales del bot
+│   │   │   ├── evaluate.ts      # valoración de estado y cartas
+│   │   │   ├── search.ts        # expectimax con dados y defensa
+│   │   │   ├── mulligan.ts      # cambio inicial del bot
+│   │   │   └── policy.ts        # decisión determinista por dificultad
 │   │   ├── online/
 │   │   │   ├── view.ts       # GameView/PlayerView y saneado por jugador
 │   │   │   └── events.ts     # contratos tipados de Socket.IO
@@ -343,6 +351,23 @@ no aparece en las partidas online.
 > torneos ni partidas serias.
 
 ---
+
+## Modo Bot
+
+El modo un jugador enfrenta a **Jugador 1** contra **Bot Sistema** en el mismo
+dispositivo. Se elige dificultad en la home y la partida arranca tras una
+confirmación.
+
+- **Fácil:** heurística simple, sin búsqueda.
+- **Normal:** expectimax sobre los seis resultados del dado de ataque.
+- **Difícil:** añade la mejor respuesta del rival mediante heurísticas.
+- **Experto:** más candidatos y decisiones de defensa ramificadas.
+
+La IA es **100 % determinista**: mismo estado y dificultad producen la misma
+jugada, sin llamadas a APIs externas. El bot no lee los mazos ocultos; las
+acciones que roban cartas (cambio y fusión) se valoran con la distribución
+conocida de generación. El temporizador de 30 s solo aplica al humano y el
+Superadmin sigue disponible para depurar.
 
 ## Docker
 

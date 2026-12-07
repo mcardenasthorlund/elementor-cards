@@ -4,6 +4,7 @@ import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, GameState, PlayerId } from '@shared/models/game-state.model';
 import { canBeTargeted } from '@shared/engine/abilities';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
+import { difficultyLabel } from '@shared/index';
 import { LocalGameService } from '../../core/local-game.service';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
@@ -62,6 +63,9 @@ export class GameBoardComponent {
   private readonly router = inject(Router);
 
   readonly state = this.game.state;
+  readonly mode = this.game.mode;
+  readonly difficulty = this.game.difficulty;
+  readonly botThinking = this.game.botThinking;
   readonly dice = this.game.dice;
   readonly prompt = this.game.prompt;
   readonly error = this.game.error;
@@ -82,6 +86,21 @@ export class GameBoardComponent {
         state.phase === 'PLAY' &&
         isSuddenDeathHp(state.players.P1.hp, state.players.P2.hp),
     );
+  });
+
+  readonly botMode = computed(() => this.mode() === 'bot');
+  readonly difficultyName = computed(() => difficultyLabel(this.difficulty()));
+  readonly botTurn = computed(() => {
+    if (!this.botMode()) return false;
+    const state = this.state();
+    if (!state) return false;
+    if (state.phase === 'INITIATIVE_TIE') return true;
+    if (state.pendingAttack) {
+      const prompt = this.prompt();
+      if (prompt) return prompt.playerId === 'P2';
+      return state.activePlayer === 'P2';
+    }
+    return state.phase === 'PLAY' && state.activePlayer === 'P2';
   });
 
   readonly privacyFor = signal<PlayerId | null>(null);
@@ -134,6 +153,10 @@ export class GameBoardComponent {
     if (this.animating()) {
       return this.battleFx() ? 'Resolviendo acción…' : 'Lanzando dado…';
     }
+    if (this.botMode() && this.botTurn()) {
+      return this.botThinking() ? 'Bot Sistema está pensando…' : 'Bot Sistema está jugando…';
+    }
+    if (state.pendingAttack && !this.prompt()) return 'Resolviendo ataque…';
     if (state.phase === 'INITIATIVE_TIE') return 'Desempate';
     const prompt = this.prompt();
     if (prompt) {
@@ -171,6 +194,12 @@ export class GameBoardComponent {
     const state = this.state();
     if (!state) return '';
     if (this.animating()) return 'La mesa se actualizará al terminar la animación.';
+    if (this.botMode() && this.botTurn()) {
+      return this.botThinking()
+        ? 'El Bot Sistema está calculando su jugada.'
+        : `Bot Sistema · dificultad ${this.difficultyName()}.`;
+    }
+    if (state.pendingAttack && !this.prompt()) return 'El ataque se está resolviendo.';
     if (state.phase === 'INITIATIVE_TIE') {
       const p1 = state.valSums?.P1 ?? 0;
       const p2 = state.valSums?.P2 ?? 0;
@@ -388,9 +417,14 @@ export class GameBoardComponent {
       return;
     }
     if (state.phase === 'PREPARE') {
-      const first = state.players.P1.ready ? 'P2' : 'P1';
-      this.preparing.set(first);
-      this.privacyFor.set(first);
+      if (this.botMode()) {
+        this.preparing.set('P1');
+        this.privacyFor.set(null);
+      } else {
+        const first = state.players.P1.ready ? 'P2' : 'P1';
+        this.preparing.set(first);
+        this.privacyFor.set(first);
+      }
     }
 
     effect(() => {
@@ -456,6 +490,18 @@ export class GameBoardComponent {
     this.privacyFor.set(null);
   }
 
+  private humanLocked(): boolean {
+    if (!this.botMode()) return false;
+    const state = this.state();
+    if (!state) return true;
+    if (state.phase === 'INITIATIVE_TIE') return true;
+    if (state.pendingAttack) {
+      const prompt = this.prompt();
+      return prompt ? prompt.playerId === 'P2' : true;
+    }
+    return state.phase === 'PLAY' && state.activePlayer === 'P2';
+  }
+
   protected onPrepare(instanceIds: string[]): void {
     const playerId = this.preparing();
     this.game.prepare(playerId, instanceIds);
@@ -463,6 +509,12 @@ export class GameBoardComponent {
     const state = this.game.state();
     if (!state) return;
     if (state.phase === 'PREPARE') {
+      if (this.botMode()) {
+        // El humano ya confirmó; el driver prepara al bot y revela.
+        this.preparing.set('P1');
+        this.privacyFor.set(null);
+        return;
+      }
       const next: PlayerId = playerId === 'P1' ? 'P2' : 'P1';
       this.preparing.set(next);
       this.privacyFor.set(next);
@@ -473,12 +525,12 @@ export class GameBoardComponent {
   }
 
   protected rollInitiative(): void {
-    if (this.animating()) return;
+    if (this.animating() || this.humanLocked()) return;
     this.game.rollInitiative();
   }
 
   protected toggleSwapMode(): void {
-    if (this.animating()) return;
+    if (this.animating() || this.humanLocked()) return;
     const state = this.state();
     if (!state || state.phase !== 'PLAY' || state.pendingAttack || !state.activePlayer) return;
     this.swapMode.update((value) => !value);
@@ -487,7 +539,7 @@ export class GameBoardComponent {
   }
 
   protected onFieldCardClick(ownerId: PlayerId, card: CardInstance): void {
-    if (this.animating()) return;
+    if (this.animating() || this.humanLocked()) return;
     const state = this.state();
     if (!state || state.phase !== 'PLAY' || state.pendingAttack || !state.activePlayer) return;
 
@@ -557,6 +609,7 @@ export class GameBoardComponent {
   }
 
   protected toggleSplitMode(): void {
+    if (this.humanLocked()) return;
     if (!this.selectedAttacker()?.definition.splitAttack) return;
     this.splitMode.update((value) => !value);
     this.selectedTargetId.set(null);
@@ -587,7 +640,7 @@ export class GameBoardComponent {
   }
 
   protected confirmAttack(): void {
-    if (this.animating()) return;
+    if (this.animating() || this.humanLocked()) return;
     const attacker = this.selectedAttacker();
     const target = this.selectedTarget();
     if (!attacker || !target) return;
@@ -599,6 +652,7 @@ export class GameBoardComponent {
   }
 
   protected onConfirmAttack(): void {
+    if (this.humanLocked()) return;
     const pair = this.attackConfirm();
     this.attackConfirm.set(null);
     if (!pair) return;
@@ -612,6 +666,7 @@ export class GameBoardComponent {
   }
 
   protected confirmFusion(): void {
+    if (this.humanLocked()) return;
     const pair = this.fusionConfirm();
     this.fusionConfirm.set(null);
     if (!pair) return;
@@ -639,6 +694,7 @@ export class GameBoardComponent {
   }
 
   protected confirmSwap(): void {
+    if (this.humanLocked()) return;
     const ids = [...this.selectedSwap()];
     if (ids.length === 0) return;
     this.game.swap(ids);
@@ -706,17 +762,17 @@ export class GameBoardComponent {
   }
 
   protected rollCurrent(): void {
-    if (this.animating()) return;
+    if (this.animating() || this.humanLocked()) return;
     this.game.rollCurrent();
   }
 
   protected respond(accept: boolean): void {
-    if (this.animating()) return;
+    if (this.animating() || this.humanLocked()) return;
     this.game.respond(accept);
   }
 
   protected openPicker(ownerId: PlayerId, card: CardInstance): void {
-    if (this.animating()) return;
+    if (this.animating() || this.humanLocked()) return;
     const state = this.state();
     if (!state || state.phase !== 'PLAY' || state.pendingAttack) return;
     if (state.activePlayer !== ownerId) return;
@@ -731,7 +787,7 @@ export class GameBoardComponent {
   }
 
   protected activateFromPicker(target: AbilityTarget): void {
-    if (this.animating()) return;
+    if (this.animating() || this.humanLocked() || this.state()?.pendingAttack) return;
     const data = this.pickerData();
     if (!data) return;
     this.game.activateAbility(data.card.instanceId, target);
@@ -744,12 +800,12 @@ export class GameBoardComponent {
     this.logOpen.set(false);
     this.rulesOpen.set(false);
     this.picker.set(null);
-    this.game.startGame(state.players.P1.name, state.players.P2.name);
+    this.game.restartGame();
     this.clearAttackSelection();
     this.swapMode.set(false);
     this.selectedSwap.set(new Set<string>());
     this.preparing.set('P1');
-    this.privacyFor.set('P1');
+    this.privacyFor.set(this.botMode() ? null : 'P1');
   }
 
   protected exitGame(): void {

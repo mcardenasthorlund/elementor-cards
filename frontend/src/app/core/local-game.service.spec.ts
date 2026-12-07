@@ -162,6 +162,135 @@ describe('LocalGameService: animación de impacto', () => {
   });
 });
 
+describe('LocalGameService: modo bot', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('inicia con Jugador 1 y Bot Sistema y guarda la dificultad', () => {
+    const service = new LocalGameService();
+    service.startBotGame('hard');
+    const state = service.state()!;
+
+    expect(service.mode()).toBe('bot');
+    expect(service.difficulty()).toBe('hard');
+    expect(state.players.P1.name).toBe('Jugador 1');
+    expect(state.players.P2.name).toBe('Bot Sistema');
+    service.reset();
+  });
+
+  it('prepara al bot automáticamente tras confirmar el humano', () => {
+    const service = new LocalGameService();
+    service.startBotGame('normal');
+    service.prepare('P1', []);
+    expect(service.state()?.players.P2.ready).toBe(false);
+
+    vi.advanceTimersByTime(700);
+
+    expect(service.state()?.players.P2.ready).toBe(true);
+    expect(service.state()?.phase).not.toBe('PREPARE');
+    service.reset();
+  });
+
+  it('el bot usa su defensa cuando el humano le ataca', () => {
+    const service = new LocalGameService();
+    service.startBotGame('easy');
+    service.prepare('P1', []);
+    service.prepare('P2', []);
+    if (service.state()?.phase === 'INITIATIVE_TIE') {
+      service.rollInitiative();
+      vi.advanceTimersByTime(diceSettleMs(false));
+    }
+
+    const state = service.state()!;
+    state.phase = 'PLAY';
+    state.activePlayer = 'P1';
+    state.turnNumber = 1;
+    state.pendingAttack = null;
+
+    const attacker = state.players.P1.field[0]!;
+    const defender = state.players.P2.field[0]!;
+    attacker.currentHp = attacker.maxHp;
+    attacker.actedThisTurn = false;
+    attacker.exhaustedUntilTurn = 0;
+    defender.currentHp = defender.maxHp;
+    defender.definition.active = {
+      name: 'Bloqueo total',
+      text: 'Bloquea todo el daño.',
+      timing: 'onDefend',
+      cooldown: 3,
+      effects: [{ type: 'blockAllDamage' }],
+    };
+
+    service.attack(attacker.instanceId, defender.instanceId);
+    vi.advanceTimersByTime(diceSettleMs(false) + 3_000);
+
+    const defended = service
+      .state()
+      ?.players.P2.field.find((card) => card.instanceId === defender.instanceId);
+    expect(defended?.cooldownRemaining).toBe(3);
+    service.reset();
+  });
+
+  it('el bot juega su turno sin intervención humana', () => {
+    const service = new LocalGameService();
+    service.startBotGame('easy');
+    service.prepare('P1', []);
+    service.prepare('P2', []);
+    if (service.state()?.phase === 'INITIATIVE_TIE') {
+      service.rollInitiative();
+      vi.advanceTimersByTime(diceSettleMs(false));
+    }
+
+    const state = service.state()!;
+    state.phase = 'PLAY';
+    state.activePlayer = 'P2';
+    state.turnNumber = 1;
+    state.pendingAttack = null;
+    for (const card of state.players.P2.field) {
+      card.actedThisTurn = false;
+      card.exhaustedUntilTurn = 0;
+    }
+
+    // Cualquier acción válida del servicio vuelve a programar al bot.
+    service.debugSetLife();
+    vi.advanceTimersByTime(8_000);
+
+    expect(
+      (service.state()?.turnNumber ?? 0) > 1 ||
+        service.state()?.activePlayer === 'P1' ||
+        service.state()?.phase === 'GAME_OVER',
+    ).toBe(true);
+    service.reset();
+  });
+
+  it('inicia Modo DEV con Jugador 1 y Jugador 2', () => {
+    const service = new LocalGameService();
+    service.startDevGame();
+    const state = service.state()!;
+
+    expect(service.mode()).toBe('dev');
+    expect(state.players.P1.name).toBe('Jugador 1');
+    expect(state.players.P2.name).toBe('Jugador 2');
+    service.reset();
+  });
+
+  it('mantiene modo y dificultad en la revancha', () => {
+    const service = new LocalGameService();
+    service.startBotGame('expert');
+    service.restartGame();
+
+    expect(service.mode()).toBe('bot');
+    expect(service.difficulty()).toBe('expert');
+    expect(service.state()?.players.P2.name).toBe('Bot Sistema');
+    service.reset();
+  });
+});
+
 describe('LocalGameService: temporizador de turno', () => {
   beforeEach(() => {
     vi.useFakeTimers();

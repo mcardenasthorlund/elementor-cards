@@ -5,10 +5,11 @@ import { AttackConfirmComponent } from './attack-confirm.component';
 
 function cards() {
   const game = createGame({ seed: 51 });
-  return {
-    attacker: game.players.P1.field[0]!,
-    target: game.players.P2.field[0]!,
-  };
+  const attacker = game.players.P1.field[0]!;
+  const target = game.players.P2.field[0]!;
+  attacker.definition.element = 'fuego';
+  target.definition.element = 'fuego';
+  return { attacker, target };
 }
 
 describe('AttackConfirmComponent', () => {

@@ -4,7 +4,9 @@ import { createGame } from '@shared/index';
 import { CardInspectComponent } from './card-inspect.component';
 
 function sampleCard() {
-  return createGame({ seed: 21 }).players.P1.field[0]!;
+  const card = createGame({ seed: 21 }).players.P1.field[0]!;
+  card.definition.element = 'fuego';
+  return card;
 }
 
 describe('CardInspectComponent', () => {

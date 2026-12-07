@@ -53,6 +53,9 @@
           @if (s.activePlayer) {
             <span class="text-cyan-300">Turno de <b>{{ playerName(s.activePlayer) }}</b></span>
           }
+          @if (botMode()) {
+            <span class="text-violet-300">Bot · {{ difficultyName() }}</span>
+          }
         </div>
       </header>
 
@@ -72,8 +75,8 @@
           [pending]="!!s.pendingAttack"
           [phase]="s.phase"
           [targetableIds]="targetableIds()"
-          [showAbilities]="s.activePlayer === 'P2'"
-          [controllable]="s.activePlayer === 'P2'"
+          [showAbilities]="!botMode() && s.activePlayer === 'P2'"
+          [controllable]="!botMode() && s.activePlayer === 'P2'"
           [swapMode]="swapMode()"
           (fieldCardClick)="onFieldCardClick('P2', $event)"
           (useAbility)="openPicker('P2', $event)"
@@ -108,7 +111,11 @@
 
             <div class="flex min-w-0 items-center justify-end gap-1 whitespace-nowrap">
               @if (!animating()) {
-                @if (s.phase === 'INITIATIVE_TIE') {
+                @if (botTurn()) {
+                  <span class="max-w-[10rem] truncate text-[9px] font-bold uppercase tracking-[0.16em] text-violet-300">
+                    {{ botThinking() ? 'Bot pensando…' : 'Bot jugando…' }}
+                  </span>
+                } @else if (s.phase === 'INITIATIVE_TIE') {
                   <button type="button" class="bar-action bar-action--amber" (click)="rollInitiative()">
                     <span class="hidden sm:inline">Lanzar iniciativa</span>
                     <span class="sm:hidden">Iniciativa</span>
@@ -121,6 +128,10 @@
                     </button>
                     <button type="button" class="bar-action" (click)="respond(false)">No usar</button>
                   }
+                } @else if (s.pendingAttack) {
+                  <span class="max-w-[10rem] truncate text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                    Resolviendo ataque…
+                  </span>
                 } @else if (swapMode()) {
                   <button
                     type="button"

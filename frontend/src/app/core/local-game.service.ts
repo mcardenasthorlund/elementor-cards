@@ -9,6 +9,7 @@ import type {
 } from '@shared/models/game-state.model';
 import {
   activateActiveAbility,
+  chooseBotAction,
   createGame,
   debugForceSpecial,
   debugKillCard,
@@ -28,6 +29,8 @@ import {
   swapCards,
   TURN_MS,
   turnDurationForHp,
+  type BotAction,
+  type BotDifficulty,
 } from '@shared/index';
 import type { DicePurpose } from '../shared/components/dice-roller.component';
 import { diceSettleMs } from '../shared/components/dice-timing';
@@ -61,10 +64,16 @@ const FX_REDUCED_CLEAR_MS = 420;
 const HP_MS = 700;
 const HP_REDUCED_MS = 250;
 const SPAWN_MS = 500;
+const BOT_DELAY_MS = 650;
+
+export type LocalGameMode = 'dev' | 'bot';
 
 @Injectable({ providedIn: 'root' })
 export class LocalGameService {
   readonly state = signal<GameState | null>(null);
+  readonly mode = signal<LocalGameMode>('dev');
+  readonly difficulty = signal<BotDifficulty>('normal');
+  readonly botThinking = signal(false);
   readonly dice = signal<DiceState | null>(null);
   readonly error = signal<string | null>(null);
   readonly lastEvents = signal<GameEvent[]>([]);
@@ -83,7 +92,11 @@ export class LocalGameService {
     return state ? getAttackPrompt(state) : null;
   });
 
-  readonly isMyTurn = computed(() => this.state()?.phase === 'PLAY');
+  readonly isMyTurn = computed(() => {
+    const state = this.state();
+    if (!state || state.phase !== 'PLAY') return false;
+    return this.mode() === 'dev' || state.activePlayer === 'P1';
+  });
   readonly activePlayer = computed(() => this.state()?.activePlayer ?? null);
 
   private diceSeq = 0;
@@ -99,6 +112,7 @@ export class LocalGameService {
   private postTimer: ReturnType<typeof setTimeout> | null = null;
   private spawnTimer: ReturnType<typeof setTimeout> | null = null;
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
+  private botTimer: ReturnType<typeof setTimeout> | null = null;
   private turnClockKey = '';
   private lastAutoRollKey = '';
   private turnRemainingMs = 0;
@@ -112,7 +126,34 @@ export class LocalGameService {
   private pendingHidden: ReadonlySet<string> = new Set();
 
   startGame(p1Name: string, p2Name: string): void {
+    this.startGameWithMode(p1Name, p2Name, 'dev', this.difficulty());
+  }
+
+  startDevGame(): void {
+    this.startGameWithMode('Jugador 1', 'Jugador 2', 'dev', this.difficulty());
+  }
+
+  startBotGame(difficulty: BotDifficulty): void {
+    this.startGameWithMode('Jugador 1', 'Bot Sistema', 'bot', difficulty);
+  }
+
+  restartGame(): void {
+    if (this.mode() === 'bot') {
+      this.startBotGame(this.difficulty());
+    } else {
+      this.startDevGame();
+    }
+  }
+
+  private startGameWithMode(
+    p1Name: string,
+    p2Name: string,
+    mode: LocalGameMode,
+    difficulty: BotDifficulty,
+  ): void {
     this.cancelAnimation();
+    this.mode.set(mode);
+    this.difficulty.set(difficulty);
     this.diceSeq = 0;
     this.fxSeq = 0;
     this.deathSeq = 0;
@@ -122,11 +163,13 @@ export class LocalGameService {
     this.lastEvents.set([]);
     this.state.set(createGame({ p1Name, p2Name }));
     this.syncTurnClock();
+    this.maybeScheduleBot();
   }
 
   reset(): void {
     this.cancelAnimation();
     this.stopTurnClock();
+    this.botThinking.set(false);
     this.state.set(null);
     this.dice.set(null);
     this.error.set(null);
@@ -189,6 +232,10 @@ export class LocalGameService {
     else this.run(() => respondToPrompt(state, true), 'attack');
   }
 
+  pass(): void {
+    this.run(() => passTurn(this.requireState()));
+  }
+
   activateAbility(instanceId: string, target: AbilityTarget): void {
     const state = this.requireState();
     const active = state.activePlayer;
@@ -218,6 +265,101 @@ export class LocalGameService {
 
   debugLose(playerId: PlayerId): void {
     this.run(() => debugLose(this.requireState(), playerId));
+  }
+
+  // --- Modo Bot ---------------------------------------------------------
+
+  private maybeScheduleBot(): void {
+    if (this.mode() !== 'bot') {
+      this.botThinking.set(false);
+      return;
+    }
+    if (this.botTimer) return;
+    if (this.animating()) return;
+    if (!this.hasBotDecision()) {
+      this.botThinking.set(false);
+      return;
+    }
+
+    this.botThinking.set(true);
+    this.botTimer = setTimeout(() => {
+      this.botTimer = null;
+      this.botThinking.set(false);
+      this.runBotStep();
+    }, BOT_DELAY_MS);
+  }
+
+  private hasBotDecision(): boolean {
+    const state = this.state();
+    if (!state || state.phase === 'GAME_OVER') return false;
+
+    if (state.phase === 'PREPARE') {
+      return state.players.P1.ready && !state.players.P2.ready;
+    }
+    if (state.phase === 'INITIATIVE_TIE') return true;
+
+    if (state.pendingAttack) {
+      const prompt = this.prompt();
+      return prompt?.kind === 'defense' && prompt.playerId === 'P2';
+    }
+
+    return state.phase === 'PLAY' && state.activePlayer === 'P2';
+  }
+
+  private runBotStep(): void {
+    const state = this.state();
+    if (!state || this.mode() !== 'bot' || this.animating()) return;
+    if (!this.hasBotDecision()) {
+      this.maybeScheduleBot();
+      return;
+    }
+
+    let action: BotAction;
+    try {
+      action = chooseBotAction(state, 'P2', this.difficulty());
+    } catch {
+      this.botThinking.set(false);
+      return;
+    }
+
+    switch (action.type) {
+      case 'prepare':
+        this.prepare('P2', action.instanceIds);
+        break;
+      case 'rollInitiative':
+        this.rollInitiative();
+        break;
+      case 'roll':
+        this.rollCurrent();
+        break;
+      case 'respondDefense':
+        this.respond(action.accept);
+        break;
+      case 'attack':
+        this.attack(action.attackerId, action.targetIds[0]!, action.targetIds[1]);
+        break;
+      case 'swap':
+        this.swap(action.instanceIds);
+        break;
+      case 'fuse':
+        this.fuse(action.instanceIds);
+        break;
+      case 'activateAbility':
+        this.activateAbility(action.instanceId, action.target);
+        break;
+      case 'pass':
+        this.pass();
+        break;
+      default:
+        break;
+    }
+
+    if (this.error()) {
+      this.botThinking.set(false);
+      return;
+    }
+
+    this.maybeScheduleBot();
   }
 
   private requireState(): GameState {
@@ -272,6 +414,7 @@ export class LocalGameService {
           this.animating.set(false);
           if (spawn.size > 0) this.flashSpawn(spawn);
           this.syncTurnClock();
+          this.maybeScheduleBot();
         }, FUSION_ANIMATION_MS);
         return;
       }
@@ -331,6 +474,7 @@ export class LocalGameService {
       this.animating.set(false);
       this.syncTurnClock();
       this.maybeAutoRoll();
+      this.maybeScheduleBot();
       return;
     }
 
@@ -389,6 +533,7 @@ export class LocalGameService {
       if (spawn.size > 0) this.flashSpawn(spawn);
       this.syncTurnClock();
       this.maybeAutoRoll();
+      this.maybeScheduleBot();
     }
   }
 
@@ -421,6 +566,7 @@ export class LocalGameService {
       if (spawn.size > 0) this.flashSpawn(spawn);
       this.syncTurnClock();
       this.maybeAutoRoll();
+      this.maybeScheduleBot();
     }
   }
 
@@ -484,6 +630,7 @@ export class LocalGameService {
     if (spawn.size > 0) this.flashSpawn(spawn);
     this.syncTurnClock();
     this.maybeAutoRoll();
+    this.maybeScheduleBot();
   }
 
   /** Lanza solo los dados que no requieren decisión (contraataque o repetición). */
@@ -521,6 +668,12 @@ export class LocalGameService {
     if (this.turnRemainingMs > duration) {
       this.turnRemainingMs = duration;
       this.updateTurnDeadline();
+    }
+
+    if (this.mode() === 'bot' && state.activePlayer === 'P2') {
+      // El bot decide en milisegundos; no debe perder por tiempo.
+      this.pauseTurnClock();
+      return;
     }
 
     if (this.animating()) {
@@ -592,6 +745,7 @@ export class LocalGameService {
     this.turnDeadline.set(null);
     const state = this.state();
     if (!state || state.phase !== 'PLAY') return;
+    if (this.mode() === 'bot' && state.activePlayer === 'P2') return;
     const pending = state.pendingAttack;
     if (pending && !(pending.stage === 'ROLL' && pending.roll === null)) return;
     this.run(() => passTurn(this.requireState()));
@@ -618,6 +772,7 @@ export class LocalGameService {
       this.spawnTimer,
       this.errorTimer,
       this.fusionTimer,
+      this.botTimer,
     ]) {
       if (timer) clearTimeout(timer);
     }
@@ -629,6 +784,8 @@ export class LocalGameService {
     this.spawnTimer = null;
     this.errorTimer = null;
     this.fusionTimer = null;
+    this.botTimer = null;
+    this.botThinking.set(false);
     this.fusionFx.set(null);
     this.pendingState = null;
     this.pendingDeathState = null;

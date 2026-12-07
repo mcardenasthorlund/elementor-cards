@@ -1,5 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import {
+  BOT_DIFFICULTIES,
+  difficultyLabel,
+  isBotDifficulty,
+  type BotDifficulty,
+} from '@shared/index';
 import { LocalGameService } from '../../core/local-game.service';
 import { OnlineGameService } from '../../core/online-game.service';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
@@ -43,8 +49,8 @@ import { AmbientDuelComponent } from './ambient-duel.component';
         </div>
         <p class="mt-3 text-[10px] font-bold uppercase tracking-[0.38em] text-cyan-300">Duelos primordiales</p>
         <p class="mt-2 max-w-md text-sm leading-relaxed text-slate-400">
-          Tres cartas, diez puntos de vida y un tablero que no se detiene. Juega online con salas o
-          comparte el dispositivo en local.
+          Tres cartas, diez puntos de vida y un tablero que no se detiene. Juega contra el Bot
+          Sistema, reta a un amigo en Modo DEV o comparte una sala online.
         </p>
 
         <div class="glass relative mt-6 w-full max-w-md overflow-hidden rounded-3xl border-violet-300/20 p-4 text-left sm:p-5">
@@ -129,49 +135,128 @@ import { AmbientDuelComponent } from './ambient-duel.component';
           </div>
         </div>
 
-        <div class="glass-soft mt-3 w-full max-w-md rounded-2xl p-3 text-left">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-500">Modo secundario</p>
-              <h3 class="text-sm font-black text-white">Jugar en local</h3>
+        <div class="mt-3 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-2">
+          <div class="glass-soft relative overflow-hidden rounded-2xl p-3">
+            <div class="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-violet-400/15 blur-2xl"></div>
+            <div class="relative">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-violet-300">
+                    Modo un jugador
+                  </p>
+                  <h3 class="text-sm font-black text-white">Modo Bot</h3>
+                </div>
+                <span class="text-lg">🤖</span>
+              </div>
+              <p class="mt-1 text-[10px] leading-snug text-slate-500">
+                Jugador 1 contra Bot Sistema. Elige dificultad y empieza.
+              </p>
+
+              <div class="mt-2 grid grid-cols-2 gap-1.5" role="group" aria-label="Dificultad del bot">
+                @for (option of difficulties; track option.value) {
+                  <button
+                    type="button"
+                    [attr.aria-pressed]="difficulty() === option.value"
+                    [class]="
+                      difficulty() === option.value
+                        ? 'rounded-lg border border-violet-300/60 bg-violet-400/20 px-2 py-1.5 text-[10px] font-black text-violet-100'
+                        : 'rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-[10px] font-bold text-slate-400 transition hover:bg-white/10'
+                    "
+                    (click)="setDifficulty(option.value)"
+                  >
+                    {{ option.label }}
+                  </button>
+                }
+              </div>
+
+              <button
+                type="button"
+                class="mt-2 w-full rounded-xl border border-violet-300/30 bg-violet-400/10 px-4 py-2.5 text-xs font-black text-violet-100 transition hover:bg-violet-400/20"
+                (click)="startBot()"
+              >
+                Jugar contra el Bot
+              </button>
             </div>
-            <span class="text-lg">📱</span>
           </div>
-          <p class="mt-1 text-[10px] leading-snug text-slate-500">
-            Pass-and-play: dos personas, un solo dispositivo.
-          </p>
-          <div class="mt-2 grid gap-2 sm:grid-cols-2">
-            <input
-              type="text"
-              maxlength="16"
-              [value]="localP1()"
-              (input)="updateLocalName('P1', $event)"
-              class="w-full rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 text-xs font-semibold text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-300/60"
-              placeholder="Jugador 1"
-            />
-            <input
-              type="text"
-              maxlength="16"
-              [value]="localP2()"
-              (input)="updateLocalName('P2', $event)"
-              class="w-full rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 text-xs font-semibold text-white outline-none transition placeholder:text-slate-500 focus:border-violet-300/60"
-              placeholder="Jugador 2"
-            />
+
+          <div class="glass-soft relative overflow-hidden rounded-2xl p-3">
+            <div class="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-cyan-400/15 blur-2xl"></div>
+            <div class="relative">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-500">
+                    Modo de pruebas
+                  </p>
+                  <h3 class="text-sm font-black text-white">Modo DEV</h3>
+                </div>
+                <span class="text-lg">🛠️</span>
+              </div>
+              <p class="mt-1 text-[10px] leading-snug text-slate-500">
+                Pass-and-play: Jugador 1 contra Jugador 2 en el mismo dispositivo.
+              </p>
+              <div class="mt-2 rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-2 text-[9px] leading-snug text-slate-500">
+                Incluye el menú Superadmin con triple clic sobre “Turno”.
+              </div>
+              <button
+                type="button"
+                class="mt-2 w-full rounded-xl border border-cyan-300/30 bg-cyan-400/10 px-4 py-2.5 text-xs font-black text-cyan-100 transition hover:bg-cyan-400/20"
+                (click)="startDev()"
+              >
+                Abrir modo DEV
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            class="mt-2 w-full rounded-xl border border-cyan-300/30 bg-cyan-400/10 px-4 py-2.5 text-xs font-black text-cyan-100 transition hover:bg-cyan-400/20"
-            (click)="startLocal()"
-          >
-            Jugar en local
-          </button>
         </div>
       </section>
 
       <footer class="pb-2 text-center text-[10px] text-slate-600">
-        Element Fights · v0.2.0 · Modo tablero
+        Element Fights · v0.3.0 · Modos Bot y DEV
       </footer>
     </main>
+
+    @if (pendingMode(); as mode) {
+      <div
+        class="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+        (click)="pendingMode.set(null)"
+      >
+        <div
+          class="glass fade-in w-full max-w-sm rounded-3xl p-5 text-center"
+          role="dialog"
+          aria-modal="true"
+          (click)="$event.stopPropagation()"
+        >
+          <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-cyan-300">
+            Confirmar partida
+          </p>
+          <h2 class="mt-1 text-xl font-black text-white">
+            {{ mode === 'bot' ? 'Modo Bot' : 'Modo DEV' }}
+          </h2>
+          <p class="mt-2 text-xs leading-relaxed text-slate-400">
+            @if (mode === 'bot') {
+              Jugador 1 contra Bot Sistema · dificultad {{ difficultyLabel() }}.
+            } @else {
+              Jugador 1 contra Jugador 2 en el mismo dispositivo.
+            }
+          </p>
+          <div class="mt-4 flex flex-col gap-2">
+            <button
+              type="button"
+              class="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 transition hover:bg-cyan-200"
+              (click)="confirmStart(mode)"
+            >
+              Sí, empezar
+            </button>
+            <button
+              type="button"
+              class="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300 transition hover:bg-white/10"
+              (click)="pendingMode.set(null)"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      </div>
+    }
 
     <app-rules-modal [open]="rulesOpen()" (close)="rulesOpen.set(false)" />
   `,
@@ -185,8 +270,17 @@ export class HomeComponent {
   protected readonly joinCode = signal('');
   protected readonly busy = signal(false);
   protected readonly rulesOpen = signal(false);
-  protected readonly localP1 = signal('Jugador 1');
-  protected readonly localP2 = signal('Jugador 2');
+  protected readonly difficulties = BOT_DIFFICULTIES;
+  protected readonly difficulty = signal<BotDifficulty>(this.readDifficulty());
+  protected readonly difficultyLabel = computed(() => difficultyLabel(this.difficulty()));
+  protected readonly pendingMode = signal<'bot' | 'dev' | null>(null);
+
+  protected setDifficulty(value: BotDifficulty): void {
+    this.difficulty.set(value);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('elemental.bot.difficulty', value);
+    }
+  }
 
   protected updateOnlineName(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
@@ -196,12 +290,6 @@ export class HomeComponent {
 
   protected updateCode(event: Event): void {
     this.joinCode.set((event.target as HTMLInputElement).value.toUpperCase());
-  }
-
-  protected updateLocalName(player: 'P1' | 'P2', event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    if (player === 'P1') this.localP1.set(value);
-    else this.localP2.set(value);
   }
 
   protected async createOnline(): Promise<void> {
@@ -226,11 +314,28 @@ export class HomeComponent {
     void this.router.navigate(['/online']);
   }
 
-  protected startLocal(): void {
-    const p1 = this.localP1().trim() || 'Jugador 1';
-    const p2 = this.localP2().trim() || 'Jugador 2';
-    this.local.startGame(p1, p2);
+  protected startBot(): void {
+    this.pendingMode.set('bot');
+  }
+
+  protected startDev(): void {
+    this.pendingMode.set('dev');
+  }
+
+  protected confirmStart(mode: 'bot' | 'dev'): void {
+    this.pendingMode.set(null);
+    if (mode === 'bot') {
+      this.local.startBotGame(this.difficulty());
+    } else {
+      this.local.startDevGame();
+    }
     void this.router.navigate(['/game']);
+  }
+
+  private readDifficulty(): BotDifficulty {
+    if (typeof localStorage === 'undefined') return 'normal';
+    const stored = localStorage.getItem('elemental.bot.difficulty') ?? '';
+    return isBotDifficulty(stored) ? stored : 'normal';
   }
 
   private readName(): string {
