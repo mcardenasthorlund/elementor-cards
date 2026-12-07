@@ -10,6 +10,7 @@ import { AttackConfirmComponent } from '../../shared/components/attack-confirm.c
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { CombatLogComponent } from '../../shared/components/combat-log.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { DeathFxComponent } from '../../shared/components/death-fx.component';
 import { DebugMenuComponent, type DebugPlayer } from '../../shared/components/debug-menu.component';
 import { DiceRollerComponent } from '../../shared/components/dice-roller.component';
@@ -42,6 +43,7 @@ interface PickerTarget {
     BattleFxComponent,
     CardInspectComponent,
     CombatLogComponent,
+    ConfirmDialogComponent,
     DeathFxComponent,
     DebugMenuComponent,
     DiceRollerComponent,
@@ -102,9 +104,9 @@ export class OnlineGameBoardComponent {
   readonly logOpen = signal(false);
   readonly rulesOpen = signal(false);
   readonly stickersOpen = signal(false);
+  readonly exitConfirm = signal(false);
   readonly debugOpen = signal(false);
   readonly picker = signal<AbilityPicker | null>(null);
-  readonly copied = signal(false);
   readonly attackConfirm = signal<{
     attacker: CardInstance;
     targets: CardInstance[];
@@ -498,8 +500,6 @@ export class OnlineGameBoardComponent {
     const view = this.view();
     return Boolean(view && this.rematchVotes().includes(view.viewerId));
   });
-
-  private copyTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.game.connect();
@@ -904,19 +904,14 @@ export class OnlineGameBoardComponent {
     this.game.rematch();
   }
 
-  protected copyCode(): void {
-    const code = this.room()?.code;
-    if (!code) return;
-    const clipboard = navigator.clipboard;
-    if (clipboard) void clipboard.writeText(code).catch(() => undefined);
-    this.copied.set(true);
-    if (this.copyTimer) clearTimeout(this.copyTimer);
-    this.copyTimer = setTimeout(() => this.copied.set(false), 1600);
-  }
-
   protected leave(): void {
     this.game.leave();
     void this.router.navigate(['/online']);
+  }
+
+  protected confirmLeave(): void {
+    this.exitConfirm.set(false);
+    this.leave();
   }
 
   protected goHome(): void {

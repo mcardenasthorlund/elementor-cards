@@ -15,6 +15,7 @@ import { AttackConfirmComponent } from '../../shared/components/attack-confirm.c
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { CombatLogComponent } from '../../shared/components/combat-log.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { DeathFxComponent } from '../../shared/components/death-fx.component';
 import { DebugMenuComponent, type DebugPlayer } from '../../shared/components/debug-menu.component';
 import { DiceRollerComponent } from '../../shared/components/dice-roller.component';
@@ -58,6 +59,7 @@ type BotIntentView =
     BattleFxComponent,
     CardInspectComponent,
     CombatLogComponent,
+    ConfirmDialogComponent,
     DeathFxComponent,
     DebugMenuComponent,
     DiceRollerComponent,
@@ -310,6 +312,7 @@ export class GameBoardComponent {
   readonly inspectCard = signal<CardInstance | null>(null);
   readonly logOpen = signal(false);
   readonly rulesOpen = signal(false);
+  readonly exitConfirm = signal(false);
   readonly debugOpen = signal(false);
   readonly picker = signal<AbilityPicker | null>(null);
   readonly attackConfirm = signal<{
@@ -1017,6 +1020,11 @@ export class GameBoardComponent {
     this.selectedSwap.set(new Set<string>());
     this.game.reset();
     void this.router.navigate(['/']);
+  }
+
+  protected confirmExit(): void {
+    this.exitConfirm.set(false);
+    this.exitGame();
   }
 
   private findOwner(
