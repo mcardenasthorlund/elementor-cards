@@ -17,7 +17,7 @@ import {
   isAlive,
   markAbilityUsed,
 } from './abilities';
-import { rollD6 } from './rng';
+import { rollD6, rollWeightedD6 } from './rng';
 import {
   appendLog,
   applyGameOverIfNeeded,
@@ -94,6 +94,27 @@ function computeDamage(
     }
   }
   return Math.max(0, damage);
+}
+
+function incomingAttackFactor(card: CardInstance): number {
+  return effectsOf(card, 'incomingAttackMultiplier').reduce(
+    (factor, effect) =>
+      effect.type === 'incomingAttackMultiplier' ? factor * effect.factor : factor,
+    1,
+  );
+}
+
+function incomingCounterFactor(card: CardInstance): number {
+  return effectsOf(card, 'incomingCounterMultiplier').reduce(
+    (factor, effect) =>
+      effect.type === 'incomingCounterMultiplier' ? factor * effect.factor : factor,
+    1,
+  );
+}
+
+function counterRollWeights(card: CardInstance): number[] | null {
+  const effect = effectsOf(card, 'counterRollBias')[0];
+  return effect?.type === 'counterRollBias' ? effect.weights : null;
 }
 
 export function declareAttack(
@@ -332,7 +353,8 @@ export function rollCounter(input: GameState, d6?: number): ActionResult {
   assert(isAlive(defender.card), 'La carta defensora no puede contraatacar.');
   const attacker = attackerCard(state, pending);
 
-  const value = d6 ?? rollD6(state);
+  const weights = counterRollWeights(attacker.card);
+  const value = d6 ?? (weights ? rollWeightedD6(state, weights) : rollD6(state));
   assert(value >= 1 && value <= 6, 'El dado debe estar entre 1 y 6.');
   pending.counterRoll = value;
 
@@ -351,6 +373,10 @@ export function rollCounter(input: GameState, d6?: number): ActionResult {
     }
     for (const effect of effectsOf(attacker.card, 'damageReduction')) {
       if (effect.type === 'damageReduction') damage -= effect.amount;
+    }
+    const counterFactor = incomingCounterFactor(attacker.card);
+    if (counterFactor !== 1) {
+      damage = Math.round(damage * counterFactor);
     }
     damage = Math.max(0, damage);
 
@@ -425,7 +451,11 @@ function applySplitDamage(
       (sum, effect) => sum + (effect.type === 'damageReduction' ? effect.amount : 0),
       0,
     );
-    const effective = Math.max(0, amount - reduction);
+    let effective = Math.max(0, amount - reduction);
+    const attackFactor = incomingAttackFactor(owner.card);
+    if (attackFactor !== 1) {
+      effective = Math.max(0, Math.round(effective * attackFactor));
+    }
 
     owner.card.currentHp -= effective;
     owner.card.attacksReceived += 1;
@@ -489,7 +519,11 @@ function applyDamageAndContinue(state: GameState, events: GameEvent[]): void {
     (total, effect) => total + (effect.type === 'damageReduction' ? effect.amount : 0),
     0,
   );
-  const effectiveDamage = Math.max(0, pending.damage - pending.blocked - reduction);
+  let effectiveDamage = Math.max(0, pending.damage - pending.blocked - reduction);
+  const attackFactor = incomingAttackFactor(target.card);
+  if (attackFactor !== 1) {
+    effectiveDamage = Math.max(0, Math.round(effectiveDamage * attackFactor));
+  }
 
   target.card.currentHp -= effectiveDamage;
   target.card.attacksReceived += 1;
@@ -542,6 +576,66 @@ function applyDamageAndContinue(state: GameState, events: GameEvent[]): void {
   pending.stage = 'COUNTER';
 }
 
+/**
+ * Aura de La Muerte: cuando una carta ataca, recibe daño directo si el rival
+ * tiene una carta viva con `punishRivalAttackers`. Se aplica al cerrar el
+ * ataque, después del posible contraataque.
+ */
+function applyAttackerCurse(state: GameState, events: GameEvent[]): void {
+  const pending = state.pendingAttack;
+  if (!pending) return;
+
+  let owner: CardOwner | null = null;
+  for (const playerId of ['P1', 'P2'] as const) {
+    const card = state.players[playerId].field.find(
+      (candidate) => candidate.instanceId === pending.attackerInstanceId,
+    );
+    if (card) {
+      owner = { playerId, player: state.players[playerId], card };
+      break;
+    }
+  }
+  if (!owner || owner.card.currentHp <= 0) return;
+
+  const curseOwnerId = opponentOf(owner.playerId);
+  const curses = state.players[curseOwnerId].field.filter(
+    (card) => isAlive(card) && effectsOf(card, 'punishRivalAttackers').length > 0,
+  );
+  if (curses.length === 0) return;
+
+  const amount = curses.reduce(
+    (total, curse) =>
+      total +
+      effectsOf(curse, 'punishRivalAttackers').reduce(
+        (sum, effect) =>
+          effect.type === 'punishRivalAttackers' ? sum + effect.amount : sum,
+        0,
+      ),
+    0,
+  );
+  if (amount <= 0) return;
+
+  owner.card.currentHp -= amount;
+  events.push({
+    type: 'damage',
+    target: 'card',
+    playerId: owner.playerId,
+    instanceId: owner.card.instanceId,
+    amount,
+    blocked: 0,
+  });
+  appendLog(
+    state,
+    'ability',
+    `${curses[0]!.definition.name} drena ${amount} de VID de ${owner.card.definition.name}.`,
+    { playerId: curseOwnerId, cardName: curses[0]!.definition.name, value: amount },
+  );
+
+  if (owner.card.currentHp <= 0) {
+    handleCardDeath(state, events, owner.playerId, owner.card);
+  }
+}
+
 function finishAttack(state: GameState, events: GameEvent[]): void {
   if (state.phase === 'GAME_OVER') {
     state.pendingAttack = null;
@@ -549,6 +643,12 @@ function finishAttack(state: GameState, events: GameEvent[]): void {
   }
   const pending = state.pendingAttack;
   if (!pending) return;
+
+  applyAttackerCurse(state, events);
+  if (state.winner !== null) {
+    state.pendingAttack = null;
+    return;
+  }
 
   for (const playerId of ['P1', 'P2'] as const) {
     const card = state.players[playerId].field.find(

@@ -295,7 +295,8 @@ export class GameBoardComponent {
           element === 'hielo' ||
           element === 'viento' ||
           element === 'rayo' ||
-          element === 'agua'
+          element === 'agua' ||
+          element === 'oscuridad'
             ? element
             : 'fuego';
         return `Las dos cartas de ${ELEMENT_LABELS[element]} se fusionarán en ${fusedCardName(fusionElement)}.`;

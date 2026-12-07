@@ -84,6 +84,18 @@ const WATER_PALETTE: FusionPalette = {
   flash3: 'rgba(37, 99, 235, 0.55)',
 };
 
+const DEATH_PALETTE: FusionPalette = {
+  accent: '#e9d5ff',
+  border: 'rgba(196, 181, 253, 0.35)',
+  borderStrong: 'rgba(196, 181, 253, 0.8)',
+  bg1: 'rgba(30, 27, 75, 0.7)',
+  bg2: 'rgba(91, 33, 182, 0.2)',
+  glow: 'rgba(168, 85, 247, 0.55)',
+  flash1: '#f5f3ff',
+  flash2: '#c4b5fd',
+  flash3: 'rgba(91, 33, 182, 0.6)',
+};
+
 export function fusionPalette(element: Element): FusionPalette {
   switch (element) {
     case 'gravedad':
@@ -96,6 +108,8 @@ export function fusionPalette(element: Element): FusionPalette {
       return LIGHTNING_PALETTE;
     case 'agua':
       return WATER_PALETTE;
+    case 'oscuridad':
+      return DEATH_PALETTE;
     default:
       return FIRE_PALETTE;
   }

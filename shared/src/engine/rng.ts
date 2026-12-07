@@ -33,6 +33,24 @@ export function rollD6(state: GameState): number {
   return 1 + randomInt(state, 6);
 }
 
+/**
+ * d6 ponderado. `weights` tiene seis entradas para las caras 1..6.
+ * Si la tabla no es válida, cae en un d6 normal.
+ */
+export function rollWeightedD6(state: GameState, weights: readonly number[]): number {
+  if (weights.length !== 6) return rollD6(state);
+  const safe = weights.map((weight) => Math.max(0, weight));
+  const total = safe.reduce((sum, weight) => sum + weight, 0);
+  if (total <= 0) return rollD6(state);
+
+  let roll = randomInt(state, total);
+  for (let face = 0; face < 6; face += 1) {
+    roll -= safe[face]!;
+    if (roll < 0) return face + 1;
+  }
+  return 6;
+}
+
 export function shuffleInPlace<T>(state: GameState, items: T[]): T[] {
   for (let i = items.length - 1; i > 0; i -= 1) {
     const j = randomInt(state, i + 1);

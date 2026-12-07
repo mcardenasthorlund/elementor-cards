@@ -53,7 +53,12 @@ export type AbilityEffect =
   /** Pasivas nuevas. */
   | { type: 'regen'; amount: number }
   | { type: 'bonusDamageIfLowHp'; amount: number }
-  | { type: 'lifesteal'; amount: number };
+  | { type: 'lifesteal'; amount: number }
+  /** Fusiones: modificadores defensivos y dado de contraataque sesgado. */
+  | { type: 'incomingAttackMultiplier'; factor: number }
+  | { type: 'incomingCounterMultiplier'; factor: number }
+  | { type: 'counterRollBias'; weights: number[] }
+  | { type: 'punishRivalAttackers'; amount: number };
 
 export interface CardAbility {
   name: string;

@@ -120,7 +120,8 @@ export class FusionConfirmComponent {
       element === 'hielo' ||
       element === 'viento' ||
       element === 'rayo' ||
-      element === 'agua'
+      element === 'agua' ||
+      element === 'oscuridad'
     ) {
       return element;
     }

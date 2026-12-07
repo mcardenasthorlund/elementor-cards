@@ -41,9 +41,11 @@ export function activeAbilityOf(card: CardInstance): CardAbility | null {
 }
 
 export function effectsOf(card: CardInstance, type: AbilityEffect['type']): AbilityEffect[] {
-  const passive = card.definition.passive;
-  if (!passive) return [];
-  return passive.effects.filter((effect) => effect.type === type);
+  const effects = [
+    ...(card.definition.passive?.effects ?? []),
+    ...(card.definition.fusionPassive?.effects ?? []),
+  ];
+  return effects.filter((effect) => effect.type === type);
 }
 
 export function hasEffect(card: CardInstance, type: AbilityEffect['type']): boolean {

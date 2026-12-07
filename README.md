@@ -18,8 +18,9 @@ Node/Socket.IO y Docker listo para desplegar.
   activas CD 3.
 - **Carta especial Prisma Arcoíris** con un 1 % de probabilidad por mazo.
 - **Fusiones**: Fuego → **Magma**, Gravedad → **Galaxia**, Hielo → **Permafrost**,
-  Viento → **Tornado**, Rayo → **Tormenta** y Agua → **Tsunami**. Todas con 11 VID,
-  ATQ alto, pasiva heredada y ataque dividido entre dos rivales.
+  Viento → **Tornado**, Rayo → **Tormenta**, Agua → **Tsunami** y Oscuridad → **La
+  Muerte**. Todas con 11 VID, ATQ alto, pasiva heredada y ataque dividido entre dos
+  rivales.
 - **Modo tablero sin rondas**: 3 cartas en mesa, 10 puntos de vida y turnos
   alternos.
 - **Cambios con daño retenido**: la carta que sale conserva su daño y penaliza a
@@ -238,12 +239,12 @@ por turno**. Las defensivas se ofrecen al ser atacada.
 ### Fusión
 
 - Si el jugador activo tiene **dos cartas normales del mismo elemento
-  fusionable** (Fuego, Gravedad, Hielo, Viento, Rayo o Agua), puede seleccionar
-  una y después la otra para abrir la confirmación de fusión.
+  fusionable** (Fuego, Gravedad, Hielo, Viento, Rayo, Agua u Oscuridad), puede
+  seleccionar una y después la otra para abrir la confirmación de fusión.
 - La fusión consume ambas cartas, coloca la carta fusionada en el hueco de la
   primera, roba una carta nueva para el otro hueco y **termina el turno**.
-- Resultados: **Magma**, **Galaxia**, **Permafrost**, **Tornado**, **Tormenta** y
-  **Tsunami**.
+- Resultados: **Magma**, **Galaxia**, **Permafrost**, **Tornado**, **Tormenta**,
+  **Tsunami** y **La Muerte**.
 - Todas tienen **11 VID**, ATQ aleatorio entre 2 y 7 con más peso en los valores
   altos, conservan la pasiva normal de la primera carta y añaden su pasiva de
   fusión.
@@ -251,6 +252,11 @@ por turno**. Las defensivas se ofrecen al ser atacada.
   (ataque normal) o **dos objetivos**. Con dos, se tira un solo d6, el daño se
   reparte `ceil(total / 2)` y `floor(total / 2)`, cada carta aplica su reducción y
   no hay defensa ni contraataque.
+- **Galaxia** tiene una pasiva extra: recibe un **50 % menos** de daño de los
+  ataques, pero los contraataques que recibe hacen **×1,5** de daño y su dado
+  favorece los valores altos (75 % de probabilidad de 4-6).
+- **La Muerte** drena **1 de VID** a cada carta rival que ataque mientras siga
+  viva, después del contraataque y aunque el ataque no vaya dirigido a ella.
 - La animación de fusión dura más de 5 segundos: las cartas orbitan, chocan,
   una explosión cubre la pantalla y aparecen la carta fusionada y la nueva.
 
@@ -269,7 +275,7 @@ Todo el catálogo se genera en `shared/src/data/card-factory.ts`:
 | Pasiva | Siempre una, sorteada del pool |
 | Activa CD 3 | ~35 % de las cartas |
 | Prisma Arcoíris | 1 % por mazo (11 VID, ATQ 10, sin habilidad) |
-| Magma / Galaxia / Permafrost / Tornado / Tormenta / Tsunami | 11 VID, ATQ 2-7 ponderado a 5-7, pasiva heredada + ataque dividido |
+| Magma / Galaxia / Permafrost / Tornado / Tormenta / Tsunami / La Muerte | 11 VID, ATQ 2-7 ponderado a 5-7, pasiva heredada + ataque dividido |
 
 Los nombres de las cartas normales son exactamente su elemento: **Agua, Fuego,
 Luz, Oscuridad, Hielo, Viento, Tierra, Gravedad y Rayo**. Cada mazo garantiza al
@@ -436,7 +442,10 @@ Cobertura actual del motor:
   preparación de dos cartas para fusionar,
   cambio controlado por elemento y derrota inmediata.
 - Muerte, pérdida de 1 vida y reemplazo inmediato.
-- Fusiones de Fuego, Gravedad, Hielo, Viento, Rayo y Agua, robo de reemplazo y fin de turno.
+- Fusiones de Fuego, Gravedad, Hielo, Viento, Rayo, Agua y Oscuridad, robo de
+  reemplazo y fin de turno.
+- Habilidad de Galaxia: reducción del 50 % en ataques, contraataque ×1,5 y dado sesgado.
+- Aura de La Muerte: drena 1 de VID a las cartas rivales que atacan.
 - Ataque dividido: un d6, reparto `ceil/floor`, sin contraataque.
 - Tablas de daño, contraataques, bloqueos y reducción.
 - Pasivas nuevas (regeneración, robo de vida, contragolpe, furia).

@@ -266,6 +266,7 @@ export const FUSED_ICE_NAME = 'Permafrost';
 export const FUSED_AIR_NAME = 'Tornado';
 export const FUSED_LIGHTNING_NAME = 'Tormenta';
 export const FUSED_WATER_NAME = 'Tsunami';
+export const FUSED_DEATH_NAME = 'La Muerte';
 
 export type FusionElement =
   | 'fuego'
@@ -273,7 +274,8 @@ export type FusionElement =
   | 'hielo'
   | 'viento'
   | 'rayo'
-  | 'agua';
+  | 'agua'
+  | 'oscuridad';
 
 const FUSION_ELEMENTS: readonly Element[] = [
   'fuego',
@@ -282,6 +284,7 @@ const FUSION_ELEMENTS: readonly Element[] = [
   'viento',
   'rayo',
   'agua',
+  'oscuridad',
 ];
 
 const FUSED_SUFFIX: Record<FusionElement, string> = {
@@ -291,6 +294,7 @@ const FUSED_SUFFIX: Record<FusionElement, string> = {
   viento: 'tornado',
   rayo: 'tormenta',
   agua: 'tsunami',
+  oscuridad: 'muerte',
 };
 
 const FUSED_PASSIVE_NAME: Record<FusionElement, string> = {
@@ -300,6 +304,7 @@ const FUSED_PASSIVE_NAME: Record<FusionElement, string> = {
   viento: 'Fusión eólica',
   rayo: 'Fusión eléctrica',
   agua: 'Fusión acuática',
+  oscuridad: 'Aura de muerte',
 };
 
 export function isFusionBase(card: CardInstance): boolean {
@@ -321,6 +326,8 @@ export function fusedCardName(element: FusionElement): string {
       return FUSED_LIGHTNING_NAME;
     case 'agua':
       return FUSED_WATER_NAME;
+    case 'oscuridad':
+      return FUSED_DEATH_NAME;
     default:
       return FUSED_FIRE_NAME;
   }
@@ -339,8 +346,8 @@ export function rollFusedAtk(state: GameState): number {
 
 /**
  * Carta resultante de fusionar dos cartas del mismo elemento (Fuego, Gravedad,
- * Hielo, Viento, Rayo o Agua): 11 de VID, pasiva normal heredada y una pasiva
- * especial que permite repartir el ataque entre dos cartas rivales.
+ * Hielo, Viento, Rayo, Agua u Oscuridad): 11 de VID, pasiva normal heredada y
+ * una pasiva especial que permite repartir el ataque entre dos cartas rivales.
  */
 export function createFusedCard(
   state: GameState,
@@ -369,12 +376,26 @@ export function createFusedCard(
   card.definition.id = `${playerId}-${slot}-${suffix}`;
   card.definition.tier = 2;
   card.definition.splitAttack = true;
+  const gravity = element === 'gravedad';
+  const death = element === 'oscuridad';
   card.definition.fusionPassive = {
     name: FUSED_PASSIVE_NAME[element],
-    text: 'Al atacar puede repartir el daño entre dos cartas rivales.',
+    text: gravity
+      ? 'Recibe un 50 % menos de daño de los ataques, pero los contraataques que recibe hacen un 50 % más de daño y su dado favorece los valores altos. Además, al atacar puede repartir el daño entre dos cartas rivales.'
+      : death
+        ? 'Mientras La Muerte esté viva, cada carta rival que ataque recibe 1 de daño después del contraataque. Además, al atacar puede repartir el daño entre dos cartas rivales.'
+        : 'Al atacar puede repartir el daño entre dos cartas rivales.',
     timing: 'passive',
     cooldown: 0,
-    effects: [],
+    effects: gravity
+      ? [
+          { type: 'incomingAttackMultiplier', factor: 0.5 },
+          { type: 'incomingCounterMultiplier', factor: 1.5 },
+          { type: 'counterRollBias', weights: [1, 1, 1, 2, 3, 4] },
+        ]
+      : death
+        ? [{ type: 'punishRivalAttackers', amount: 1 }]
+        : [],
   };
   return card;
 }
