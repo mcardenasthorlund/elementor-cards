@@ -2530,7 +2530,9 @@ button {
   width: 0;
   height: 0;
   z-index: 2;
-  animation: fusion-orbit 3.9s cubic-bezier(0.35, 0, 0.85, 0.35) forwards;
+  animation:
+    fusion-orbit 3.9s cubic-bezier(0.35, 0, 0.85, 0.35) forwards,
+    fusion-orbit-fade 3.9s linear forwards;
 }
 
 .fusion-mini {
@@ -2691,22 +2693,18 @@ button {
 @keyframes fusion-orbit {
   0% {
     transform: rotate(0deg) scale(1.15);
-    opacity: 1;
-  }
-  60% {
-    transform: rotate(540deg) scale(0.9);
-    opacity: 1;
-  }
-  84% {
-    transform: rotate(1000deg) scale(0.45);
-    opacity: 1;
-  }
-  96% {
-    transform: rotate(1180deg) scale(0.1);
-    opacity: 0.9;
   }
   100% {
     transform: rotate(1220deg) scale(0.02);
+  }
+}
+
+@keyframes fusion-orbit-fade {
+  0%,
+  96% {
+    opacity: 1;
+  }
+  100% {
     opacity: 0;
   }
 }
@@ -2715,15 +2713,6 @@ button {
 @keyframes fusion-upright {
   0% {
     transform: translate(-50%, -50%) rotate(0deg);
-  }
-  60% {
-    transform: translate(-50%, -50%) rotate(-540deg);
-  }
-  84% {
-    transform: translate(-50%, -50%) rotate(-1000deg);
-  }
-  96% {
-    transform: translate(-50%, -50%) rotate(-1180deg);
   }
   100% {
     transform: translate(-50%, -50%) rotate(-1220deg);
