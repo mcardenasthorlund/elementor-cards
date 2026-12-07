@@ -60,6 +60,7 @@ export type DebugOperation =
   | 'killCard'
   | 'forceSpecial'
   | 'swapWithElement'
+  | 'twoOfElement'
   | 'lose';
 
 export type GameAction =

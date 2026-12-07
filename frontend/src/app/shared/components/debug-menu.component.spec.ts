@@ -71,6 +71,27 @@ describe('DebugMenuComponent', () => {
     });
   });
 
+  it('emite dos cartas del elemento elegido para probar la fusión', () => {
+    const fixture = TestBed.createComponent(DebugMenuComponent);
+    const data = players();
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('players', data);
+    fixture.componentRef.setInput('activePlayer', 'P1');
+    fixture.detectChanges();
+
+    const two = vi.fn();
+    fixture.componentInstance.twoOfElement.subscribe(two);
+
+    const buttons = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+    buttons.find((button) => button.textContent?.trim() === 'Rayo')?.click();
+    fixture.detectChanges();
+
+    const put = buttons.find((button) => button.textContent?.includes('Poner 2 en Ana'));
+    put?.click();
+
+    expect(two).toHaveBeenCalledWith({ playerId: 'P1', element: 'rayo' });
+  });
+
   it('deshabilita el cambio para el jugador sin turno', () => {
     const fixture = TestBed.createComponent(DebugMenuComponent);
     fixture.componentRef.setInput('open', true);

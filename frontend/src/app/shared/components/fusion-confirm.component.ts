@@ -113,9 +113,19 @@ export class FusionConfirmComponent {
   readonly cancel = output<void>();
 
   protected readonly cards = computed(() => [this.first(), this.second()]);
-  protected readonly element = computed<FusionElement>(() =>
-    this.first().definition.element === 'gravedad' ? 'gravedad' : 'fuego',
-  );
+  protected readonly element = computed<FusionElement>(() => {
+    const element = this.first().definition.element;
+    if (
+      element === 'gravedad' ||
+      element === 'hielo' ||
+      element === 'viento' ||
+      element === 'rayo' ||
+      element === 'agua'
+    ) {
+      return element;
+    }
+    return 'fuego';
+  });
   protected readonly resultName = computed(() => fusedCardName(this.element()));
   protected readonly resultArt = computed(() => fusedCardArt(this.element()));
   protected readonly palette = computed(() => fusionPalette(this.element()));

@@ -98,7 +98,14 @@ const actionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('debug'),
-    operation: z.enum(['setLife', 'killCard', 'forceSpecial', 'swapWithElement', 'lose']),
+    operation: z.enum([
+      'setLife',
+      'killCard',
+      'forceSpecial',
+      'swapWithElement',
+      'twoOfElement',
+      'lose',
+    ]),
     playerId: z.enum(['P1', 'P2']).optional(),
     instanceId: z.string().min(1).optional(),
     element: z

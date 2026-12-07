@@ -13,11 +13,16 @@ const ELEMENT_ART: Partial<Record<Element, string>> = {
   oscuridad: 'assets/cards/oscuridad.png',
   viento: 'assets/cards/aire.png',
   tierra: 'assets/cards/tierra.png',
+  hielo: 'assets/cards/hielo.png',
 };
 
 const FUSED_ART: Partial<Record<Element, string>> = {
   fuego: 'assets/cards/fuego-nivel2.png',
   gravedad: 'assets/cards/gravedad-nivel2.png',
+  hielo: 'assets/cards/hielo-nivel2.png',
+  viento: 'assets/cards/aire-nivel2.png',
+  rayo: 'assets/cards/rayo-nivel2.png',
+  agua: 'assets/cards/agua-nivel2.png',
 };
 
 const DEFAULT_ART = ELEMENT_ART.fuego ?? 'assets/cards/fuego.png';

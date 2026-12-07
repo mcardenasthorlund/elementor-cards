@@ -97,8 +97,9 @@ import { Component, input, output } from '@angular/core';
             <div class="glass-soft rounded-2xl p-3">
               <h3 class="text-sm font-bold text-white">Fusión</h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                Con dos cartas del mismo elemento puedes fusionarlas: Fuego crea Magma y Gravedad
-                crea Galaxia. La fusión tiene 11 de vida, ATQ alto, pasiva heredada y ataque
+                Con dos cartas del mismo elemento puedes fusionarlas: Fuego crea Magma, Gravedad
+                crea Galaxia, Hielo crea Permafrost, Viento crea Tornado, Rayo crea Tormenta y Agua
+                crea Tsunami. La fusión tiene 11 de vida, ATQ alto, pasiva heredada y ataque
                 dividido. Consume las dos cartas, roba una nueva y termina el turno. Al atacar
                 puedes elegir un objetivo o dos; con dos, un solo d6 reparte el daño y no hay
                 contraataque.

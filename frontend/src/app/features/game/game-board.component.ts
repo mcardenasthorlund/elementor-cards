@@ -290,7 +290,14 @@ export class GameBoardComponent {
         return 'Estas cartas volverán al mazo; las entrantes reciben la penalización.';
       case 'fuse': {
         const element = view.cards[0].definition.element;
-        const fusionElement: FusionElement = element === 'gravedad' ? 'gravedad' : 'fuego';
+        const fusionElement: FusionElement =
+          element === 'gravedad' ||
+          element === 'hielo' ||
+          element === 'viento' ||
+          element === 'rayo' ||
+          element === 'agua'
+            ? element
+            : 'fuego';
         return `Las dos cartas de ${ELEMENT_LABELS[element]} se fusionarán en ${fusedCardName(fusionElement)}.`;
       }
       case 'ability':
@@ -951,6 +958,12 @@ export class GameBoardComponent {
     if (!this.canDebug()) return;
     this.debugOpen.set(false);
     this.game.debugSwapWithElement(event.playerId, event.instanceId, event.element);
+  }
+
+  protected debugSetTwoOfElement(event: { playerId: PlayerId; element: Element }): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugSetTwoOfElement(event.playerId, event.element);
   }
 
   protected debugLose(playerId: PlayerId): void {

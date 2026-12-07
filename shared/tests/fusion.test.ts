@@ -98,7 +98,45 @@ describe('fusión de cartas', () => {
     expect(player.field[1]!.instanceId).toBe(fusion.drawn?.instanceId);
   });
 
-  it('rechaza cartas que no son de fuego/gravedad o ya fusionadas', () => {
+  it.each([
+    ['hielo', 'Hielo', 'Permafrost', 'permafrost'],
+    ['viento', 'Viento', 'Tornado', 'tornado'],
+    ['rayo', 'Rayo', 'Tormenta', 'tormenta'],
+    ['agua', 'Agua', 'Tsunami', 'tsunami'],
+  ] as const)(
+    'fusiona dos cartas del mismo elemento en su Nv.2',
+    (element, label, fusedName, suffix) => {
+      const state = startedGame();
+      for (const index of [0, 1]) {
+        const card = state.players.P1.field[index]!;
+        card.definition.element = element;
+        card.definition.name = label;
+        card.definition.tier = 1;
+        card.currentHp = card.maxHp;
+      }
+      const first = state.players.P1.field[0]!;
+      const second = state.players.P1.field[1]!;
+      const inherited = first.definition.passive;
+
+      const result = fuseCards(state, 'P1', [first.instanceId, second.instanceId]);
+      const player = result.state.players.P1;
+      const fused = player.field[0]!;
+      const fusion = result.events.find((event) => event.type === 'fusion');
+
+      expect(fused.definition.name).toBe(fusedName);
+      expect(fused.definition.element).toBe(element);
+      expect(fused.definition.tier).toBe(2);
+      expect(fused.definition.splitAttack).toBe(true);
+      expect(fused.definition.passive).toEqual(inherited);
+      expect(fused.instanceId).toContain(suffix);
+      expect(fused.maxHp).toBe(11);
+      expect(player.field.length + player.deck.length).toBe(19);
+      expect(result.state.activePlayer).toBe('P2');
+      expect(fusion?.type).toBe('fusion');
+    },
+  );
+
+  it('rechaza cartas que no son de fuego/gravedad/hielo/viento o ya fusionadas', () => {
     const state = startedGame();
     const first = state.players.P1.field[0]!;
     const second = state.players.P1.field[1]!;

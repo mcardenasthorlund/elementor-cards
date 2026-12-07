@@ -17,7 +17,6 @@ describe('ElementalCardComponent', () => {
 
   it('muestra el sprite y los datos de vida, ataque y CA', () => {
     const card = sampleCard();
-    // Elemento sin sprite propio todavía: se usa fuego como marcador.
     card.definition.element = 'hielo';
     const fixture = TestBed.createComponent(ElementalCardComponent);
     fixture.componentRef.setInput('card', card);
@@ -27,7 +26,7 @@ describe('ElementalCardComponent', () => {
       '.card-art img',
     ) as HTMLImageElement | null;
     expect(art).toBeTruthy();
-    expect(art?.getAttribute('src')).toBe('assets/cards/fuego.png');
+    expect(art?.getAttribute('src')).toBe('assets/cards/hielo.png');
 
     const artBox = fixture.nativeElement.querySelector('.card-art') as HTMLElement | null;
     expect(artBox?.classList.contains('aspect-square')).toBe(true);
@@ -56,6 +55,7 @@ describe('ElementalCardComponent', () => {
       { element: 'oscuridad', path: 'assets/cards/oscuridad.png' },
       { element: 'viento', path: 'assets/cards/aire.png' },
       { element: 'tierra', path: 'assets/cards/tierra.png' },
+      { element: 'hielo', path: 'assets/cards/hielo.png' },
     ] as const;
 
     for (const { element, path } of cases) {
@@ -76,6 +76,10 @@ describe('ElementalCardComponent', () => {
     const cases = [
       { element: 'fuego', name: 'Magma', path: 'assets/cards/fuego-nivel2.png' },
       { element: 'gravedad', name: 'Galaxia', path: 'assets/cards/gravedad-nivel2.png' },
+      { element: 'hielo', name: 'Permafrost', path: 'assets/cards/hielo-nivel2.png' },
+      { element: 'viento', name: 'Tornado', path: 'assets/cards/aire-nivel2.png' },
+      { element: 'rayo', name: 'Tormenta', path: 'assets/cards/rayo-nivel2.png' },
+      { element: 'agua', name: 'Tsunami', path: 'assets/cards/agua-nivel2.png' },
     ] as const;
 
     for (const { element, name, path } of cases) {

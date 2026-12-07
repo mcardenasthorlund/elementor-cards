@@ -335,6 +335,10 @@ export class OnlineGameService {
     this.action({ type: 'debug', operation: 'swapWithElement', playerId, instanceId, element });
   }
 
+  debugSetTwoOfElement(playerId: PlayerId, element: Element): void {
+    this.action({ type: 'debug', operation: 'twoOfElement', playerId, element });
+  }
+
   debugLose(playerId: PlayerId): void {
     this.action({ type: 'debug', operation: 'lose', playerId });
   }

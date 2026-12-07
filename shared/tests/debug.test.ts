@@ -5,7 +5,9 @@ import {
   debugKillCard,
   debugLose,
   debugSetBothLife,
+  debugSetTwoOfElement,
   debugSwapWithElement,
+  fuseCards,
   prepare,
   rollInitiative,
 } from '../src/index';
@@ -136,6 +138,32 @@ describe('herramientas de superadmin', () => {
     expect(() =>
       debugSwapWithElement(state, 'P1', outgoing.instanceId, 'arcoiris'),
     ).toThrow('Arcoíris');
+  });
+
+  it('prepara dos cartas del mismo elemento para probar una fusión', () => {
+    const state = startedGame();
+    state.activePlayer = 'P1';
+    const turn = state.turnNumber;
+
+    const prepared = debugSetTwoOfElement(state, 'P1', 'hielo');
+    const field = prepared.state.players.P1.field;
+
+    expect(field[0]!.definition.element).toBe('hielo');
+    expect(field[1]!.definition.element).toBe('hielo');
+    expect(field[0]!.definition.tier ?? 1).toBe(1);
+    expect(field[1]!.definition.tier ?? 1).toBe(1);
+    expect(field).toHaveLength(3);
+    expect(field.length + prepared.state.players.P1.deck.length).toBe(20);
+    expect(prepared.state.activePlayer).toBe('P1');
+    expect(prepared.state.turnNumber).toBe(turn);
+
+    const fused = fuseCards(prepared.state, 'P1', [
+      field[0]!.instanceId,
+      field[1]!.instanceId,
+    ]);
+    expect(
+      fused.state.players.P1.field.some((card) => card.definition.name === 'Permafrost'),
+    ).toBe(true);
   });
 
   it('hace perder a un jugador y cierra la partida', () => {

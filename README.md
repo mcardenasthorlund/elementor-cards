@@ -17,8 +17,9 @@ Node/Socket.IO y Docker listo para desplegar.
 - **Generación aleatoria de mazos**: vida 5-10, ATQ 2-7, VAL 1-5, pasivas y
   activas CD 3.
 - **Carta especial Prisma Arcoíris** con un 1 % de probabilidad por mazo.
-- **Fusión de Fuego**: dos cartas de Fuego se combinan en **Magma** (11 VID,
-  ATQ alto, pasiva heredada y ataque dividido entre dos rivales).
+- **Fusiones**: Fuego → **Magma**, Gravedad → **Galaxia**, Hielo → **Permafrost**,
+  Viento → **Tornado**, Rayo → **Tormenta** y Agua → **Tsunami**. Todas con 11 VID,
+  ATQ alto, pasiva heredada y ataque dividido entre dos rivales.
 - **Modo tablero sin rondas**: 3 cartas en mesa, 10 puntos de vida y turnos
   alternos.
 - **Cambios con daño retenido**: la carta que sale conserva su daño y penaliza a
@@ -236,19 +237,22 @@ por turno**. Las defensivas se ofrecen al ser atacada.
 
 ### Fusión
 
-- Si el jugador activo tiene **dos cartas de Fuego normales** en la mesa, puede
-  seleccionar una y después la otra para abrir la confirmación de fusión.
-- La fusión consume ambas cartas, coloca **Magma** en el hueco de la primera,
-  roba una carta nueva para el otro hueco y **termina el turno**.
-- Magma tiene **11 VID**, ATQ aleatorio entre 2 y 7 con más peso en los valores
-  altos, conserva la pasiva normal de la primera carta y añade la pasiva
-  **Fusión ígnea**.
-- Ataque dividido: al atacar con Magma se puede elegir **un objetivo** (ataque
-  normal) o **dos objetivos**. Con dos, se tira un solo d6, el daño se reparte
-  `ceil(total / 2)` y `floor(total / 2)`, cada carta aplica su reducción y no hay
-  defensa ni contraataque.
+- Si el jugador activo tiene **dos cartas normales del mismo elemento
+  fusionable** (Fuego, Gravedad, Hielo, Viento, Rayo o Agua), puede seleccionar
+  una y después la otra para abrir la confirmación de fusión.
+- La fusión consume ambas cartas, coloca la carta fusionada en el hueco de la
+  primera, roba una carta nueva para el otro hueco y **termina el turno**.
+- Resultados: **Magma**, **Galaxia**, **Permafrost**, **Tornado**, **Tormenta** y
+  **Tsunami**.
+- Todas tienen **11 VID**, ATQ aleatorio entre 2 y 7 con más peso en los valores
+  altos, conservan la pasiva normal de la primera carta y añaden su pasiva de
+  fusión.
+- Ataque dividido: al atacar con una fusionada se puede elegir **un objetivo**
+  (ataque normal) o **dos objetivos**. Con dos, se tira un solo d6, el daño se
+  reparte `ceil(total / 2)` y `floor(total / 2)`, cada carta aplica su reducción y
+  no hay defensa ni contraataque.
 - La animación de fusión dura más de 5 segundos: las cartas orbitan, chocan,
-  una explosión cubre la pantalla y aparecen Magma y la carta nueva.
+  una explosión cubre la pantalla y aparecen la carta fusionada y la nueva.
 
 ---
 
@@ -265,7 +269,7 @@ Todo el catálogo se genera en `shared/src/data/card-factory.ts`:
 | Pasiva | Siempre una, sorteada del pool |
 | Activa CD 3 | ~35 % de las cartas |
 | Prisma Arcoíris | 1 % por mazo (11 VID, ATQ 10, sin habilidad) |
-| Magma (fusión) | 11 VID, ATQ 2-7 ponderado a 5-7, pasiva heredada + Fusión ígnea |
+| Magma / Galaxia / Permafrost / Tornado / Tormenta / Tsunami | 11 VID, ATQ 2-7 ponderado a 5-7, pasiva heredada + ataque dividido |
 
 Los nombres de las cartas normales son exactamente su elemento: **Agua, Fuego,
 Luz, Oscuridad, Hielo, Viento, Tierra, Gravedad y Rayo**. Cada mazo garantiza al
@@ -336,6 +340,9 @@ Acciones disponibles:
 - **Cambio por elemento**: elegí Agua, Fuego, Luz, Oscuridad, Hielo, Viento,
   Tierra, Gravedad o Rayo y usá **Cambiar** en una carta de la mesa del jugador
   activo. Se aplica el cambio real con su penalización y termina el turno.
+- **Preparar fusión**: con el elemento elegido, **Poner 2 en Jugador X** coloca
+  dos cartas normales de ese elemento en la mesa sin gastar el turno, para probar
+  la fusión inmediatamente.
 - **Forzar Arcoíris**: reemplaza al instante una carta de la mesa por el Prisma
   Arcoíris, manteniendo 20 cartas por jugador y sin duplicados.
 - **Hacer perder**: deja a un jugador a 0 y muestra el final de partida.
@@ -426,9 +433,10 @@ Cobertura actual del motor:
   muerte por penalización con -1 de vida y reemplazo libre.
 - Cierre de turno por tiempo, cancelación de ataque declarado y duración 30/15 s.
 - Herramientas de superadmin: vida 4/4, muerte forzada, arcoíris sin duplicados,
+  preparación de dos cartas para fusionar,
   cambio controlado por elemento y derrota inmediata.
 - Muerte, pérdida de 1 vida y reemplazo inmediato.
-- Fusión de dos cartas de Fuego en Magma, robo de reemplazo y fin de turno.
+- Fusiones de Fuego, Gravedad, Hielo, Viento, Rayo y Agua, robo de reemplazo y fin de turno.
 - Ataque dividido: un d6, reparto `ceil/floor`, sin contraataque.
 - Tablas de daño, contraataques, bloqueos y reducción.
 - Pasivas nuevas (regeneración, robo de vida, contragolpe, furia).

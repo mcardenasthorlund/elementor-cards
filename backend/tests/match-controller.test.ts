@@ -207,6 +207,25 @@ describe('MatchController', () => {
     expect(room.actionLockUntil).toBeGreaterThan(Date.now() + 5000);
   });
 
+  it('prepara dos cartas del mismo elemento desde el servidor', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+
+    controller.handle(room, 'P1', {
+      type: 'debug',
+      operation: 'twoOfElement',
+      playerId: 'P1',
+      element: 'viento',
+    });
+
+    expect(room.state.players.P1.field[0]!.definition.element).toBe('viento');
+    expect(room.state.players.P1.field[1]!.definition.element).toBe('viento');
+    expect(room.state.activePlayer).toBe('P1');
+  });
+
   it('rechaza debug con un ataque pendiente o una carta ajena', () => {
     const { room, controller } = startedRoom();
     if (!room.state) throw new Error('Sin estado');

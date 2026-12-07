@@ -833,6 +833,12 @@ export class OnlineGameBoardComponent {
     this.game.debugSwapWithElement(event.playerId, event.instanceId, event.element);
   }
 
+  protected debugSetTwoOfElement(event: { playerId: PlayerId; element: Element }): void {
+    if (!this.canDebug()) return;
+    this.debugOpen.set(false);
+    this.game.debugSetTwoOfElement(event.playerId, event.element);
+  }
+
   protected debugLose(playerId: PlayerId): void {
     if (!this.canDebug()) return;
     this.debugOpen.set(false);

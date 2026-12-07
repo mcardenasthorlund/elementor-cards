@@ -36,6 +36,67 @@ const GRAVITY_PALETTE: FusionPalette = {
   flash3: 'rgba(139, 92, 246, 0.55)',
 };
 
+const ICE_PALETTE: FusionPalette = {
+  accent: '#bae6fd',
+  border: 'rgba(125, 211, 252, 0.38)',
+  borderStrong: 'rgba(125, 211, 252, 0.85)',
+  bg1: 'rgba(12, 74, 110, 0.6)',
+  bg2: 'rgba(56, 189, 248, 0.18)',
+  glow: 'rgba(56, 189, 248, 0.55)',
+  flash1: '#e0f2fe',
+  flash2: '#7dd3fc',
+  flash3: 'rgba(59, 130, 246, 0.55)',
+};
+
+const WIND_PALETTE: FusionPalette = {
+  accent: '#d1fae5',
+  border: 'rgba(167, 243, 208, 0.4)',
+  borderStrong: 'rgba(167, 243, 208, 0.85)',
+  bg1: 'rgba(6, 78, 59, 0.55)',
+  bg2: 'rgba(16, 185, 129, 0.16)',
+  glow: 'rgba(16, 185, 129, 0.55)',
+  flash1: '#ecfdf5',
+  flash2: '#6ee7b7',
+  flash3: 'rgba(16, 185, 129, 0.55)',
+};
+
+const LIGHTNING_PALETTE: FusionPalette = {
+  accent: '#fde047',
+  border: 'rgba(250, 204, 21, 0.4)',
+  borderStrong: 'rgba(250, 204, 21, 0.85)',
+  bg1: 'rgba(51, 65, 85, 0.6)',
+  bg2: 'rgba(250, 204, 21, 0.16)',
+  glow: 'rgba(250, 204, 21, 0.55)',
+  flash1: '#fefce8',
+  flash2: '#fde047',
+  flash3: 'rgba(250, 204, 21, 0.55)',
+};
+
+const WATER_PALETTE: FusionPalette = {
+  accent: '#93c5fd',
+  border: 'rgba(96, 165, 250, 0.4)',
+  borderStrong: 'rgba(96, 165, 250, 0.85)',
+  bg1: 'rgba(12, 74, 110, 0.62)',
+  bg2: 'rgba(37, 99, 235, 0.18)',
+  glow: 'rgba(59, 130, 246, 0.55)',
+  flash1: '#eff6ff',
+  flash2: '#60a5fa',
+  flash3: 'rgba(37, 99, 235, 0.55)',
+};
+
 export function fusionPalette(element: Element): FusionPalette {
-  return element === 'gravedad' ? GRAVITY_PALETTE : FIRE_PALETTE;
+  switch (element) {
+    case 'gravedad':
+      return GRAVITY_PALETTE;
+    case 'hielo':
+      return ICE_PALETTE;
+    case 'viento':
+      return WIND_PALETTE;
+    case 'rayo':
+      return LIGHTNING_PALETTE;
+    case 'agua':
+      return WATER_PALETTE;
+    default:
+      return FIRE_PALETTE;
+  }
 }

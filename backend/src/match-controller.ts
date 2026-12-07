@@ -5,6 +5,7 @@ import {
   debugKillCard,
   debugLose,
   debugSetBothLife,
+  debugSetTwoOfElement,
   debugSwapWithElement,
   declareAttack,
   fuseCards,
@@ -208,6 +209,13 @@ export class MatchController {
 
         if (!action.playerId || !preState.players[action.playerId]) {
           throw new MatchError('INVALID_ACTION', 'Falta el jugador objetivo.');
+        }
+        if (action.operation === 'twoOfElement') {
+          if (!action.element) {
+            throw new MatchError('INVALID_ACTION', 'Falta el elemento de las cartas.');
+          }
+          result = debugSetTwoOfElement(preState, action.playerId, action.element);
+          break;
         }
         if (action.operation === 'lose') {
           result = debugLose(preState, action.playerId);

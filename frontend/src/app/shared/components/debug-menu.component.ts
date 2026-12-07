@@ -73,6 +73,22 @@ export interface DebugPlayer {
                 </button>
               }
             </div>
+
+            <p class="mt-2 text-[9px] leading-snug text-slate-500">
+              O prepara una fusión: pone dos cartas de {{ selectedLabel() }} en la mesa sin gastar el
+              turno.
+            </p>
+            <div class="mt-1.5 grid grid-cols-2 gap-1.5">
+              @for (player of players(); track player.id) {
+                <button
+                  type="button"
+                  class="rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-2 py-1.5 text-[9px] font-bold text-cyan-200 transition hover:bg-cyan-400/20"
+                  (click)="twoOfElement.emit({ playerId: player.id, element: selectedElement() })"
+                >
+                  Poner 2 en {{ player.name }}
+                </button>
+              }
+            </div>
           </div>
 
           <div class="mt-4 space-y-3">
@@ -173,6 +189,7 @@ export class DebugMenuComponent {
     instanceId: string;
     element: Element;
   }>();
+  readonly twoOfElement = output<{ playerId: PlayerId; element: Element }>();
   readonly lose = output<PlayerId>();
 
   protected readonly elements = DEBUG_ELEMENTS;
@@ -185,5 +202,9 @@ export class DebugMenuComponent {
 
   protected elementLabel(card: CardInstance): string {
     return ELEMENT_LABELS[card.definition.element];
+  }
+
+  protected selectedLabel(): string {
+    return ELEMENT_LABELS[this.selectedElement()];
   }
 }

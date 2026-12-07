@@ -20,9 +20,9 @@ function slotOf(instanceId: string): number {
 }
 
 /**
- * Fusiona dos cartas del mismo elemento (Fuego o Gravedad): consume ambas,
- * coloca la carta fusionada (Magma o Galaxia) en el hueco de la primera, roba
- * un reemplazo para el segundo hueco y termina el turno.
+ * Fusiona dos cartas del mismo elemento fusionable (Fuego, Gravedad, Hielo,
+ * Viento, Rayo o Agua): consume ambas, coloca la carta fusionada en el hueco de
+ * la primera, roba un reemplazo para el segundo hueco y termina el turno.
  */
 export function fuseCards(
   input: GameState,
@@ -46,7 +46,7 @@ export function fuseCards(
   assert(first.currentHp > 0 && second.currentHp > 0, 'No puedes fusionar cartas derrotadas.');
   assert(
     isFusionBase(first) && isFusionBase(second),
-    'Solo puedes fusionar cartas de Fuego o Gravedad sin fusionar.',
+    'Solo puedes fusionar dos cartas de Fuego, Gravedad, Hielo, Viento, Rayo o Agua sin fusionar.',
   );
   assert(
     first.definition.element === second.definition.element,

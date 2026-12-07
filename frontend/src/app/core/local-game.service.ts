@@ -15,6 +15,7 @@ import {
   debugKillCard,
   debugLose,
   debugSetBothLife,
+  debugSetTwoOfElement,
   debugSwapWithElement,
   declareAttack,
   fuseCards,
@@ -265,6 +266,10 @@ export class LocalGameService {
 
   debugSwapWithElement(playerId: PlayerId, instanceId: string, element: Element): void {
     this.run(() => debugSwapWithElement(this.requireState(), playerId, instanceId, element));
+  }
+
+  debugSetTwoOfElement(playerId: PlayerId, element: Element): void {
+    this.run(() => debugSetTwoOfElement(this.requireState(), playerId, element));
   }
 
   debugLose(playerId: PlayerId): void {

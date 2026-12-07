@@ -262,19 +262,68 @@ export function createSpecialCard(playerId: PlayerId, slot = 0): CardInstance {
 
 export const FUSED_FIRE_NAME = 'Magma';
 export const FUSED_GRAVITY_NAME = 'Galaxia';
+export const FUSED_ICE_NAME = 'Permafrost';
+export const FUSED_AIR_NAME = 'Tornado';
+export const FUSED_LIGHTNING_NAME = 'Tormenta';
+export const FUSED_WATER_NAME = 'Tsunami';
 
-export type FusionElement = 'fuego' | 'gravedad';
+export type FusionElement =
+  | 'fuego'
+  | 'gravedad'
+  | 'hielo'
+  | 'viento'
+  | 'rayo'
+  | 'agua';
+
+const FUSION_ELEMENTS: readonly Element[] = [
+  'fuego',
+  'gravedad',
+  'hielo',
+  'viento',
+  'rayo',
+  'agua',
+];
+
+const FUSED_SUFFIX: Record<FusionElement, string> = {
+  fuego: 'magma',
+  gravedad: 'galaxia',
+  hielo: 'permafrost',
+  viento: 'tornado',
+  rayo: 'tormenta',
+  agua: 'tsunami',
+};
+
+const FUSED_PASSIVE_NAME: Record<FusionElement, string> = {
+  fuego: 'Fusión ígnea',
+  gravedad: 'Fusión gravitatoria',
+  hielo: 'Fusión glacial',
+  viento: 'Fusión eólica',
+  rayo: 'Fusión eléctrica',
+  agua: 'Fusión acuática',
+};
 
 export function isFusionBase(card: CardInstance): boolean {
-  const element = card.definition.element;
   return (
-    (element === 'fuego' || element === 'gravedad') &&
+    FUSION_ELEMENTS.includes(card.definition.element) &&
     (card.definition.tier ?? 1) === 1
   );
 }
 
 export function fusedCardName(element: FusionElement): string {
-  return element === 'gravedad' ? FUSED_GRAVITY_NAME : FUSED_FIRE_NAME;
+  switch (element) {
+    case 'gravedad':
+      return FUSED_GRAVITY_NAME;
+    case 'hielo':
+      return FUSED_ICE_NAME;
+    case 'viento':
+      return FUSED_AIR_NAME;
+    case 'rayo':
+      return FUSED_LIGHTNING_NAME;
+    case 'agua':
+      return FUSED_WATER_NAME;
+    default:
+      return FUSED_FIRE_NAME;
+  }
 }
 
 /** ATQ de la fusión: mismos valores normales, cargado a los más altos. */
@@ -289,9 +338,9 @@ export function rollFusedAtk(state: GameState): number {
 }
 
 /**
- * Carta resultante de fusionar dos cartas del mismo elemento (Fuego o
- * Gravedad): 11 de VID, pasiva normal heredada y una pasiva especial que
- * permite repartir el ataque entre dos cartas rivales.
+ * Carta resultante de fusionar dos cartas del mismo elemento (Fuego, Gravedad,
+ * Hielo, Viento, Rayo o Agua): 11 de VID, pasiva normal heredada y una pasiva
+ * especial que permite repartir el ataque entre dos cartas rivales.
  */
 export function createFusedCard(
   state: GameState,
@@ -314,14 +363,14 @@ export function createFusedCard(
     null,
   );
   const card = createInstance(playerId, slot, definition);
-  const suffix = element === 'gravedad' ? 'galaxia' : 'magma';
+  const suffix = FUSED_SUFFIX[element];
   // Id propio para no chocar con la carta que ocupaba el hueco.
   card.instanceId = `${playerId}-${slot}-${suffix}`;
   card.definition.id = `${playerId}-${slot}-${suffix}`;
   card.definition.tier = 2;
   card.definition.splitAttack = true;
   card.definition.fusionPassive = {
-    name: element === 'gravedad' ? 'Fusión gravitatoria' : 'Fusión ígnea',
+    name: FUSED_PASSIVE_NAME[element],
     text: 'Al atacar puede repartir el daño entre dos cartas rivales.',
     timing: 'passive',
     cooldown: 0,

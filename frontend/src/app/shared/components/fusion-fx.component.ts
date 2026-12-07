@@ -48,14 +48,6 @@ import { fusionPalette } from '../../core/fusion-palette';
           </span>
         </div>
 
-        @if (fx.drawn; as drawn) {
-          <div class="fusion-mini fusion-mini--drawn">
-            <img [src]="art(drawn)" [alt]="drawn.definition.name" draggable="false" />
-            <span class="fusion-mini__name">{{ drawn.definition.name }}</span>
-            <span class="fusion-mini__stats">Nueva carta</span>
-          </div>
-        }
-
         <span class="fusion-fx__sr">
           Las cartas se fusionan en {{ fx.fused.definition.name }}.
         </span>

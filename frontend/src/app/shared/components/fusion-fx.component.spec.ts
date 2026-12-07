@@ -30,9 +30,9 @@ describe('FusionFxComponent', () => {
     const root = fixture.nativeElement.querySelector('.fusion-fx') as HTMLElement | null;
     expect(root).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Magma');
-    expect(fixture.nativeElement.textContent).toContain('Nueva carta');
-    expect(fixture.nativeElement.querySelectorAll('.fusion-mini')).toHaveLength(4);
-    expect(fixture.nativeElement.querySelectorAll('img')).toHaveLength(4);
+    expect(fixture.nativeElement.textContent).not.toContain('Nueva carta');
+    expect(fixture.nativeElement.querySelectorAll('.fusion-mini')).toHaveLength(3);
+    expect(fixture.nativeElement.querySelectorAll('img')).toHaveLength(3);
   });
 
   it('usa los colores y el sprite de Galaxia para la fusión de gravedad', () => {

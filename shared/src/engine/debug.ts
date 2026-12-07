@@ -46,6 +46,47 @@ export function debugSetBothLife(input: GameState, hp = 4): ActionResult {
   return { state, events };
 }
 
+/**
+ * Pone dos cartas normales del elemento elegido en los dos primeros huecos de
+ * la mesa, sin gastar el turno. Sirve para preparar una fusión de prueba.
+ */
+export function debugSetTwoOfElement(
+  input: GameState,
+  playerId: PlayerId,
+  element: Element,
+): ActionResult {
+  const state = cloneState(input);
+  const events: GameEvent[] = [];
+  assertDebugAllowed(state);
+  assert(element !== 'arcoiris', 'Ese elemento no se puede fusionar.');
+
+  const player = state.players[playerId];
+  const count = Math.min(2, player.field.length);
+  assert(count === 2, 'La mesa necesita dos huecos para preparar la fusión.');
+
+  for (let index = 0; index < count; index += 1) {
+    const slot = slotOf(player.field[index]!.instanceId);
+    const card = createElementCard(state, playerId, slot, element);
+    card.currentHp = card.maxHp;
+    resetCardForField(card, state.turnNumber);
+    player.field[index] = card;
+    events.push({
+      type: 'replace',
+      playerId,
+      instanceId: card.instanceId,
+      cardName: card.definition.name,
+    });
+  }
+
+  appendLog(
+    state,
+    'system',
+    `Superadmin: dos cartas de ${element} preparadas para ${player.name}.`,
+    { playerId },
+  );
+  return { state, events };
+}
+
 /** Elimina una carta de la mesa con la misma resolución que una muerte real. */
 export function debugKillCard(
   input: GameState,
