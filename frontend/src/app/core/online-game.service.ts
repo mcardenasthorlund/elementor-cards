@@ -14,6 +14,8 @@ import type {
   RoomAck,
   RoomView,
   ServerToClientEvents,
+  StickerId,
+  StickerReceived,
 } from '@shared/index';
 import type { BattleFx } from '@shared/engine/battle-fx';
 import type { GameView } from '@shared/online/view';
@@ -44,9 +46,20 @@ interface StoredSession {
 }
 
 const SESSION_KEY = 'elemental.online.session';
+const STICKER_MUTE_KEY = 'elemental.online.stickers.muted';
+const STICKER_DISPLAY_MS = 2800;
+const STICKER_COOLDOWN_MS = 1300;
 const FX_DELAY_MS = 1000;
 const HP_MS = 700;
 const SPAWN_MS = 500;
+
+/** Sticker listo para pintar; `own` distingue el envío propio del recibido. */
+export interface ActiveSticker {
+  stickerId: StickerId;
+  from: PlayerId;
+  own: boolean;
+  key: number;
+}
 
 @Injectable({ providedIn: 'root' })
 export class OnlineGameService {
@@ -69,6 +82,9 @@ export class OnlineGameService {
   readonly error = signal<string | null>(null);
   readonly playerId = signal<PlayerId | null>(null);
   readonly roomCode = signal<string | null>(null);
+  readonly stickersMuted = signal<boolean>(readStickerMuted());
+  readonly stickerCooldown = signal(false);
+  readonly activeSticker = signal<ActiveSticker | null>(null);
 
   readonly hasSession = computed(() => this.session() !== null);
 
@@ -94,6 +110,10 @@ export class OnlineGameService {
   private postTimer: ReturnType<typeof setTimeout> | null = null;
   private spawnTimer: ReturnType<typeof setTimeout> | null = null;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
+  private stickerTimer: ReturnType<typeof setTimeout> | null = null;
+  private stickerCooldownTimer: ReturnType<typeof setTimeout> | null = null;
+  private stickerQueue: StickerReceived[] = [];
+  private stickerKey = 0;
 
   constructor() {
     this.session.set(this.readSession());
@@ -135,6 +155,9 @@ export class OnlineGameService {
     socket.on('game:intent', (update) => {
       if (update.playerId === this.playerId()) return;
       this.rivalIntent.set(update);
+    });
+    socket.on('sticker:received', (sticker) => {
+      this.receiveSticker(sticker);
     });
     socket.on('game:error', (error) => {
       this.showError(error.message);
@@ -260,6 +283,38 @@ export class OnlineGameService {
     socket.emit('game:intent', intent);
   }
 
+  sendSticker(stickerId: StickerId): void {
+    const socket = this.socket;
+    if (!socket?.connected) {
+      this.showError('Sin conexión con el servidor.');
+      return;
+    }
+    if (this.stickerCooldown()) return;
+
+    void this.ack<GameActionAck>((callback) =>
+      socket.emit('sticker:send', { stickerId }, callback),
+    )
+      .then((response) => {
+        if (!response.ok) {
+          if (response.error) this.showError(response.error.message);
+          return;
+        }
+        this.startStickerCooldown();
+        const me = this.playerId();
+        if (me) this.enqueueSticker({ stickerId, from: me, at: Date.now() });
+      })
+      .catch((error) => this.showError(this.messageOf(error)));
+  }
+
+  toggleStickersMuted(): void {
+    const muted = !this.stickersMuted();
+    this.stickersMuted.set(muted);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(STICKER_MUTE_KEY, muted ? '1' : '0');
+    }
+    if (muted) this.clearStickers();
+  }
+
   rematch(): void {
     this.action({ type: 'rematch' });
   }
@@ -296,6 +351,54 @@ export class OnlineGameService {
 
   clearError(): void {
     this.error.set(null);
+  }
+
+  private receiveSticker(sticker: StickerReceived): void {
+    const own = sticker.from === this.playerId();
+    if (!own && this.stickersMuted()) return;
+    this.enqueueSticker(sticker);
+  }
+
+  private enqueueSticker(sticker: StickerReceived): void {
+    this.stickerQueue.push(sticker);
+    if (!this.stickerTimer) this.showNextSticker();
+  }
+
+  private showNextSticker(): void {
+    this.stickerTimer = null;
+    const next = this.stickerQueue.shift();
+    if (!next) {
+      this.activeSticker.set(null);
+      return;
+    }
+    this.stickerKey += 1;
+    this.activeSticker.set({
+      stickerId: next.stickerId,
+      from: next.from,
+      own: next.from === this.playerId(),
+      key: this.stickerKey,
+    });
+    this.stickerTimer = setTimeout(() => {
+      this.stickerTimer = null;
+      this.activeSticker.set(null);
+      this.showNextSticker();
+    }, STICKER_DISPLAY_MS);
+  }
+
+  private startStickerCooldown(): void {
+    this.stickerCooldown.set(true);
+    if (this.stickerCooldownTimer) clearTimeout(this.stickerCooldownTimer);
+    this.stickerCooldownTimer = setTimeout(() => {
+      this.stickerCooldownTimer = null;
+      this.stickerCooldown.set(false);
+    }, STICKER_COOLDOWN_MS);
+  }
+
+  private clearStickers(): void {
+    this.stickerQueue = [];
+    if (this.stickerTimer) clearTimeout(this.stickerTimer);
+    this.stickerTimer = null;
+    this.activeSticker.set(null);
   }
 
   private action(action: GameAction): void {
@@ -594,6 +697,8 @@ export class OnlineGameService {
     if (this.errorTimer) clearTimeout(this.errorTimer);
     if (this.postTimer) clearTimeout(this.postTimer);
     if (this.spawnTimer) clearTimeout(this.spawnTimer);
+    if (this.stickerTimer) clearTimeout(this.stickerTimer);
+    if (this.stickerCooldownTimer) clearTimeout(this.stickerCooldownTimer);
     this.fxTimer = null;
     this.diceTimer = null;
     this.fusionTimer = null;
@@ -601,6 +706,8 @@ export class OnlineGameService {
     this.errorTimer = null;
     this.postTimer = null;
     this.spawnTimer = null;
+    this.stickerTimer = null;
+    this.stickerCooldownTimer = null;
     this.room.set(null);
     this.view.set(null);
     this.prompt.set(null);
@@ -630,6 +737,9 @@ export class OnlineGameService {
     this.pendingHidden = new Set();
     this.deathSeq = 0;
     this.hpSeq = 0;
+    this.stickerQueue = [];
+    this.stickerCooldown.set(false);
+    this.activeSticker.set(null);
   }
 
   private clearRoomState(): void {
@@ -639,12 +749,16 @@ export class OnlineGameService {
     if (this.deathHitTimer) clearTimeout(this.deathHitTimer);
     if (this.postTimer) clearTimeout(this.postTimer);
     if (this.spawnTimer) clearTimeout(this.spawnTimer);
+    if (this.stickerTimer) clearTimeout(this.stickerTimer);
+    if (this.stickerCooldownTimer) clearTimeout(this.stickerCooldownTimer);
     this.fxTimer = null;
     this.diceTimer = null;
     this.fusionTimer = null;
     this.deathHitTimer = null;
     this.postTimer = null;
     this.spawnTimer = null;
+    this.stickerTimer = null;
+    this.stickerCooldownTimer = null;
     this.room.set(null);
     this.view.set(null);
     this.prompt.set(null);
@@ -672,6 +786,9 @@ export class OnlineGameService {
     this.pendingHidden = new Set();
     this.deathSeq = 0;
     this.hpSeq = 0;
+    this.stickerQueue = [];
+    this.stickerCooldown.set(false);
+    this.activeSticker.set(null);
   }
 
   private showError(message: string): void {
@@ -720,6 +837,7 @@ export class OnlineGameService {
   }
 
   private waitForConnection(timeoutMs: number): Promise<boolean> {
+
     const socket = this.socket;
     if (!socket) return Promise.resolve(false);
     if (socket.connected) return Promise.resolve(true);
@@ -739,4 +857,9 @@ export class OnlineGameService {
       if (socket.connected) finish(true);
     });
   }
+}
+
+function readStickerMuted(): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  return localStorage.getItem(STICKER_MUTE_KEY) === '1';
 }

@@ -84,6 +84,14 @@
                 <button
                   type="button"
                   class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
+                  [attr.aria-label]="stickersMuted() ? 'Stickers silenciados' : 'Enviar sticker'"
+                  (click)="stickersOpen.set(true)"
+                >
+                  {{ stickersMuted() ? '🔇' : '😀' }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
                   (click)="rulesOpen.set(true)"
                 >
                   Reglas
@@ -282,17 +290,24 @@
                   {{ hasVotedRematch() ? 'Esperando al rival…' : 'Revancha' }}
                   ({{ rematchVotes().length }}/2)
                 </button>
-                <div class="flex gap-2">
+                <div class="grid grid-cols-3 gap-2">
                   <button
                     type="button"
-                    class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300"
-                    (click)="logOpen.set(true)"
+                    class="rounded-xl border border-white/15 bg-white/5 px-2 py-2.5 text-xs font-bold text-slate-300"
+                    (click)="stickersOpen.set(true)"
                   >
-                    Ver registro
+                    Stickers
                   </button>
                   <button
                     type="button"
-                    class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300"
+                    class="rounded-xl border border-white/15 bg-white/5 px-2 py-2.5 text-xs font-bold text-slate-300"
+                    (click)="logOpen.set(true)"
+                  >
+                    Registro
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-xl border border-white/15 bg-white/5 px-2 py-2.5 text-xs font-bold text-slate-300"
                     (click)="leave()"
                   >
                     Salir
@@ -400,6 +415,16 @@
     (lose)="debugLose($event)"
   />
 }
+
+<app-sticker-picker
+  [open]="stickersOpen()"
+  [muted]="stickersMuted()"
+  [cooldown]="stickerCooldown()"
+  (send)="pickSticker($event)"
+  (toggleMute)="toggleStickerMute()"
+  (close)="closeStickerPicker()"
+/>
+<app-sticker-bubble [sticker]="activeSticker()" [fromName]="stickerFromName()" />
 
 @if (error(); as message) {
   <div class="toast-in fixed left-1/2 top-3 z-[120] w-[92%] max-w-sm -translate-x-1/2 rounded-xl border border-rose-300/30 bg-rose-950/95 px-4 py-2.5 text-center text-xs font-semibold text-rose-100 shadow-2xl">

@@ -24,6 +24,8 @@ export interface Room {
   version: number;
   actionLockUntil: number;
   rematchVotes: Set<PlayerId>;
+  /** Marcas de tiempo de los últimos stickers por jugador, para limitar spam. */
+  stickerTimes: Partial<Record<PlayerId, number[]>>;
   fxSeq: number;
   turnDeadline: number | null;
   turnDurationMs: number;
@@ -90,6 +92,7 @@ export class RoomManager {
       version: 0,
       actionLockUntil: 0,
       rematchVotes: new Set(),
+      stickerTimes: {},
       fxSeq: 0,
       turnDeadline: null,
       turnDurationMs: TURN_MS,
@@ -221,6 +224,7 @@ export class RoomManager {
     room.version += 1;
     room.actionLockUntil = 0;
     room.rematchVotes.clear();
+    room.stickerTimes = {};
     room.fxSeq = 0;
     room.turnDeadline = null;
     room.turnDurationMs = TURN_MS;

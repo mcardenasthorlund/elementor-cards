@@ -4,10 +4,20 @@ import type { BattleFx } from '../../core/battle-fx';
 import { themeFor } from '../../core/element-theme';
 
 interface FxExtraImpact {
+  key: string;
   targetInstanceId: string;
   x: number;
   y: number;
   damage: number;
+}
+
+interface FxLane {
+  key: string;
+  distance: number;
+  angle: number;
+  delayMs: number;
+  zigzag: string;
+  viscous: string;
 }
 
 interface FxGeometry {
@@ -17,18 +27,17 @@ interface FxGeometry {
   y1: number;
   x2: number;
   y2: number;
-  distance: number;
-  angle: number;
   labelX: number;
   labelY: number;
   labelBelow: boolean;
-  zigzag: string;
-  viscous: string;
+  lanes: FxLane[];
   extras: FxExtraImpact[];
 }
 
 const IMPACT_PARTICLES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const GRAVITY_RINGS = [0, 1, 2, 3];
+/** Desfase entre la trayectoria principal y cada objetivo extra. */
+const LANE_STAGGER_MS = 80;
 
 function escapeAttribute(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
@@ -94,40 +103,42 @@ function viscousPath(distance: number, seedValue: number): string {
         [class.battle-fx--miss]="!isHit()"
         [style.--fx-color]="color()"
       >
+        @for (lane of g.lanes; track lane.key) {
+          @if (visibleLanes().has(lane.key)) {
         <div
           class="fx-lane"
           [style.left.px]="g.x1"
           [style.top.px]="g.y1"
-          [style.transform]="'rotate(' + g.angle + 'deg)'"
-          [style.--fx-distance]="g.distance + 'px'"
-          [style.--fx-ring-scale]="g.distance / 90 + 0.4"
+          [style.transform]="'rotate(' + lane.angle + 'deg)'"
+          [style.--fx-distance]="lane.distance + 'px'"
+          [style.--fx-ring-scale]="lane.distance / 90 + 0.4"
         >
           @switch (effect()) {
             @case ('rayo') {
               <svg
                 class="fx-lane-svg"
-                [attr.viewBox]="'0 0 ' + g.distance + ' 120'"
-                [style.width.px]="g.distance"
+                [attr.viewBox]="'0 0 ' + lane.distance + ' 120'"
+                [style.width.px]="lane.distance"
               >
                 <path
                   class="fx-beam fx-beam--glow"
-                  [attr.d]="g.zigzag"
+                  [attr.d]="lane.zigzag"
                   [attr.stroke]="color()"
                   pathLength="1"
                 />
-                <path class="fx-beam fx-beam--core" [attr.d]="g.zigzag" pathLength="1" />
+                <path class="fx-beam fx-beam--core" [attr.d]="lane.zigzag" pathLength="1" />
               </svg>
             }
 
             @case ('luz') {
-              <span class="fx-light-beam" [style.width.px]="g.distance"></span>
+              <span class="fx-light-beam" [style.width.px]="lane.distance"></span>
               <div class="fx-mover fx-mover--fast">
                 <span class="fx-light-head"></span>
               </div>
             }
 
             @case ('arcoiris') {
-              <span class="fx-rainbow-beam" [style.width.px]="g.distance"></span>
+              <span class="fx-rainbow-beam" [style.width.px]="lane.distance"></span>
               <div class="fx-mover fx-mover--fast">
                 <span class="fx-rainbow-head"></span>
               </div>
@@ -136,12 +147,12 @@ function viscousPath(distance: number, seedValue: number): string {
             @case ('oscuridad') {
               <svg
                 class="fx-lane-svg"
-                [attr.viewBox]="'0 0 ' + g.distance + ' 120'"
-                [style.width.px]="g.distance"
+                [attr.viewBox]="'0 0 ' + lane.distance + ' 120'"
+                [style.width.px]="lane.distance"
               >
-                <path class="fx-darkness-glow" [attr.d]="g.viscous" pathLength="1" />
-                <path class="fx-darkness-mass" [attr.d]="g.viscous" pathLength="1" />
-                <path class="fx-darkness-core" [attr.d]="g.viscous" pathLength="1" />
+                <path class="fx-darkness-glow" [attr.d]="lane.viscous" pathLength="1" />
+                <path class="fx-darkness-mass" [attr.d]="lane.viscous" pathLength="1" />
+                <path class="fx-darkness-core" [attr.d]="lane.viscous" pathLength="1" />
               </svg>
             }
 
@@ -202,6 +213,8 @@ function viscousPath(distance: number, seedValue: number): string {
             }
           }
         </div>
+          }
+        }
 
         <div
           class="fx-source"
@@ -238,15 +251,17 @@ function viscousPath(distance: number, seedValue: number): string {
           }
         </div>
 
-        @for (extra of g.extras; track extra.targetInstanceId) {
-          <span
-            class="fx-extra-impact"
-            [style.left.px]="extra.x"
-            [style.top.px]="extra.y"
-          >
-            <span class="fx-extra-impact__ring"></span>
-            <span class="fx-extra-impact__damage">-{{ extra.damage }}</span>
-          </span>
+        @for (extra of g.extras; track extra.key) {
+          @if (visibleLanes().has(extra.key) && extra.damage > 0) {
+            <span
+              class="fx-extra-impact"
+              [style.left.px]="extra.x"
+              [style.top.px]="extra.y"
+            >
+              <span class="fx-extra-impact__ring"></span>
+              <span class="fx-extra-impact__damage">-{{ extra.damage }}</span>
+            </span>
+          }
         }
 
         <div
@@ -275,6 +290,7 @@ export class BattleFxComponent {
   protected readonly particles = IMPACT_PARTICLES;
   protected readonly gravityRings = GRAVITY_RINGS;
   protected readonly geometry = signal<FxGeometry | null>(null);
+  protected readonly visibleLanes = signal<ReadonlySet<string>>(new Set());
 
   protected readonly element = computed<Element>(() => this.battle()?.sourceElement ?? 'rayo');
   protected readonly effect = computed(() => this.element());
@@ -330,11 +346,13 @@ export class BattleFxComponent {
   });
 
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private laneTimers: ReturnType<typeof setTimeout>[] = [];
 
   constructor() {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => {
       if (this.timer) clearTimeout(this.timer);
+      this.clearLaneTimers();
     });
 
     effect(() => {
@@ -343,14 +361,31 @@ export class BattleFxComponent {
         clearTimeout(this.timer);
         this.timer = null;
       }
+      this.clearLaneTimers();
       if (!battle) {
         this.geometry.set(null);
+        this.visibleLanes.set(new Set());
         return;
       }
       // Esperamos a que el navegador tenga el layout del estado anterior.
       this.geometry.set(null);
+      this.visibleLanes.set(new Set());
       this.timer = setTimeout(() => {
-        this.geometry.set(this.measure(battle));
+        const geometry = this.measure(battle);
+        this.geometry.set(geometry);
+        this.visibleLanes.set(new Set(['primary']));
+        for (const lane of geometry.lanes) {
+          if (lane.delayMs <= 0) continue;
+          this.laneTimers.push(
+            setTimeout(() => {
+              this.visibleLanes.update((current) => {
+                const next = new Set(current);
+                next.add(lane.key);
+                return next;
+              });
+            }, lane.delayMs),
+          );
+        }
         this.timer = null;
       }, 0);
     });
@@ -406,17 +441,45 @@ export class BattleFxComponent {
     const labelX = Math.min(Math.max(x2, 92), width - 92);
     const labelY = Math.min(Math.max(y2, 80), height - 40);
 
-    const extras: FxExtraImpact[] = (battle.extraTargets ?? []).map((extra) => {
+    const extras: FxExtraImpact[] = (battle.extraTargets ?? []).map((extra, index) => {
       const element = document.querySelector<HTMLElement>(
         `[data-card-id="${escapeAttribute(extra.targetInstanceId)}"]`,
       );
       const rect = element?.getBoundingClientRect();
       return {
+        key: `extra:${extra.targetInstanceId}:${index}`,
         targetInstanceId: extra.targetInstanceId,
         x: rect ? rect.left + rect.width / 2 : width / 2,
         y: rect ? rect.top + rect.height / 2 : height / 2,
         damage: extra.damage,
       };
+    });
+
+    const lanes: FxLane[] = [
+      {
+        key: 'primary',
+        distance,
+        angle,
+        delayMs: 0,
+        zigzag: zigzagPath(distance, battle.id),
+        viscous: viscousPath(distance, battle.id),
+      },
+    ];
+
+    extras.forEach((extra, index) => {
+      const extraDx = extra.x - x1;
+      const extraDy = extra.y - y1;
+      const extraDistance = Math.max(1, Math.hypot(extraDx, extraDy));
+      const extraAngle = (Math.atan2(extraDy, extraDx) * 180) / Math.PI;
+      const seed = battle.id * 97 + index + 1;
+      lanes.push({
+        key: extra.key,
+        distance: extraDistance,
+        angle: extraAngle,
+        delayMs: LANE_STAGGER_MS * (index + 1),
+        zigzag: zigzagPath(extraDistance, seed),
+        viscous: viscousPath(extraDistance, seed),
+      });
     });
 
     return {
@@ -426,14 +489,16 @@ export class BattleFxComponent {
       y1,
       x2,
       y2,
-      distance,
-      angle,
       labelX,
       labelY,
       labelBelow: false,
-      zigzag: zigzagPath(distance, battle.id),
-      viscous: viscousPath(distance, battle.id),
+      lanes,
       extras,
     };
+  }
+
+  private clearLaneTimers(): void {
+    for (const laneTimer of this.laneTimers) clearTimeout(laneTimer);
+    this.laneTimers = [];
   }
 }

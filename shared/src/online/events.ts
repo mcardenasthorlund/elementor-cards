@@ -7,6 +7,7 @@ import type {
   PlayerId,
 } from '../models/game-state.model';
 import type { GameView } from './view';
+import type { StickerId } from './stickers';
 
 export type RoomStatus = 'WAITING' | 'IN_PROGRESS' | 'FINISHED';
 
@@ -99,6 +100,14 @@ export interface IntentUpdate {
   intent: PlayerIntent;
 }
 
+/** Sticker efímero: nunca forma parte del estado autoritativo de la partida. */
+export interface StickerReceived {
+  stickerId: StickerId;
+  from: PlayerId;
+  /** Epoch ms del servidor, útil para ordenar o descartar duplicados. */
+  at: number;
+}
+
 export interface ClientToServerEvents {
   'room:create': (payload: { name: string }, ack: (response: RoomAck) => void) => void;
   'room:join': (
@@ -112,12 +121,17 @@ export interface ClientToServerEvents {
   'room:leave': () => void;
   'game:action': (action: GameAction, ack: (response: GameActionAck) => void) => void;
   'game:intent': (intent: PlayerIntent, ack?: (response: GameActionAck) => void) => void;
+  'sticker:send': (
+    payload: { stickerId: string },
+    ack: (response: GameActionAck) => void,
+  ) => void;
 }
 
 export interface ServerToClientEvents {
   'room:update': (room: RoomView) => void;
   'game:update': (update: GameUpdate) => void;
   'game:intent': (update: IntentUpdate) => void;
+  'sticker:received': (sticker: StickerReceived) => void;
   'game:error': (error: SocketError) => void;
   'room:closed': (reason: string) => void;
 }

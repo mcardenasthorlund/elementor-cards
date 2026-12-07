@@ -4,7 +4,11 @@ import type { BattleFx, BattleFxOutcome } from '../../core/battle-fx';
 import type { Element } from '@shared/models/card.model';
 import { BattleFxComponent } from './battle-fx.component';
 
-function battleFor(element: Element, outcome: BattleFxOutcome = 'hit'): BattleFx {
+function battleFor(
+  element: Element,
+  outcome: BattleFxOutcome = 'hit',
+  extraTargets: BattleFx['extraTargets'] = [],
+): BattleFx {
   return {
     id: 7,
     kind: 'attack',
@@ -16,7 +20,7 @@ function battleFor(element: Element, outcome: BattleFxOutcome = 'hit'): BattleFx
     outcome,
     damage: outcome === 'hit' ? 3 : 0,
     blocked: 0,
-    extraTargets: [],
+    extraTargets,
   };
 }
 
@@ -66,8 +70,36 @@ describe('BattleFxComponent', () => {
 
   it('orienta la trayectoria con el ángulo entre cartas', () => {
     const fixture = render('fuego');
+    expect(fixture.nativeElement.querySelectorAll('.fx-lane')).toHaveLength(1);
     const lane = fixture.nativeElement.querySelector('.fx-lane') as HTMLElement | null;
     expect(lane?.style.transform).toMatch(/rotate\(-?[\d.]+deg\)/);
+  });
+
+  it('duplica la trayectoria a cada objetivo extra con un desfase mínimo', () => {
+    const fixture = TestBed.createComponent(BattleFxComponent);
+    fixture.componentRef.setInput(
+      'battle',
+      battleFor('rayo', 'hit', [
+        { targetInstanceId: 'P2-2-agua', targetPlayerId: 'P2', damage: 2, blocked: 0 },
+        { targetInstanceId: 'P2-3-fuego', targetPlayerId: 'P2', damage: 1, blocked: 0 },
+      ]),
+    );
+    fixture.detectChanges();
+    vi.advanceTimersByTime(0);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.fx-lane')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('.fx-beam--core')).toHaveLength(1);
+
+    vi.advanceTimersByTime(80);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.fx-lane')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.fx-beam--core')).toHaveLength(2);
+
+    vi.advanceTimersByTime(80);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.fx-lane')).toHaveLength(3);
+    expect(fixture.nativeElement.querySelectorAll('.fx-beam--core')).toHaveLength(3);
   });
 
   it('oculta el impacto cuando el ataque falla', () => {

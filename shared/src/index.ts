@@ -13,5 +13,6 @@ export * from './engine/combat-resolver';
 export * from './engine/state-utils';
 export * from './engine/battle-fx';
 export * from './online/view';
+export * from './online/stickers';
 export * from './online/events';
 export * from './ai/index';

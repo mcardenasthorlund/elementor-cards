@@ -8,6 +8,7 @@ import type { DefaultEventsMap, Socket } from 'socket.io';
 import { z } from 'zod';
 import {
   getAttackPrompt,
+  isStickerId,
   toGameView,
   turnDurationForState,
   type ClientToServerEvents,
@@ -18,6 +19,7 @@ import {
   type RoomAck,
   type ServerToClientEvents,
   type SocketError,
+  type StickerId,
 } from '../../shared/src/index';
 import { MatchController, MatchError } from './match-controller';
 import { RoomError, RoomManager, type Room, type RoomPlayer } from './room-manager';
@@ -57,6 +59,14 @@ const codeSchema = z.string().trim().min(3).max(16);
 const createSchema = z.object({ name: nameSchema });
 const joinSchema = z.object({ code: codeSchema, name: nameSchema });
 const reconnectSchema = z.object({ code: codeSchema, token: z.string().min(8) });
+const stickerSchema = z.object({
+  stickerId: z.string().refine(isStickerId, 'Sticker no válido.'),
+});
+
+/** Un sticker cada 1,2 s y como mucho 6 en una ventana de 12 s. */
+const STICKER_MIN_INTERVAL_MS = 1_200;
+const STICKER_WINDOW_MS = 12_000;
+const STICKER_MAX_PER_WINDOW = 6;
 
 const abilityTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('self') }),
@@ -450,6 +460,67 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
 
       // Es efímero: solo lo ve el rival, nunca se guarda en GameState.
       socket.to(room.code).emit('game:intent', { playerId, intent });
+      ack?.({ ok: true });
+    });
+
+    socket.on('sticker:send', (payload, ack) => {
+      const code = socket.data.roomCode;
+      const playerId = socket.data.playerId;
+      if (!code || !playerId) {
+        ack?.({ ok: false, error: socketError('NOT_IN_ROOM', 'No estás en una sala.') });
+        return;
+      }
+      const room = rooms.get(code);
+      if (!room) {
+        ack?.({ ok: false, error: socketError('ROOM_NOT_FOUND', 'La sala ya no existe.') });
+        return;
+      }
+      if (
+        !room.state ||
+        (room.status !== 'IN_PROGRESS' && room.status !== 'FINISHED')
+      ) {
+        ack?.({
+          ok: false,
+          error: socketError(
+            'ROOM_NOT_ACTIVE',
+            'Los stickers solo están disponibles durante la partida.',
+          ),
+        });
+        return;
+      }
+
+      const parsed = stickerSchema.safeParse(payload);
+      if (!parsed.success) {
+        ack?.({ ok: false, error: socketError('INVALID_PAYLOAD', 'Sticker no válido.') });
+        return;
+      }
+
+      const now = Date.now();
+      const previous = room.stickerTimes[playerId] ?? [];
+      const recent = previous.filter((time) => now - time < STICKER_WINDOW_MS);
+      const tooSoon =
+        recent.length > 0 && now - recent[recent.length - 1]! < STICKER_MIN_INTERVAL_MS;
+      if (tooSoon || recent.length >= STICKER_MAX_PER_WINDOW) {
+        ack?.({
+          ok: false,
+          error: socketError(
+            'STICKER_RATE_LIMIT',
+            'Espera un momento antes de enviar otro sticker.',
+          ),
+        });
+        return;
+      }
+
+      recent.push(now);
+      room.stickerTimes[playerId] = recent;
+      room.lastActivity = now;
+
+      // Efímero y solo para el rival: el emisor lo pinta de forma optimista.
+      socket.to(room.code).emit('sticker:received', {
+        stickerId: parsed.data.stickerId as StickerId,
+        from: playerId,
+        at: now,
+      });
       ack?.({ ok: true });
     });
 

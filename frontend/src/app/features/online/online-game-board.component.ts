@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, PlayerId } from '@shared/models/game-state.model';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
-import { ELEMENT_LABELS, isFusionBase } from '@shared/index';
+import { ELEMENT_LABELS, isFusionBase, type StickerId } from '@shared/index';
 import type { PlayerView } from '@shared/online/view';
 import { OnlineGameService } from '../../core/online-game.service';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
@@ -16,6 +16,8 @@ import { DiceRollerComponent } from '../../shared/components/dice-roller.compone
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 import { SelectionArrowComponent } from '../../shared/components/selection-arrow.component';
 import { SoundWaveComponent } from '../../shared/components/sound-wave.component';
+import { StickerBubbleComponent } from '../../shared/components/sticker-bubble.component';
+import { StickerPickerComponent } from '../../shared/components/sticker-picker.component';
 import { TripleClickDirective } from '../../shared/components/triple-click.directive';
 import { FusionConfirmComponent } from '../../shared/components/fusion-confirm.component';
 import { FusionFxComponent } from '../../shared/components/fusion-fx.component';
@@ -48,6 +50,8 @@ interface PickerTarget {
     RulesModalComponent,
     SelectionArrowComponent,
     SoundWaveComponent,
+    StickerBubbleComponent,
+    StickerPickerComponent,
     TripleClickDirective,
     TurnTimerComponent,
     PreparationComponent,
@@ -72,6 +76,9 @@ export class OnlineGameBoardComponent {
   readonly turnDeadline = this.game.turnDeadline;
   readonly turnDurationMs = this.game.turnDurationMs;
   readonly animating = this.game.animating;
+  readonly stickersMuted = this.game.stickersMuted;
+  readonly stickerCooldown = this.game.stickerCooldown;
+  readonly activeSticker = this.game.activeSticker;
 
   readonly suddenDeath = computed(() => {
     const view = this.view();
@@ -94,6 +101,7 @@ export class OnlineGameBoardComponent {
   readonly inspectCard = signal<CardInstance | null>(null);
   readonly logOpen = signal(false);
   readonly rulesOpen = signal(false);
+  readonly stickersOpen = signal(false);
   readonly debugOpen = signal(false);
   readonly picker = signal<AbilityPicker | null>(null);
   readonly copied = signal(false);
@@ -234,6 +242,12 @@ export class OnlineGameBoardComponent {
     }
     if (view.activePlayer) return `Esperando a ${this.playerName(view.activePlayer)}.`;
     return '';
+  });
+
+  readonly stickerFromName = computed(() => {
+    const view = this.view();
+    if (!view) return 'Rival';
+    return view.players[view.viewerId === 'P1' ? 'P2' : 'P1'].name;
   });
 
   readonly rivalConnected = computed(() => {
@@ -544,6 +558,19 @@ export class OnlineGameBoardComponent {
 
   protected playerName(id: PlayerId): string {
     return this.view()?.players[id].name ?? (id === 'P1' ? 'Jugador 1' : 'Jugador 2');
+  }
+
+  protected pickSticker(stickerId: StickerId): void {
+    this.stickersOpen.set(false);
+    this.game.sendSticker(stickerId);
+  }
+
+  protected toggleStickerMute(): void {
+    this.game.toggleStickersMuted();
+  }
+
+  protected closeStickerPicker(): void {
+    this.stickersOpen.set(false);
   }
 
   protected cardName(card: CardInstance): string {

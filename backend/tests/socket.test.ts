@@ -9,6 +9,7 @@ import type {
   RoomAck,
   RoomView,
   ServerToClientEvents,
+  StickerReceived,
 } from '../../shared/src/index';
 import { createElementalServer, type ElementalServer } from '../src/create-server';
 
@@ -301,6 +302,60 @@ describe('online sockets', () => {
     expect(game.view.viewerId).toBe('P2');
     expect(game.view.players.P2.field).toHaveLength(3);
     expect(gameForA.view.players.P2.field).toHaveLength(0);
+  });
+
+  it('entrega stickers solo al rival y limita el spam', async () => {
+    const { a, b, gameForA, gameForB } = await createAndJoin();
+    const { viewA } = await prepareBoth(a, b, gameForA, gameForB);
+
+    const senderId = viewA.view.activePlayer!;
+    const sender = senderId === 'P1' ? a : b;
+    const rival = senderId === 'P1' ? b : a;
+
+    let senderReceived = false;
+    const senderListener = (): void => {
+      senderReceived = true;
+    };
+    sender.on('sticker:received', senderListener);
+
+    const received = new Promise<StickerReceived>((resolve) =>
+      rival.once('sticker:received', resolve),
+    );
+    const ack = await request<GameActionAck>((callback) =>
+      sender.emit('sticker:send', { stickerId: 'gg' }, callback),
+    );
+    expect(ack.ok).toBe(true);
+
+    const sticker = await received;
+    expect(sticker.from).toBe(senderId);
+    expect(sticker.stickerId).toBe('gg');
+
+    const spam = await request<GameActionAck>((callback) =>
+      sender.emit('sticker:send', { stickerId: 'gg' }, callback),
+    );
+    expect(spam.ok).toBe(false);
+    expect(spam.error?.code).toBe('STICKER_RATE_LIMIT');
+    expect(senderReceived).toBe(false);
+
+    sender.off('sticker:received', senderListener);
+  });
+
+  it('rechaza stickers desconocidos y antes de empezar la partida', async () => {
+    const { socket } = await createRoom('Ana');
+    const waiting = await request<GameActionAck>((callback) =>
+      socket.emit('sticker:send', { stickerId: 'gg' }, callback),
+    );
+    expect(waiting.ok).toBe(false);
+    expect(waiting.error?.code).toBe('ROOM_NOT_ACTIVE');
+
+    const { a, b, gameForA, gameForB } = await createAndJoin();
+    await prepareBoth(a, b, gameForA, gameForB);
+
+    const invalid = await request<GameActionAck>((callback) =>
+      a.emit('sticker:send', { stickerId: 'no-existe' } as never, callback),
+    );
+    expect(invalid.ok).toBe(false);
+    expect(invalid.error?.code).toBe('INVALID_PAYLOAD');
   });
 
   it('rechaza payloads inválidos', async () => {
