@@ -3,7 +3,13 @@ import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, GameState, PlayerId } from '@shared/models/game-state.model';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
-import { difficultyLabel } from '@shared/index';
+import {
+  ELEMENT_LABELS,
+  difficultyLabel,
+  fusedCardName,
+  isFusionBase,
+  type FusionElement,
+} from '@shared/index';
 import { LocalGameService } from '../../core/local-game.service';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
@@ -280,8 +286,11 @@ export class GameBoardComponent {
         return 'El Bot Sistema ha elegido atacante y objetivo.';
       case 'swap':
         return 'Estas cartas volverán al mazo; las entrantes reciben la penalización.';
-      case 'fuse':
-        return 'Las dos cartas de Fuego se fusionarán en Magma.';
+      case 'fuse': {
+        const element = view.cards[0].definition.element;
+        const fusionElement: FusionElement = element === 'gravedad' ? 'gravedad' : 'fuego';
+        return `Las dos cartas de ${ELEMENT_LABELS[element]} se fusionarán en ${fusedCardName(fusionElement)}.`;
+      }
       case 'ability':
         return view.card.definition.active?.text ?? 'El Bot Sistema usará una habilidad.';
       default:
@@ -420,7 +429,8 @@ export class GameBoardComponent {
     }
     if (this.selectedAttacker()) {
       if (this.sameTypeFusionAvailable()) {
-        return 'Toca otra carta de Fuego para fusionarlas.';
+        const element = this.selectedAttacker()?.definition.element;
+        return `Toca otra carta de ${element ? ELEMENT_LABELS[element] : 'Fuego'} para fusionarlas.`;
       }
       return this.selectedTarget()
         ? 'La flecha marca a quién vas a atacar.'
@@ -497,10 +507,9 @@ export class GameBoardComponent {
       first.instanceId !== second.instanceId &&
       first.currentHp > 0 &&
       second.currentHp > 0 &&
-      first.definition.element === 'fuego' &&
-      second.definition.element === 'fuego' &&
-      (first.definition.tier ?? 1) === 1 &&
-      (second.definition.tier ?? 1) === 1
+      isFusionBase(first) &&
+      isFusionBase(second) &&
+      first.definition.element === second.definition.element
     );
   }
 

@@ -2480,8 +2480,8 @@ button {
   place-items: center;
   overflow: hidden;
   background:
-    radial-gradient(circle at 50% 45%, rgba(124, 45, 18, 0.58), transparent 42%),
-    radial-gradient(circle at 50% 50%, rgba(249, 115, 22, 0.16), transparent 70%),
+    radial-gradient(circle at 50% 45%, var(--fusion-bg1, rgba(124, 45, 18, 0.58)), transparent 42%),
+    radial-gradient(circle at 50% 50%, var(--fusion-bg2, rgba(249, 115, 22, 0.16)), transparent 70%),
     rgba(3, 6, 13, 0.97);
   animation: fusion-fade 6.1s ease forwards;
 }
@@ -2494,8 +2494,8 @@ button {
   font-weight: 900;
   letter-spacing: 0.5em;
   text-transform: uppercase;
-  color: #fdba74;
-  text-shadow: 0 0 24px rgba(249, 115, 22, 0.8);
+  color: var(--fusion-accent, #fdba74);
+  text-shadow: 0 0 24px var(--fusion-glow, rgba(249, 115, 22, 0.8));
   animation: fusion-title 3.8s ease forwards;
 }
 
@@ -2520,7 +2520,7 @@ button {
   width: 104px;
   padding: 6px;
   transform: translate(-50%, -50%);
-  border: 2px solid rgba(253, 186, 116, 0.35);
+  border: 2px solid var(--fusion-border, rgba(253, 186, 116, 0.35));
   border-radius: 16px;
   background: rgba(4, 8, 18, 0.92);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
@@ -2548,6 +2548,11 @@ button {
   color: #94a3b8;
 }
 
+.fusion-mini--left,
+.fusion-mini--right {
+  animation: fusion-upright 3.9s cubic-bezier(0.35, 0, 0.85, 0.35) forwards;
+}
+
 .fusion-mini--left {
   left: -92px;
 }
@@ -2568,9 +2573,9 @@ button {
   background: radial-gradient(
     circle,
     #ffffff 0%,
-    #fde68a 16%,
-    #fb923c 34%,
-    rgba(239, 68, 68, 0.55) 52%,
+    var(--fusion-flash1, #fde68a) 16%,
+    var(--fusion-flash2, #fb923c) 34%,
+    var(--fusion-flash3, rgba(239, 68, 68, 0.55)) 52%,
     transparent 72%
   );
   opacity: 0;
@@ -2583,10 +2588,10 @@ button {
   top: 50%;
   width: 150px;
   padding: 9px;
-  border-color: rgba(253, 186, 116, 0.8);
+  border-color: var(--fusion-border-strong, rgba(253, 186, 116, 0.8));
   box-shadow:
-    0 0 0 2px rgba(249, 115, 22, 0.35),
-    0 0 60px rgba(249, 115, 22, 0.55),
+    0 0 0 2px var(--fusion-glow, rgba(249, 115, 22, 0.35)),
+    0 0 60px var(--fusion-glow, rgba(249, 115, 22, 0.55)),
     0 24px 60px rgba(0, 0, 0, 0.7);
   opacity: 0;
   animation: fusion-result 1.6s cubic-bezier(0.2, 1.2, 0.3, 1) 4.2s forwards;
@@ -2598,7 +2603,7 @@ button {
 
 .fusion-mini--result .fusion-mini__name {
   font-size: 15px;
-  color: #fdba74;
+  color: var(--fusion-accent, #fdba74);
 }
 
 .fusion-mini--drawn {
@@ -2682,6 +2687,25 @@ button {
   }
 }
 
+/* Contrarrotación para que las cartas orbiten sin dejar de estar verticales. */
+@keyframes fusion-upright {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  60% {
+    transform: translate(-50%, -50%) rotate(-540deg);
+  }
+  84% {
+    transform: translate(-50%, -50%) rotate(-1000deg);
+  }
+  96% {
+    transform: translate(-50%, -50%) rotate(-1180deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(-1220deg);
+  }
+}
+
 @keyframes fusion-flash {
   0% {
     transform: scale(0.05);
@@ -2732,6 +2756,8 @@ button {
   .fusion-fx,
   .fusion-fx__title,
   .fusion-fx__orbit,
+  .fusion-mini--left,
+  .fusion-mini--right,
   .fusion-fx__flash,
   .fusion-mini--result,
   .fusion-mini--drawn {

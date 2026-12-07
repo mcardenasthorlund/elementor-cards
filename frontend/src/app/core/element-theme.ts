@@ -30,10 +30,10 @@ export const ELEMENT_THEME: Record<Element, ElementTheme> = {
   },
   luz: {
     label: ELEMENT_LABELS.luz,
-    color: '#fff7d6',
-    soft: 'rgba(255, 247, 214, 0.16)',
+    color: '#ffd754',
+    soft: 'rgba(255, 215, 84, 0.18)',
     gradient:
-      'radial-gradient(circle at 80% 10%, rgba(255,255,255,.55), rgba(255,247,214,.26) 38%, rgba(15,23,42,.92) 78%)',
+      'radial-gradient(circle at 80% 10%, rgba(255,215,84,.55), rgba(255,215,84,.22) 38%, rgba(15,23,42,.92) 78%)',
   },
   oscuridad: {
     label: ELEMENT_LABELS.oscuridad,

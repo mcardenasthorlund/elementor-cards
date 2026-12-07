@@ -1,14 +1,28 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import { cardArtFor } from '../../core/card-art';
 import type { FusionFxData } from '../../core/fusion-fx';
+import { fusionPalette } from '../../core/fusion-palette';
 
 @Component({
   selector: 'app-fusion-fx',
   standalone: true,
   template: `
     @if (data(); as fx) {
-      <div class="fusion-fx" role="status" aria-live="assertive">
+      <div
+        class="fusion-fx"
+        role="status"
+        aria-live="assertive"
+        [style.--fusion-accent]="palette().accent"
+        [style.--fusion-border]="palette().border"
+        [style.--fusion-border-strong]="palette().borderStrong"
+        [style.--fusion-bg1]="palette().bg1"
+        [style.--fusion-bg2]="palette().bg2"
+        [style.--fusion-glow]="palette().glow"
+        [style.--fusion-flash1]="palette().flash1"
+        [style.--fusion-flash2]="palette().flash2"
+        [style.--fusion-flash3]="palette().flash3"
+      >
         <p class="fusion-fx__title">Fusión</p>
 
         <div class="fusion-fx__orbit">
@@ -51,6 +65,10 @@ import type { FusionFxData } from '../../core/fusion-fx';
 })
 export class FusionFxComponent {
   readonly data = input<FusionFxData | null>(null);
+
+  protected readonly palette = computed(() =>
+    fusionPalette(this.data()?.fused.definition.element ?? 'fuego'),
+  );
 
   protected art(card: CardInstance): string {
     return cardArtFor(card.definition);

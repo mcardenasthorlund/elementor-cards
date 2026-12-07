@@ -1,4 +1,8 @@
-import { createFusedFireCard } from '../data/card-factory';
+import {
+  createFusedCard,
+  isFusionBase,
+  type FusionElement,
+} from '../data/card-factory';
 import type { CardInstance } from '../models/card.model';
 import type {
   ActionResult,
@@ -15,14 +19,10 @@ function slotOf(instanceId: string): number {
   return Number.isFinite(slot) ? slot : 0;
 }
 
-function isBaseFire(card: CardInstance): boolean {
-  return card.definition.element === 'fuego' && (card.definition.tier ?? 1) === 1;
-}
-
 /**
- * Fusiona dos cartas de Fuego de la mesa: consume ambas, coloca una carta
- * "Magma" en el hueco de la primera, roba un reemplazo para el segundo hueco y
- * termina el turno. Mantiene las 20 cartas del jugador.
+ * Fusiona dos cartas del mismo elemento (Fuego o Gravedad): consume ambas,
+ * coloca la carta fusionada (Magma o Galaxia) en el hueco de la primera, roba
+ * un reemplazo para el segundo hueco y termina el turno.
  */
 export function fuseCards(
   input: GameState,
@@ -44,12 +44,21 @@ export function fuseCards(
   const first = player.field[firstIndex]!;
   const second = player.field[secondIndex]!;
   assert(first.currentHp > 0 && second.currentHp > 0, 'No puedes fusionar cartas derrotadas.');
-  assert(isBaseFire(first) && isBaseFire(second), 'Solo puedes fusionar dos cartas de Fuego.');
+  assert(
+    isFusionBase(first) && isFusionBase(second),
+    'Solo puedes fusionar cartas de Fuego o Gravedad sin fusionar.',
+  );
+  assert(
+    first.definition.element === second.definition.element,
+    'Las dos cartas deben ser del mismo elemento.',
+  );
 
-  const fused = createFusedFireCard(
+  const element = first.definition.element as FusionElement;
+  const fused = createFusedCard(
     state,
     playerId,
     slotOf(first.instanceId),
+    element,
     first.definition.passive,
   );
   fused.currentHp = fused.maxHp;

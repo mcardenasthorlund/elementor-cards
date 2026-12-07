@@ -28,6 +28,14 @@ function makeFire(state: GameState, index: number): void {
   card.currentHp = card.maxHp;
 }
 
+function makeGravity(state: GameState, index: number): void {
+  const card = state.players.P1.field[index]!;
+  card.definition.element = 'gravedad';
+  card.definition.name = 'Gravedad';
+  card.definition.tier = 1;
+  card.currentHp = card.maxHp;
+}
+
 describe('fusión de cartas', () => {
   it('fusiona dos cartas de fuego en Magma y completa la mesa', () => {
     const state = startedGame();
@@ -61,10 +69,41 @@ describe('fusión de cartas', () => {
     expect(player.field[1]!.instanceId).toBe(fusion.drawn?.instanceId);
   });
 
-  it('rechaza cartas que no son de fuego o ya fusionadas', () => {
+  it('fusiona dos cartas de gravedad en Galaxia y completa la mesa', () => {
+    const state = startedGame();
+    makeGravity(state, 0);
+    makeGravity(state, 1);
+    const first = state.players.P1.field[0]!;
+    const second = state.players.P1.field[1]!;
+    const inherited = first.definition.passive;
+
+    const result = fuseCards(state, 'P1', [first.instanceId, second.instanceId]);
+    const player = result.state.players.P1;
+    const fused = player.field[0]!;
+    const fusion = result.events.find((event) => event.type === 'fusion');
+
+    expect(fused.definition.name).toBe('Galaxia');
+    expect(fused.definition.element).toBe('gravedad');
+    expect(fused.definition.tier).toBe(2);
+    expect(fused.maxHp).toBe(11);
+    expect(fused.currentHp).toBe(11);
+    expect(fused.definition.splitAttack).toBe(true);
+    expect(fused.definition.passive).toEqual(inherited);
+    expect(player.field).toHaveLength(3);
+    expect(player.field.length + player.deck.length).toBe(19);
+    expect(result.state.activePlayer).toBe('P2');
+    expect(fusion?.type).toBe('fusion');
+    if (fusion?.type !== 'fusion') throw new Error('Sin evento de fusión');
+    expect(fusion.fused.instanceId).toBe(fused.instanceId);
+    expect(player.field[1]!.instanceId).toBe(fusion.drawn?.instanceId);
+  });
+
+  it('rechaza cartas que no son de fuego/gravedad o ya fusionadas', () => {
     const state = startedGame();
     const first = state.players.P1.field[0]!;
     const second = state.players.P1.field[1]!;
+    first.definition.element = 'agua';
+    second.definition.element = 'tierra';
     expect(() => fuseCards(state, 'P1', [first.instanceId, second.instanceId])).toThrow('Fuego');
 
     makeFire(state, 0);
@@ -76,6 +115,17 @@ describe('fusión de cartas', () => {
         state.players.P1.field[1]!.instanceId,
       ]),
     ).toThrow('Fuego');
+  });
+
+  it('rechaza fusionar elementos distintos', () => {
+    const state = startedGame();
+    makeFire(state, 0);
+    makeGravity(state, 1);
+    const first = state.players.P1.field[0]!;
+    const second = state.players.P1.field[1]!;
+    expect(() => fuseCards(state, 'P1', [first.instanceId, second.instanceId])).toThrow(
+      'mismo elemento',
+    );
   });
 
   it('rechaza fusionar la misma carta', () => {

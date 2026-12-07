@@ -1,7 +1,9 @@
 import { Component, HostListener, computed, input, output } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
-import { cardArtFor } from '../../core/card-art';
+import { fusedCardName, type FusionElement } from '@shared/index';
+import { cardArtFor, fusedCardArt } from '../../core/card-art';
 import { themeFor } from '../../core/element-theme';
+import { fusionPalette } from '../../core/fusion-palette';
 
 @Component({
   selector: 'app-fusion-confirm',
@@ -15,10 +17,14 @@ import { themeFor } from '../../core/element-theme';
       (click)="cancel.emit()"
     >
       <div
-        class="fade-in w-full max-w-md rounded-3xl border border-orange-300/25 bg-slate-950/95 p-4 shadow-2xl"
+        class="fade-in w-full max-w-md rounded-3xl border bg-slate-950/95 p-4 shadow-2xl"
+        [style.border-color]="palette().border"
         (click)="$event.stopPropagation()"
       >
-        <p class="text-center text-[10px] font-bold uppercase tracking-[0.24em] text-orange-300">
+        <p
+          class="text-center text-[10px] font-bold uppercase tracking-[0.24em]"
+          [style.color]="palette().accent"
+        >
           Confirmar fusión
         </p>
 
@@ -45,30 +51,38 @@ import { themeFor } from '../../core/element-theme';
               </div>
             </div>
             @if (index === 0) {
-              <div class="text-xl font-black leading-none text-orange-300">+</div>
+              <div class="text-xl font-black leading-none" [style.color]="palette().accent">+</div>
             }
           }
         </div>
 
-        <div class="mt-3 flex items-center justify-center gap-2 text-orange-300">
+        <div
+          class="mt-3 flex items-center justify-center gap-2"
+          [style.color]="palette().accent"
+        >
           <span class="text-lg font-black">↓</span>
-          <span class="text-[10px] font-bold uppercase tracking-[0.2em]">Magma</span>
+          <span class="text-[10px] font-bold uppercase tracking-[0.2em]">{{ resultName() }}</span>
         </div>
 
-        <div class="mx-auto mt-1 flex w-28 flex-col items-center rounded-2xl border border-orange-300/60 bg-slate-900/70 p-2">
+        <div
+          class="mx-auto mt-1 flex w-28 flex-col items-center rounded-2xl border bg-slate-900/70 p-2"
+          [style.border-color]="palette().borderStrong"
+        >
           <img
             class="h-20 w-full object-contain"
-            src="assets/cards/fuego-nivel2.png"
-            alt="Magma"
+            [src]="resultArt()"
+            [alt]="resultName()"
             draggable="false"
           />
-          <span class="text-[11px] font-black text-orange-200">Magma</span>
+          <span class="text-[11px] font-black" [style.color]="palette().accent">
+            {{ resultName() }}
+          </span>
           <span class="text-[8px] font-bold text-slate-400">11 VID · Nv.2</span>
         </div>
 
         <p class="mt-3 text-center text-[11px] leading-snug text-slate-400">
-          Las dos cartas se consumen, Magma entra en la mesa y pierdes el turno. Se robará una carta
-          nueva para completar las 3.
+          Las dos cartas se consumen, {{ resultName() }} entra en la mesa y pierdes el turno. Se
+          robará una carta nueva para completar las 3.
         </p>
 
         <div class="mt-4 flex gap-2">
@@ -81,7 +95,8 @@ import { themeFor } from '../../core/element-theme';
           </button>
           <button
             type="button"
-            class="flex-1 rounded-xl bg-orange-300 px-3 py-2.5 text-xs font-black text-slate-950 transition hover:bg-orange-200"
+            class="flex-1 rounded-xl px-3 py-2.5 text-xs font-black text-slate-950 transition hover:opacity-90"
+            [style.background]="palette().accent"
             (click)="confirm.emit()"
           >
             Fusionar
@@ -98,6 +113,12 @@ export class FusionConfirmComponent {
   readonly cancel = output<void>();
 
   protected readonly cards = computed(() => [this.first(), this.second()]);
+  protected readonly element = computed<FusionElement>(() =>
+    this.first().definition.element === 'gravedad' ? 'gravedad' : 'fuego',
+  );
+  protected readonly resultName = computed(() => fusedCardName(this.element()));
+  protected readonly resultArt = computed(() => fusedCardArt(this.element()));
+  protected readonly palette = computed(() => fusionPalette(this.element()));
 
   protected themeOf(card: CardInstance) {
     return themeFor(card.definition.element);

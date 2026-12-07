@@ -261,6 +261,21 @@ export function createSpecialCard(playerId: PlayerId, slot = 0): CardInstance {
 }
 
 export const FUSED_FIRE_NAME = 'Magma';
+export const FUSED_GRAVITY_NAME = 'Galaxia';
+
+export type FusionElement = 'fuego' | 'gravedad';
+
+export function isFusionBase(card: CardInstance): boolean {
+  const element = card.definition.element;
+  return (
+    (element === 'fuego' || element === 'gravedad') &&
+    (card.definition.tier ?? 1) === 1
+  );
+}
+
+export function fusedCardName(element: FusionElement): string {
+  return element === 'gravedad' ? FUSED_GRAVITY_NAME : FUSED_FIRE_NAME;
+}
 
 /** ATQ de la fusión: mismos valores normales, cargado a los más altos. */
 export function rollFusedAtk(state: GameState): number {
@@ -274,22 +289,24 @@ export function rollFusedAtk(state: GameState): number {
 }
 
 /**
- * Carta resultante de fusionar dos cartas de Fuego: 11 de VID, pasiva normal
- * heredada y una pasiva especial que permite repartir el ataque entre dos
- * cartas rivales.
+ * Carta resultante de fusionar dos cartas del mismo elemento (Fuego o
+ * Gravedad): 11 de VID, pasiva normal heredada y una pasiva especial que
+ * permite repartir el ataque entre dos cartas rivales.
  */
-export function createFusedFireCard(
+export function createFusedCard(
   state: GameState,
   playerId: PlayerId,
   slot: number,
+  element: FusionElement,
   inheritedPassive: CardAbility | null,
 ): CardInstance {
   const atk = rollFusedAtk(state);
+  const name = fusedCardName(element);
   const definition = buildDefinition(
     playerId,
     slot,
-    'fuego',
-    FUSED_FIRE_NAME,
+    element,
+    name,
     11,
     atk,
     5,
@@ -297,19 +314,29 @@ export function createFusedFireCard(
     null,
   );
   const card = createInstance(playerId, slot, definition);
-  // Id propio para no chocar con la carta de fuego que ocupaba el hueco.
-  card.instanceId = `${playerId}-${slot}-magma`;
-  card.definition.id = `${playerId}-${slot}-magma`;
+  const suffix = element === 'gravedad' ? 'galaxia' : 'magma';
+  // Id propio para no chocar con la carta que ocupaba el hueco.
+  card.instanceId = `${playerId}-${slot}-${suffix}`;
+  card.definition.id = `${playerId}-${slot}-${suffix}`;
   card.definition.tier = 2;
   card.definition.splitAttack = true;
   card.definition.fusionPassive = {
-    name: 'Fusión ígnea',
+    name: element === 'gravedad' ? 'Fusión gravitatoria' : 'Fusión ígnea',
     text: 'Al atacar puede repartir el daño entre dos cartas rivales.',
     timing: 'passive',
     cooldown: 0,
     effects: [],
   };
   return card;
+}
+
+export function createFusedFireCard(
+  state: GameState,
+  playerId: PlayerId,
+  slot: number,
+  inheritedPassive: CardAbility | null,
+): CardInstance {
+  return createFusedCard(state, playerId, slot, 'fuego', inheritedPassive);
 }
 
 function generateNormalCard(

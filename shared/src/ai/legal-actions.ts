@@ -9,16 +9,13 @@ import {
   isAlive,
 } from '../engine/abilities';
 import { opponentOf } from '../engine/state-utils';
+import { isFusionBase } from '../data/card-factory';
 
 export type TurnAction =
   | { type: 'attack'; attackerId: string; targetIds: string[] }
   | { type: 'swap'; instanceIds: string[] }
   | { type: 'fuse'; instanceIds: [string, string] }
   | { type: 'activateAbility'; instanceId: string; target: AbilityTarget };
-
-function isBaseFire(card: CardInstance): boolean {
-  return card.definition.element === 'fuego' && (card.definition.tier ?? 1) === 1;
-}
 
 function combinations<T>(items: readonly T[], min: number, max: number): T[][] {
   const result: T[][] = [];
@@ -87,13 +84,18 @@ export function swapActions(state: GameState, playerId: PlayerId): TurnAction[] 
 
 export function fusionActions(state: GameState, playerId: PlayerId): TurnAction[] {
   const player = state.players[playerId];
-  const fire = player.field.filter((card) => isAlive(card) && isBaseFire(card));
+  const fusionable = player.field.filter(
+    (card) => isAlive(card) && isFusionBase(card),
+  );
   const result: TurnAction[] = [];
-  for (let first = 0; first < fire.length; first += 1) {
-    for (let second = first + 1; second < fire.length; second += 1) {
+  for (let first = 0; first < fusionable.length; first += 1) {
+    for (let second = first + 1; second < fusionable.length; second += 1) {
+      const a = fusionable[first]!;
+      const b = fusionable[second]!;
+      if (a.definition.element !== b.definition.element) continue;
       result.push({
         type: 'fuse',
-        instanceIds: [fire[first]!.instanceId, fire[second]!.instanceId],
+        instanceIds: [a.instanceId, b.instanceId],
       });
     }
   }

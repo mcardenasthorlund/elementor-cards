@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { createFusedFireCard, createGame } from '@shared/index';
+import { createFusedCard, createFusedFireCard, createGame } from '@shared/index';
 import { FusionFxComponent } from './fusion-fx.component';
 
 function fusionData() {
@@ -33,6 +33,38 @@ describe('FusionFxComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Nueva carta');
     expect(fixture.nativeElement.querySelectorAll('.fusion-mini')).toHaveLength(4);
     expect(fixture.nativeElement.querySelectorAll('img')).toHaveLength(4);
+  });
+
+  it('usa los colores y el sprite de Galaxia para la fusión de gravedad', () => {
+    const state = createGame({ seed: 72 });
+    const first = state.players.P1.field[0]!;
+    const second = state.players.P1.field[1]!;
+    first.definition.element = 'gravedad';
+    first.definition.name = 'Gravedad';
+    second.definition.element = 'gravedad';
+    second.definition.name = 'Gravedad';
+    const slot = Number(first.instanceId.split('-')[1]);
+    const fused = createFusedCard(state, 'P1', slot, 'gravedad', first.definition.passive);
+
+    const fixture = TestBed.createComponent(FusionFxComponent);
+    fixture.componentRef.setInput('data', {
+      playerId: 'P1' as const,
+      sources: [first, second] as [typeof first, typeof second],
+      fused,
+      drawn: state.players.P1.field[2]!,
+    });
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement.querySelector('.fusion-fx') as HTMLElement | null;
+    expect(root).toBeTruthy();
+    expect(root?.style.getPropertyValue('--fusion-accent')).toBe('#d8b4fe');
+    expect(fixture.nativeElement.textContent).toContain('Galaxia');
+    const images = Array.from(
+      fixture.nativeElement.querySelectorAll('img'),
+    ) as HTMLImageElement[];
+    expect(images.some((img) => img.getAttribute('src') === 'assets/cards/gravedad-nivel2.png')).toBe(
+      true,
+    );
   });
 
   it('no renderiza nada sin datos', () => {

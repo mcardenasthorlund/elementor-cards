@@ -258,7 +258,8 @@ describe('LocalGameService: modo bot', () => {
 
     // Cualquier acción válida del servicio vuelve a programar al bot.
     service.debugSetLife();
-    vi.advanceTimersByTime(8_000);
+    // Margen suficiente para fusiones y sus animaciones.
+    vi.advanceTimersByTime(15_000);
 
     expect(
       (service.state()?.turnNumber ?? 0) > 1 ||

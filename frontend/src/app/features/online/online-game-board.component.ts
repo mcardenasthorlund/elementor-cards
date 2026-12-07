@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, PlayerId } from '@shared/models/game-state.model';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
+import { ELEMENT_LABELS, isFusionBase } from '@shared/index';
 import type { PlayerView } from '@shared/online/view';
 import { OnlineGameService } from '../../core/online-game.service';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
@@ -212,7 +213,8 @@ export class OnlineGameBoardComponent {
     if (this.isMyTurn()) {
       if (this.selectedAttacker()) {
         if (this.sameTypeFusionAvailable()) {
-          return 'Toca otra carta de Fuego para fusionarlas.';
+          const element = this.selectedAttacker()?.definition.element;
+          return `Toca otra carta de ${element ? ELEMENT_LABELS[element] : 'Fuego'} para fusionarlas.`;
         }
         return this.selectedTarget()
           ? 'La flecha marca a quién vas a atacar.'
@@ -312,10 +314,9 @@ export class OnlineGameBoardComponent {
       first.instanceId !== second.instanceId &&
       first.currentHp > 0 &&
       second.currentHp > 0 &&
-      first.definition.element === 'fuego' &&
-      second.definition.element === 'fuego' &&
-      (first.definition.tier ?? 1) === 1 &&
-      (second.definition.tier ?? 1) === 1
+      isFusionBase(first) &&
+      isFusionBase(second) &&
+      first.definition.element === second.definition.element
     );
   }
 

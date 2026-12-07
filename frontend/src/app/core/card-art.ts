@@ -11,16 +11,27 @@ const ELEMENT_ART: Partial<Record<Element, string>> = {
   rayo: 'assets/cards/rayo.png',
   luz: 'assets/cards/luz.png',
   oscuridad: 'assets/cards/oscuridad.png',
+  viento: 'assets/cards/aire.png',
+  tierra: 'assets/cards/tierra.png',
+};
+
+const FUSED_ART: Partial<Record<Element, string>> = {
+  fuego: 'assets/cards/fuego-nivel2.png',
+  gravedad: 'assets/cards/gravedad-nivel2.png',
 };
 
 const DEFAULT_ART = ELEMENT_ART.fuego ?? 'assets/cards/fuego.png';
+
+export function fusedCardArt(element: Element): string {
+  return FUSED_ART[element] ?? ELEMENT_ART[element] ?? DEFAULT_ART;
+}
 
 export function cardArtFor(
   card: Pick<CardDefinition, 'element' | 'tier'> | Element,
 ): string {
   const element = typeof card === 'string' ? card : card.element;
-  if (element === 'fuego' && typeof card !== 'string' && card.tier === 2) {
-    return 'assets/cards/fuego-nivel2.png';
+  if (typeof card !== 'string' && card.tier === 2) {
+    return fusedCardArt(element);
   }
   return ELEMENT_ART[element] ?? DEFAULT_ART;
 }
