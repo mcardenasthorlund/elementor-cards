@@ -24,6 +24,7 @@ const outDir = path.isAbsolute(outArg)
     ? path.join(__dirname, 'frames')
     : path.resolve(process.cwd(), outArg);
 const quality = Number(getArg('quality', 95));
+const pageName = getArg('page', 'index.html');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -79,7 +80,7 @@ try {
     if (msg.type() === 'error') console.error('[page]', msg.text());
   });
   page.on('pageerror', (err) => console.error('[pageerror]', err.message));
-  await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'networkidle0', timeout: 60000 });
+  await page.goto(`http://127.0.0.1:${PORT}/${pageName}`, { waitUntil: 'networkidle0', timeout: 60000 });
 
   const preload = [
     'assets/fuego.png', 'assets/agua.png', 'assets/rayo.png', 'assets/tierra.png',

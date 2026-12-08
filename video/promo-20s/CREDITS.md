@@ -15,6 +15,8 @@ Spanish voiceover generated with the Microsoft Edge neural voice
 `es-MX-JorgeNeural` (Edge Read Aloud / msedge-tts), pitched down and EQ'd.
 Alternative samples with ?lvaro and Gonzalo are in `assets/video/voice-samples`.
 
+The English version uses `en-US-AndrewNeural` (Edge Read Aloud / msedge-tts).
+
 ## Fonts
 
 - Uncial Antiqua — Google Fonts, SIL Open Font License 1.1

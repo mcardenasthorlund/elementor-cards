@@ -5,11 +5,14 @@ HTML/CSS/JS + headless Chrome and encoded with FFmpeg.
 
 ## Deliverables
 
-- `../../assets/video/promo-elementfights-20s-vo.mp4` (final, Jorge voiceover)
+- `../../assets/video/promo-elementfights-20s-en.mp4` (English, Andrew voiceover)
+- `../../assets/video/promo-elementfights-20s-en-cover.jpg`
+- `../../assets/video/promo-elementfights-20s-vo.mp4` (Spanish, Jorge voiceover)
 - `../../assets/video/promo-elementfights-20s-vo-cover.jpg`
 - `../../assets/video/promo-elementfights-20s-vo-alvaro.mp4` (previous ?lvaro voiceover)
 - `../../assets/video/promo-elementfights-20s.mp4` (no voiceover)
 - `../../assets/video/voice-samples/index.html` (?lvaro / Jorge / Gonzalo samples)
+- `../../assets/video/promo-elementfights-20s-test-b.mp4` (10 s mix test, option B)
 
 ## Rebuild
 
@@ -57,8 +60,9 @@ See `CREDITS.md` before publishing.
 
 The Spanish voice is generated with the Edge neural voice
 `es-MX-JorgeNeural` at pitch `-28Hz` and rate `0.87`, then EQ'd, compressed
-and ducked under the music. The voice is boosted +2.35x over the bed and the
-music ducks to 38% while it speaks. No burned-in subtitles (option A).
+and ducked under the music. The voice is boosted 2.45x over the bed and the
+music ducks to 11% while it speaks (option B), with a ~15 ms attack and ~300 ms
+release. No burned-in subtitles (option A).
 
 Script:
 
@@ -74,3 +78,36 @@ Script:
 
 Regenerate the clips with `node video/promo-20s/vo-final.mjs`.
 A voice-only QC file is at `audio/vo-jorge-preview.wav`.
+
+
+## English version
+
+- Render page: `index-en.html` + `timeline-en.js`.
+- Voice: `en-US-AndrewNeural`, pitch `-22Hz`, rate `0.9`.
+- Audio mix: `audio-en.mjs` ? `audio/mix-en.wav`.
+- Same option B ducking (music at 11% while the voice speaks).
+- No burned-in subtitles.
+
+English script:
+
+| Time | Line |
+| --- | --- |
+| 0.55 | Eight elements. |
+| 2.85 | One true champion. |
+| 5.90 | Fuse your power. |
+| 8.35 | Only one will rule. |
+| 13.30 | Element Fights. |
+| 15.62 | The battle begins. |
+| 18.02 | Maniac Studio. |
+
+Render and encode:
+
+```bash
+node video/promo-20s/render.mjs --page index-en.html --fps 60 --duration 20 --out video/promo-20s/frames-en
+node video/promo-20s/audio-en.mjs
+ffmpeg -framerate 60 -i video/promo-20s/frames-en/f%05d.jpg \
+  -i video/promo-20s/audio/mix-en.wav \
+  -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -profile:v high -level 4.2 \
+  -r 60 -c:a aac -b:a 192k -ar 48000 -movflags +faststart -shortest -t 20 \
+  assets/video/promo-elementfights-20s-en.mp4
+```

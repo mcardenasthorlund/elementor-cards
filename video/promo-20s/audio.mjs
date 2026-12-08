@@ -331,8 +331,8 @@ const env = new Float32Array(N);
 let e = 0;
 for (let i = 0; i < N; i++) {
   const x = Math.abs(vo[i]);
-  e = x > e ? e + (x - e) * 0.22 : e * 0.9994;
-  env[i] = Math.min(1, e * 2.2);
+  e = x > e ? e + (x - e) * 0.02 : e * 0.99993;
+  env[i] = Math.min(1, e * 14);
 }
 const rev = new Float32Array(N);
 for (let i = 0; i < N; i++) {
@@ -347,11 +347,11 @@ for (let i = 0; i < N; i++) {
 const mixL = new Float32Array(N);
 const mixR = new Float32Array(N);
 for (let i = 0; i < N; i++) {
-  const duck = 1 - 0.38 * env[i];
-  const bedL = (music[0][i] * 0.82 + L[i] * 0.74) * duck;
-  const bedR = (music[1][i] * 0.82 + R[i] * 0.74) * duck;
-  mixL[i] = bedL + vo[i] * 2.35 + rev[i] * 0.28;
-  mixR[i] = bedR + vo[i] * 2.35 + rev[i] * 0.30;
+  const duck = 1 - 0.89 * env[i];
+  const bedL = (music[0][i] * 0.78 + L[i] * 0.72) * duck;
+  const bedR = (music[1][i] * 0.78 + R[i] * 0.72) * duck;
+  mixL[i] = bedL + vo[i] * 2.45 + rev[i] * 0.28;
+  mixR[i] = bedR + vo[i] * 2.45 + rev[i] * 0.30;
 }
 writeWav(path.join(__dirname, 'audio', 'mix-prewav.wav'), mixL, mixR);
 
