@@ -26,3 +26,5 @@ Thumbs.db
 
 # Test / coverage
 coverage/
+*.mp4
+assets/video/promo-elementfights-cover.jpg
