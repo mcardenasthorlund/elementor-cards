@@ -8,6 +8,7 @@ import {
 } from '@shared/index';
 import { LocalGameService } from '../../core/local-game.service';
 import { OnlineGameService } from '../../core/online-game.service';
+import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 import { AmbientBackdropComponent } from './ambient-backdrop.component';
 import { AmbientDuelComponent } from './ambient-duel.component';
@@ -15,29 +16,16 @@ import { AmbientDuelComponent } from './ambient-duel.component';
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [AmbientBackdropComponent, AmbientDuelComponent, RulesModalComponent],
+  imports: [
+    AmbientBackdropComponent,
+    AmbientDuelComponent,
+    ManiacCreditComponent,
+    RulesModalComponent,
+  ],
   template: `
     <app-ambient-backdrop />
     <app-ambient-duel />
     <main class="app-shell relative z-10 flex min-h-[100dvh] flex-col">
-      <header class="flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="flex h-9 w-9 items-center justify-center rounded-full border border-cyan-300/30 bg-cyan-400/10 text-cyan-300">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M13 2 4.5 13.5H10l-1 8.5 9.5-12H13l0-8Z" fill="currentColor" fill-opacity=".2" />
-            </svg>
-          </span>
-          <span class="text-xs font-black uppercase tracking-[0.28em] text-slate-300">Element Fights</span>
-        </div>
-        <button
-          type="button"
-          class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 hover:bg-white/10"
-          (click)="rulesOpen.set(true)"
-        >
-          Cómo jugar
-        </button>
-      </header>
-
       <section class="fade-in flex flex-1 flex-col items-center justify-center py-6 text-center">
         <div class="relative w-[210px] sm:w-[280px]">
           <div class="absolute inset-0 -z-10 rounded-full bg-cyan-400/20 blur-3xl"></div>
@@ -207,6 +195,42 @@ import { AmbientDuelComponent } from './ambient-duel.component';
             </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          class="glass-soft mt-3 flex w-full max-w-2xl items-center gap-3 rounded-2xl p-4 text-left transition hover:bg-white/10"
+          aria-label="Abrir instrucciones del juego"
+          (click)="rulesOpen.set(true)"
+        >
+          <span
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-300/25 bg-cyan-400/10 text-cyan-300"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z" />
+              <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
+            </svg>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-[9px] font-bold uppercase tracking-[0.2em] text-cyan-300">
+              Aprende a jugar
+            </span>
+            <span class="block text-sm font-black text-white">Instrucciones del juego</span>
+            <span class="mt-0.5 block text-[10px] leading-snug text-slate-500">
+              Reglas, dados, fusiones de cartas y habilidades.
+            </span>
+          </span>
+          <span class="text-lg text-slate-500" aria-hidden="true">›</span>
+        </button>
       </section>
 
       <footer class="pb-2 text-center text-[10px] text-slate-600">
@@ -259,6 +283,7 @@ import { AmbientDuelComponent } from './ambient-duel.component';
     }
 
     <app-rules-modal [open]="rulesOpen()" (close)="rulesOpen.set(false)" />
+    <app-maniac-credit />
   `,
 })
 export class HomeComponent {

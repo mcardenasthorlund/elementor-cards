@@ -1,12 +1,13 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { OnlineGameService } from '../../core/online-game.service';
+import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 
 @Component({
   selector: 'app-online-lobby',
   standalone: true,
-  imports: [RulesModalComponent],
+  imports: [ManiacCreditComponent, RulesModalComponent],
   template: `
     <main class="app-shell flex min-h-[100dvh] flex-col">
       <header class="flex items-center justify-between">
@@ -177,6 +178,7 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
     }
 
     <app-rules-modal [open]="rulesOpen()" (close)="rulesOpen.set(false)" />
+    <app-maniac-credit />
   `,
 })
 export class OnlineLobbyComponent {
