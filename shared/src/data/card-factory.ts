@@ -267,6 +267,7 @@ export const FUSED_AIR_NAME = 'Tornado';
 export const FUSED_LIGHTNING_NAME = 'Tormenta';
 export const FUSED_WATER_NAME = 'Tsunami';
 export const FUSED_DEATH_NAME = 'La Muerte';
+export const FUSED_LIGHT_NAME = 'Arcángel';
 
 export type FusionElement =
   | 'fuego'
@@ -275,7 +276,8 @@ export type FusionElement =
   | 'viento'
   | 'rayo'
   | 'agua'
-  | 'oscuridad';
+  | 'oscuridad'
+  | 'luz';
 
 const FUSION_ELEMENTS: readonly Element[] = [
   'fuego',
@@ -285,6 +287,7 @@ const FUSION_ELEMENTS: readonly Element[] = [
   'rayo',
   'agua',
   'oscuridad',
+  'luz',
 ];
 
 const FUSED_SUFFIX: Record<FusionElement, string> = {
@@ -295,6 +298,7 @@ const FUSED_SUFFIX: Record<FusionElement, string> = {
   rayo: 'tormenta',
   agua: 'tsunami',
   oscuridad: 'muerte',
+  luz: 'arcangel',
 };
 
 const FUSED_PASSIVE_NAME: Record<FusionElement, string> = {
@@ -305,6 +309,7 @@ const FUSED_PASSIVE_NAME: Record<FusionElement, string> = {
   rayo: 'Fusión eléctrica',
   agua: 'Fusión acuática',
   oscuridad: 'Aura de muerte',
+  luz: 'Fusión radiante',
 };
 
 export function isFusionBase(card: CardInstance): boolean {
@@ -328,6 +333,8 @@ export function fusedCardName(element: FusionElement): string {
       return FUSED_WATER_NAME;
     case 'oscuridad':
       return FUSED_DEATH_NAME;
+    case 'luz':
+      return FUSED_LIGHT_NAME;
     default:
       return FUSED_FIRE_NAME;
   }
@@ -346,8 +353,8 @@ export function rollFusedAtk(state: GameState): number {
 
 /**
  * Carta resultante de fusionar dos cartas del mismo elemento (Fuego, Gravedad,
- * Hielo, Viento, Rayo, Agua u Oscuridad): 11 de VID, pasiva normal heredada y
- * una pasiva especial que permite repartir el ataque entre dos cartas rivales.
+ * Hielo, Viento, Rayo, Agua, Oscuridad o Luz): 11 de VID, pasiva normal heredada
+ * y una pasiva especial que permite repartir el ataque entre dos cartas rivales.
  */
 export function createFusedCard(
   state: GameState,
@@ -358,6 +365,16 @@ export function createFusedCard(
 ): CardInstance {
   const atk = rollFusedAtk(state);
   const name = fusedCardName(element);
+  const fusionActive: CardAbility | null =
+    element === 'luz'
+      ? {
+          name: 'Castigo Divino',
+          text: 'CD 4: quita el próximo turno al rival.',
+          timing: 'active',
+          cooldown: 4,
+          effects: [{ type: 'skipOpponentTurn' }],
+        }
+      : null;
   const definition = buildDefinition(
     playerId,
     slot,
@@ -367,7 +384,7 @@ export function createFusedCard(
     atk,
     5,
     inheritedPassive,
-    null,
+    fusionActive,
   );
   const card = createInstance(playerId, slot, definition);
   const suffix = FUSED_SUFFIX[element];

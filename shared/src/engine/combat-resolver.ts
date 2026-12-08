@@ -52,6 +52,14 @@ function targetCard(state: GameState, pending: PendingAttack): CardOwner {
   return ownerOf(state, pending.targetInstanceId);
 }
 
+function isLightFusion(card: CardInstance): boolean {
+  return card.definition.element === 'luz' && (card.definition.tier ?? 1) === 2;
+}
+
+function isDeathFusion(card: CardInstance): boolean {
+  return card.definition.element === 'oscuridad' && (card.definition.tier ?? 1) === 2;
+}
+
 function defenderIdOf(state: GameState, pending: PendingAttack): PlayerId {
   return opponentOf(attackerCard(state, pending).playerId);
 }
@@ -92,6 +100,10 @@ function computeDamage(
     for (const effect of effectsOf(attacker, 'bonusDamageIfLowHp')) {
       if (effect.type === 'bonusDamageIfLowHp') damage += effect.amount;
     }
+  }
+  // Arcángel castiga a La Muerte: +50 % de daño.
+  if (isLightFusion(attacker) && isDeathFusion(target)) {
+    damage = Math.ceil(damage * 1.5);
   }
   return Math.max(0, damage);
 }
@@ -610,7 +622,7 @@ function attackerCurse(state: GameState): CurseInfo | null {
   );
   if (curses.length === 0) return null;
 
-  const amount = curses.reduce(
+  let amount = curses.reduce(
     (total, curse) =>
       total +
       effectsOf(curse, 'punishRivalAttackers').reduce(
@@ -621,6 +633,13 @@ function attackerCurse(state: GameState): CurseInfo | null {
     0,
   );
   if (amount <= 0) return null;
+
+  // Rivalidad Arcángel/La Muerte: si La Muerte contraataca con éxito a
+  // Arcángel, su aura hace 2 de daño en vez de 1.
+  if (isLightFusion(owner.card) && pending.counterRoll !== null && pending.counterRoll >= 4) {
+    const defender = targetCard(state, pending);
+    if (isDeathFusion(defender.card)) amount = Math.max(amount, 2);
+  }
 
   const source = curses[0]!;
   return {

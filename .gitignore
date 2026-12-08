@@ -28,3 +28,6 @@ Thumbs.db
 coverage/
 *.mp4
 assets/video/promo-elementfights-cover.jpg
+*.mp3
+*.wav
+*.woff2

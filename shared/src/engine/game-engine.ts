@@ -52,6 +52,7 @@ function createPlayer(id: PlayerId, name: string): PlayerState {
     ready: false,
     mulliganUsed: false,
     activeUsedThisTurn: false,
+    skipNextTurn: false,
   };
 }
 
@@ -534,7 +535,20 @@ export function endTurn(state: GameState, events: GameEvent[]): void {
   clearTurnModifiers(state.players[opponentOf(current)]);
 
   state.turnNumber += 1;
-  state.activePlayer = opponentOf(current);
+  let next = opponentOf(current);
+  if (state.players[next].skipNextTurn) {
+    state.players[next].skipNextTurn = false;
+    events.push({ type: 'skipTurn', playerId: next });
+    appendLog(
+      state,
+      'system',
+      `${state.players[next].name} pierde su turno por Castigo Divino.`,
+      { playerId: next },
+    );
+    state.turnNumber += 1;
+    next = current;
+  }
+  state.activePlayer = next;
   beginTurn(state, events);
 }
 
@@ -659,6 +673,18 @@ export function activateActiveAbility(
             player.activeUsedThisTurn = true;
             return { state, events };
           }
+        }
+        break;
+      }
+      case 'skipOpponentTurn': {
+        if (!opponent.skipNextTurn) {
+          opponent.skipNextTurn = true;
+          appendLog(
+            state,
+            'ability',
+            `${ability.name}: ${opponent.name} perderá su próximo turno.`,
+            { playerId },
+          );
         }
         break;
       }

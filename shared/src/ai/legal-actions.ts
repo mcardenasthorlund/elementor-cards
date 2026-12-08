@@ -149,6 +149,8 @@ function abilityTargetSatisfies(
       );
       return { valid: isEnemy, meaningful: effect.amount > 0 };
     }
+    case 'skipOpponentTurn':
+      return { valid: target.kind === 'self', meaningful: true };
     default:
       return { valid: true, meaningful: false };
   }

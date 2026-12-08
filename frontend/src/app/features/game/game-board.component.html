@@ -321,7 +321,7 @@
     <div class="glass fade-in w-full max-w-sm rounded-3xl p-5" (click)="$event.stopPropagation()">
       <p class="text-[10px] font-bold uppercase tracking-[0.26em] text-emerald-300">Habilidad activa</p>
       <h2 class="mt-1 text-lg font-black text-white">{{ data.ability.name }}</h2>
-      <p class="text-xs text-slate-400">{{ data.card.definition.name }} · CD 3</p>
+      <p class="text-xs text-slate-400">{{ data.card.definition.name }} · CD {{ data.ability.cooldown }}</p>
       <p class="mt-2 text-[11px] leading-snug text-slate-400">{{ data.ability.text }}</p>
 
       <div class="mt-4 space-y-2">

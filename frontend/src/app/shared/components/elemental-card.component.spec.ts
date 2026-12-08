@@ -81,6 +81,7 @@ describe('ElementalCardComponent', () => {
       { element: 'rayo', name: 'Tormenta', path: 'assets/cards/rayo-nivel2.png' },
       { element: 'agua', name: 'Tsunami', path: 'assets/cards/agua-nivel2.png' },
       { element: 'oscuridad', name: 'La Muerte', path: 'assets/cards/oscuridad-nivel2.png' },
+      { element: 'luz', name: 'Arcángel', path: 'assets/cards/luz-nivel2.png' },
     ] as const;
 
     for (const { element, name, path } of cases) {

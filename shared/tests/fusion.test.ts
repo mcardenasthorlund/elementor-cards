@@ -104,6 +104,7 @@ describe('fusión de cartas', () => {
     ['rayo', 'Rayo', 'Tormenta', 'tormenta'],
     ['agua', 'Agua', 'Tsunami', 'tsunami'],
     ['oscuridad', 'Oscuridad', 'La Muerte', 'muerte'],
+    ['luz', 'Luz', 'Arcángel', 'arcangel'],
   ] as const)(
     'fusiona dos cartas del mismo elemento en su Nv.2',
     (element, label, fusedName, suffix) => {

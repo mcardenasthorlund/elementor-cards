@@ -50,6 +50,8 @@ export interface PlayerState {
   mulliganUsed: boolean;
   /** Ya usó una habilidad activa en este turno. */
   activeUsedThisTurn: boolean;
+  /** Su próximo turno será saltado (Castigo Divino). */
+  skipNextTurn: boolean;
 }
 
 export type LogKind =
@@ -147,6 +149,7 @@ export type GameEvent =
       drawn: CardInstance | null;
     }
   | { type: 'turn'; turn: number; playerId: PlayerId }
+  | { type: 'skipTurn'; playerId: PlayerId }
   | { type: 'timeout'; playerId: PlayerId }
   | { type: 'gameover'; winner: PlayerId | 'draw' };
 

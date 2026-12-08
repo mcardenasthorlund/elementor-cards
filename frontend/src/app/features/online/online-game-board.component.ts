@@ -494,6 +494,13 @@ export class OnlineGameBoardComponent {
           }
           break;
         }
+        case 'skipOpponentTurn': {
+          targets.push({
+            label: 'Quitar el próximo turno al rival',
+            target: { kind: 'self' },
+          });
+          break;
+        }
         default:
           break;
       }

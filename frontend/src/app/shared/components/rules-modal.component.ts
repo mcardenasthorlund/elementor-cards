@@ -81,10 +81,11 @@ import { Component, input, output } from '@angular/core';
               </p>
             </div>
             <div class="glass-soft rounded-2xl p-3">
-              <h3 class="text-sm font-bold text-white">Habilidades y CD 3</h3>
+              <h3 class="text-sm font-bold text-white">Habilidades y CD</h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                Cada carta tiene una pasiva. Algunas además tienen una activa CD 3: las de soporte se
-                usan en tu turno (una por turno) y las defensivas se ofrecen al ser atacada.
+                Cada carta tiene una pasiva. Algunas además tienen una activa con CD 3 o CD 4: las de
+                soporte se usan en tu turno (una por turno) y las defensivas se ofrecen al ser
+                atacada.
               </p>
             </div>
             <div class="glass-soft rounded-2xl p-3">
@@ -99,12 +100,15 @@ import { Component, input, output } from '@angular/core';
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
                 Con dos cartas del mismo elemento puedes fusionarlas: Fuego crea Magma, Gravedad
                 crea Galaxia, Hielo crea Permafrost, Viento crea Tornado, Rayo crea Tormenta, Agua
-                crea Tsunami y Oscuridad crea La Muerte. La fusión tiene 11 de vida, ATQ alto,
-                pasiva heredada y ataque dividido. Consume las dos cartas, roba una nueva y termina
-                el turno. Al atacar puedes elegir un objetivo o dos; con dos, un solo d6 reparte el
-                daño y no hay contraataque. Galaxia además recibe 50 % menos de daño de ataques,
-                pero los contraataques que recibe hacen 50 % más y su dado favorece los valores
-                altos. La Muerte drena 1 de VID a cada carta rival que ataque mientras siga viva.
+                crea Tsunami, Oscuridad crea La Muerte y Luz crea Arcángel. La fusión tiene 11 de
+                vida, ATQ alto, pasiva heredada y ataque dividido. Consume las dos cartas, roba una
+                nueva y termina el turno. Al atacar puedes elegir un objetivo o dos; con dos, un solo
+                d6 reparte el daño y no hay contraataque. Galaxia además recibe 50 % menos de daño de
+                ataques, pero los contraataques que recibe hacen 50 % más y su dado favorece los
+                valores altos. La Muerte drena 1 de VID a cada carta rival que ataque mientras siga
+                viva. Arcángel tiene Castigo Divino (CD 4): quita el próximo turno al rival y aún
+                puede atacar. Arcángel hace 50 % más de daño a La Muerte; si La Muerte le contraataca
+                con éxito, su aura hace 2 de daño en vez de 1.
               </p>
             </div>
             <div class="glass-soft rounded-2xl p-3">

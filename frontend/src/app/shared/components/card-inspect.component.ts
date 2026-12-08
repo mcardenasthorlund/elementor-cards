@@ -170,7 +170,7 @@ import { ElementIconComponent } from './element-icon.component';
                           <div class="text-[9px] font-bold uppercase tracking-[0.2em] text-violet-300">
                             Activa · {{ active.timing === 'onDefend' ? 'Defensa' : 'Turno propio' }}
                           </div>
-                          <div class="text-[9px] font-semibold text-slate-500">CD 3</div>
+                          <div class="text-[9px] font-semibold text-slate-500">CD {{ active.cooldown }}</div>
                         </div>
                         <div class="mt-0.5 text-[11px] font-bold text-white">{{ active.name }}</div>
                         <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ active.text }}</p>

@@ -58,14 +58,16 @@ export type AbilityEffect =
   | { type: 'incomingAttackMultiplier'; factor: number }
   | { type: 'incomingCounterMultiplier'; factor: number }
   | { type: 'counterRollBias'; weights: number[] }
-  | { type: 'punishRivalAttackers'; amount: number };
+  | { type: 'punishRivalAttackers'; amount: number }
+  /** Habilidad de Arcángel: el rival pierde su próximo turno. */
+  | { type: 'skipOpponentTurn' };
 
 export interface CardAbility {
   name: string;
   text: string;
   timing: AbilityTiming;
-  /** 0 = pasiva / sin enfriamiento. 3 = CD 3. */
-  cooldown: 0 | 3;
+  /** 0 = pasiva / sin enfriamiento. 3 o 4 = cooldown de esa cantidad. */
+  cooldown: 0 | 3 | 4;
   effects: AbilityEffect[];
 }
 

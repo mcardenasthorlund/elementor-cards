@@ -84,6 +84,18 @@ const WATER_PALETTE: FusionPalette = {
   flash3: 'rgba(37, 99, 235, 0.55)',
 };
 
+const LIGHT_PALETTE: FusionPalette = {
+  accent: '#ffe066',
+  border: 'rgba(255, 215, 84, 0.4)',
+  borderStrong: 'rgba(255, 215, 84, 0.85)',
+  bg1: 'rgba(113, 63, 18, 0.55)',
+  bg2: 'rgba(255, 215, 84, 0.18)',
+  glow: 'rgba(255, 215, 84, 0.55)',
+  flash1: '#fffbe6',
+  flash2: '#ffd754',
+  flash3: 'rgba(250, 204, 21, 0.55)',
+};
+
 const DEATH_PALETTE: FusionPalette = {
   accent: '#e9d5ff',
   border: 'rgba(196, 181, 253, 0.35)',
@@ -110,6 +122,8 @@ export function fusionPalette(element: Element): FusionPalette {
       return WATER_PALETTE;
     case 'oscuridad':
       return DEATH_PALETTE;
+    case 'luz':
+      return LIGHT_PALETTE;
     default:
       return FIRE_PALETTE;
   }
