@@ -149,6 +149,7 @@ export class MatchController {
           action.attackerInstanceId,
           action.targetInstanceId,
           action.secondTargetInstanceId,
+          action.mode,
         );
         break;
 

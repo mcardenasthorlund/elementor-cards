@@ -13,7 +13,7 @@ import {
   type PlayerId,
   type PlayerState,
 } from '../models/game-state.model';
-import { getActiveAbility, hasEffect, healCard, markAbilityUsed } from './abilities';
+import { getActiveAbility, hasEffect, healCard, isFrozen, markAbilityUsed } from './abilities';
 import {
   drawOne,
   resetCardForField,
@@ -600,6 +600,7 @@ export function activateActiveAbility(
 
   const card = findCardInField(player, instanceId);
   assert(card && card.currentHp > 0, 'La carta no está en tu mesa.');
+  assert(!isFrozen(card, state.turnNumber), 'La carta está congelada y no puede actuar.');
   const ability = getActiveAbility(card);
   assert(ability, 'La habilidad no está disponible.');
 
@@ -688,6 +689,57 @@ export function activateActiveAbility(
         }
         break;
       }
+      case 'freezeCard': {
+        assert(target.kind === 'card', 'Debes elegir una carta rival.');
+        const victim = findCardInField(opponent, target.instanceId);
+        assert(victim && victim.currentHp > 0, 'La carta a congelar no es válida.');
+        const untilTurn = state.turnNumber + effect.durationTurns + 1;
+        victim.frozenUntilTurn = untilTurn;
+        events.push({
+          type: 'freeze',
+          playerId: opponent.id,
+          instanceId: victim.instanceId,
+          untilTurn,
+          cardName: victim.definition.name,
+        });
+        appendLog(
+          state,
+          'ability',
+          `${ability.name}: ${victim.definition.name} queda congelada durante su próximo turno.`,
+          { playerId, cardName: victim.definition.name },
+        );
+        break;
+      }
+      case 'teamHeal': {
+        for (const ally of player.field) {
+          if (ally.currentHp <= 0) continue;
+          const healed = healCard(ally, effect.amount);
+          if (healed <= 0) continue;
+          events.push({
+            type: 'heal',
+            playerId,
+            instanceId: ally.instanceId,
+            amount: healed,
+          });
+          appendLog(
+            state,
+            'heal',
+            `${ability.name}: ${ally.definition.name} recupera ${healed} de VID.`,
+            { playerId, cardName: ally.definition.name, value: healed },
+          );
+        }
+        break;
+      }
+      case 'chainAttack': {
+        card.chainReady = true;
+        appendLog(
+          state,
+          'ability',
+          `${ability.name}: el próximo ataque de ${card.definition.name} encadenará a tres cartas.`,
+          { playerId, cardName: card.definition.name },
+        );
+        break;
+      }
       default:
         break;
     }
@@ -700,6 +752,10 @@ export function activateActiveAbility(
     playerId,
     cardName: card.definition.name,
   });
+
+  if (ability.endsTurn) {
+    endTurn(state, events);
+  }
 
   return { state, events };
 }

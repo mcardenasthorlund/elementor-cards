@@ -108,6 +108,7 @@ export interface PlayerPanelData {
               [highlight]="isHighlighted(card)"
               [hpFx]="hpFxFor(card)"
               [spawn]="spawnIds().has(card.instanceId)"
+              [currentTurn]="currentTurn()"
               (cardClick)="fieldCardClick.emit(card)"
               (inspect)="inspect.emit($event)"
             />
@@ -156,6 +157,7 @@ export class PlayerPanelComponent {
   readonly showAbilities = input(true);
   readonly controllable = input(true);
   readonly swapMode = input(false);
+  readonly currentTurn = input(0);
 
   readonly fieldCardClick = output<CardInstance>();
   readonly useAbility = output<CardInstance>();
@@ -185,10 +187,15 @@ export class PlayerPanelComponent {
     return this.player().field.filter(
       (card) =>
         card.currentHp > 0 &&
+        !this.isFrozen(card) &&
         card.cooldownRemaining === 0 &&
         card.definition.active?.timing === 'active',
     );
   });
+
+  isFrozen(card: CardInstance): boolean {
+    return (card.frozenUntilTurn ?? 0) > this.currentTurn();
+  }
 
   private readonly fieldRow = viewChild<ElementRef<HTMLElement>>('fieldRow');
   private readonly destroyRef = inject(DestroyRef);
@@ -245,9 +252,9 @@ export class PlayerPanelComponent {
   isSelectable(card: CardInstance): boolean {
     if (this.pending() || this.phase() !== 'PLAY') return false;
     if (card.currentHp <= 0) return false;
-    if (this.swapMode()) return this.controllable() && this.isCurrent();
+    if (this.swapMode()) return this.controllable() && this.isCurrent() && !this.isFrozen(card);
     if (this.isCurrent()) {
-      return this.controllable() && !card.actedThisTurn;
+      return this.controllable() && !card.actedThisTurn && !this.isFrozen(card);
     }
     return this.targetableIds().has(card.instanceId);
   }

@@ -7,6 +7,7 @@ import {
   ELEMENT_LABELS,
   difficultyLabel,
   fusedCardName,
+  isFrozen,
   isFusionBase,
   type FusionElement,
 } from '@shared/index';
@@ -317,6 +318,7 @@ export class GameBoardComponent {
   readonly selectedTargetId = signal<string | null>(null);
   readonly selectedSecondaryTargetId = signal<string | null>(null);
   readonly splitMode = signal(false);
+  readonly collapseMode = signal(false);
   readonly hoverTargetId = signal<string | null>(null);
   readonly selectedSwap = signal<ReadonlySet<string>>(new Set<string>());
   readonly swapMode = signal(false);
@@ -387,6 +389,12 @@ export class GameBoardComponent {
       }
     }
     if (this.swapMode()) return `Cambio de cartas · ${this.selectedSwap().size}/3`;
+    if (this.selectedAttacker()?.chainReady) {
+      return 'Encadenación lista · ataca a 3';
+    }
+    if (this.collapseMode()) {
+      return 'Colapso · sacrifica a Isla';
+    }
     if (this.splitMode()) {
       const count = (this.selectedTarget() ? 1 : 0) + (this.selectedSecondaryTarget() ? 1 : 0);
       return `Ataque dividido · ${count}/2`;
@@ -440,6 +448,9 @@ export class GameBoardComponent {
     if (this.swapMode()) {
       return 'Selecciona 1-3 cartas; conservan su daño y la entrante recibe la penalización.';
     }
+    if (this.collapseMode()) {
+      return 'Colapso golpea al 100 % a todas las cartas rivales; Isla se sacrifica después.';
+    }
     if (this.splitMode()) {
       return this.selectedSecondaryTarget()
         ? 'Confirma el ataque dividido: el daño se repartirá entre las dos cartas.'
@@ -467,6 +478,7 @@ export class GameBoardComponent {
     const owner = this.findOwner(state, selectedId);
     if (!owner || owner.playerId !== state.activePlayer) return null;
     if (owner.card.currentHp <= 0 || owner.card.actedThisTurn) return null;
+    if (isFrozen(owner.card, state.turnNumber)) return null;
     return owner.card;
   });
 
@@ -509,7 +521,14 @@ export class GameBoardComponent {
     return card;
   });
 
-  readonly isSplitAttacker = computed(() => Boolean(this.selectedAttacker()?.definition.splitAttack));
+  readonly isSplitAttacker = computed(
+    () =>
+      Boolean(this.selectedAttacker()?.definition.splitAttack) &&
+      !this.selectedAttacker()?.chainReady,
+  );
+  readonly isCollapseAttacker = computed(() =>
+    Boolean(this.selectedAttacker()?.definition.collapseAttack),
+  );
 
   readonly sameTypeFusionAvailable = computed(() => {
     const state = this.state();
@@ -610,6 +629,30 @@ export class GameBoardComponent {
               target: { kind: 'card', instanceId: victim.instanceId },
             });
           }
+          break;
+        }
+        case 'freezeCard': {
+          for (const victim of enemy.field) {
+            if (victim.currentHp <= 0) continue;
+            targets.push({
+              label: `Congelar a ${victim.definition.name}`,
+              target: { kind: 'card', instanceId: victim.instanceId },
+            });
+          }
+          break;
+        }
+        case 'chainAttack': {
+          targets.push({
+            label: 'Preparar Encadenación eléctrica',
+            target: { kind: 'self' },
+          });
+          break;
+        }
+        case 'teamHeal': {
+          targets.push({
+            label: `Curar ${effect.amount} a todo el equipo`,
+            target: { kind: 'self' },
+          });
           break;
         }
         case 'skipOpponentTurn': {
@@ -781,7 +824,7 @@ export class GameBoardComponent {
     }
 
     if (ownerId === state.activePlayer) {
-      if (card.currentHp <= 0) return;
+      if (card.currentHp <= 0 || isFrozen(card, state.turnNumber)) return;
       const selected = this.selectedAttacker();
       if (
         selected &&
@@ -837,6 +880,18 @@ export class GameBoardComponent {
     if (this.humanLocked()) return;
     if (!this.selectedAttacker()?.definition.splitAttack) return;
     this.splitMode.update((value) => !value);
+    this.collapseMode.set(false);
+    this.selectedTargetId.set(null);
+    this.selectedSecondaryTargetId.set(null);
+    this.hoverTargetId.set(null);
+    this.attackConfirm.set(null);
+  }
+
+  protected toggleCollapseMode(): void {
+    if (this.humanLocked()) return;
+    if (!this.selectedAttacker()?.definition.collapseAttack) return;
+    this.collapseMode.update((value) => !value);
+    this.splitMode.set(false);
     this.selectedTargetId.set(null);
     this.selectedSecondaryTargetId.set(null);
     this.hoverTargetId.set(null);
@@ -885,6 +940,7 @@ export class GameBoardComponent {
       pair.attacker.instanceId,
       pair.targets[0]!.instanceId,
       pair.targets[1]?.instanceId,
+      this.collapseMode() ? 'collapse' : undefined,
     );
     if (this.game.error()) return;
     this.clearAttackSelection();
@@ -939,6 +995,7 @@ export class GameBoardComponent {
     this.selectedTargetId.set(null);
     this.selectedSecondaryTargetId.set(null);
     this.splitMode.set(false);
+    this.collapseMode.set(false);
     this.hoverTargetId.set(null);
   }
 
@@ -1010,6 +1067,7 @@ export class GameBoardComponent {
     if (state.players[ownerId].activeUsedThisTurn) return;
     if (!card.definition.active || card.definition.active.timing !== 'active') return;
     if (card.cooldownRemaining > 0 || card.currentHp <= 0) return;
+    if (isFrozen(card, state.turnNumber)) return;
     this.picker.set({ ownerId, instanceId: card.instanceId });
   }
 

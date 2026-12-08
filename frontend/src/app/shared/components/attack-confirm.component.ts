@@ -20,7 +20,7 @@ import { themeFor } from '../../core/element-theme';
         (click)="$event.stopPropagation()"
       >
         <p class="text-center text-[10px] font-bold uppercase tracking-[0.24em] text-rose-300">
-          Confirmar ataque{{ targets().length > 1 ? ' dividido' : '' }}
+          {{ collapse() ? 'Confirmar Colapso' : 'Confirmar ataque' + (targets().length > 1 ? ' dividido' : '') }}
         </p>
 
         <div class="mt-3 grid grid-cols-[1fr_auto_1.1fr] items-center gap-2">
@@ -75,7 +75,10 @@ import { themeFor } from '../../core/element-theme';
         </div>
 
         <p class="mt-3 text-center text-[11px] leading-snug text-slate-400">
-          @if (targets().length > 1) {
+          @if (collapse()) {
+            Colapso golpea al 100 % a todas las cartas rivales. Isla se sacrificará después del
+            ataque y entrará una sustituta al 50 % de VID.
+          } @else if (targets().length > 1) {
             El daño del dado se repartirá entre las dos cartas. No habrá contraataque.
           } @else {
             El dado se lanzará automáticamente al confirmar.
@@ -95,7 +98,7 @@ import { themeFor } from '../../core/element-theme';
             class="flex-1 rounded-xl bg-rose-300 px-3 py-2.5 text-xs font-black text-slate-950 transition hover:bg-rose-200"
             (click)="confirm.emit()"
           >
-            Confirmar ataque
+            {{ collapse() ? 'Confirmar Colapso' : 'Confirmar ataque' }}
           </button>
         </div>
       </div>
@@ -105,6 +108,7 @@ import { themeFor } from '../../core/element-theme';
 export class AttackConfirmComponent {
   readonly attacker = input.required<CardInstance>();
   readonly targets = input.required<CardInstance[]>();
+  readonly collapse = input(false);
   readonly confirm = output<void>();
   readonly cancel = output<void>();
 

@@ -105,7 +105,7 @@ describe('fusión de cartas', () => {
     ['agua', 'Agua', 'Tsunami', 'tsunami'],
     ['oscuridad', 'Oscuridad', 'La Muerte', 'muerte'],
     ['luz', 'Luz', 'Arcángel', 'arcangel'],
-    ['tierra', 'Tierra', 'Bosque', 'bosque'],
+    ['tierra', 'Tierra', 'Isla', 'isla'],
   ] as const)(
     'fusiona dos cartas del mismo elemento en su Nv.2',
     (element, label, fusedName, suffix) => {
@@ -224,11 +224,14 @@ describe('ataque repartido de Magma', () => {
       0,
     );
 
+    const base = attacker.definition.damage[5];
+    const amounts = damageEvents
+      .map((event) => (event.type === 'damage' ? event.amount : 0))
+      .sort((a, b) => a - b);
+
     expect(damageEvents).toHaveLength(2);
-    expect(total).toBe(attacker.definition.damage[5]);
-    expect(damageEvents[0]?.type === 'damage' ? damageEvents[0].amount : 0).toBe(
-      Math.ceil(total / 2),
-    );
+    expect(total).toBe(Math.round(base * 1.5));
+    expect(amounts).toEqual([Math.round(base * 0.5), base]);
     expect(result.state.pendingAttack).toBeNull();
     expect(result.state.activePlayer).toBe('P2');
     expect(result.events.some((event) => event.type === 'dice' && event.purpose === 'counter')).toBe(

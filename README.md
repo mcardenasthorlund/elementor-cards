@@ -239,24 +239,38 @@ por turno**. Las defensivas se ofrecen al ser atacada.
 ### Fusión
 
 - Si el jugador activo tiene **dos cartas normales del mismo elemento
-  fusionable** (Fuego, Gravedad, Hielo, Viento, Rayo, Agua u Oscuridad), puede
-  seleccionar una y después la otra para abrir la confirmación de fusión.
+  fusionable** (Fuego, Gravedad, Hielo, Viento, Rayo, Agua, Oscuridad, Luz o
+  Tierra), puede seleccionar una y después la otra para abrir la confirmación de
+  fusión.
 - La fusión consume ambas cartas, coloca la carta fusionada en el hueco de la
   primera, roba una carta nueva para el otro hueco y **termina el turno**.
 - Resultados: **Magma**, **Galaxia**, **Permafrost**, **Tornado**, **Tormenta**,
-  **Tsunami** y **La Muerte**.
+  **Tsunami**, **La Muerte**, **Arcángel** e **Isla**.
 - Todas tienen **11 VID**, ATQ aleatorio entre 2 y 7 con más peso en los valores
-  altos, conservan la pasiva normal de la primera carta y añaden su pasiva de
+  altos, conservan la pasiva normal de la primera carta y añaden su habilidad de
   fusión.
 - Ataque dividido: al atacar con una fusionada se puede elegir **un objetivo**
   (ataque normal) o **dos objetivos**. Con dos, se tira un solo d6, el daño se
   reparte `ceil(total / 2)` y `floor(total / 2)`, cada carta aplica su reducción y
   no hay defensa ni contraataque.
-- **Galaxia** tiene una pasiva extra: recibe un **50 % menos** de daño de los
-  ataques, pero los contraataques que recibe hacen **×1,5** de daño y su dado
-  favorece los valores altos (75 % de probabilidad de 4-6).
+- **Magma**: en sus ataques divididos, un objetivo aleatorio recibe el **100 %**
+  y el otro el **50 %**.
+- **Galaxia**: recibe un **50 % menos** de daño de los ataques, pero los
+  contraataques que recibe hacen **×1,5** de daño y su dado favorece los valores
+  altos (75 % de probabilidad de 4-6).
+- **Permafrost**: congela una carta rival (CD 3); no ataca, no usa habilidades y
+  no contraataca durante su próximo turno.
+- **Tornado**: defensa CD 3 que refleja el daño del ataque a la carta atacante.
+- **Tormenta**: activa CD 3; su siguiente ataque encadena 100 % / 75 % / 50 % a
+  las tres cartas rivales.
+- **Tsunami**: CD 3; cura 3 de VID a todo el equipo y gasta el turno.
 - **La Muerte** drena **1 de VID** a cada carta rival que ataque mientras siga
   viva, después del contraataque y aunque el ataque no vaya dirigido a ella.
+- **Arcángel**: Castigo Divino (CD 4) quita el próximo turno al rival y puede
+  seguir atacando; hace +50 % a La Muerte y tiene la rivalidad de aura con ella.
+- **Isla**: conserva el ataque dividido y puede usar **Colapso** una vez: golpea
+  al 100 % a todo el rival, se sacrifica sin quitarte vida y deja una sustituta al
+  50 % de VID.
 - La animación de fusión dura más de 5 segundos: las cartas orbitan, chocan,
   una explosión cubre la pantalla y aparecen la carta fusionada y la nueva.
 
@@ -275,7 +289,7 @@ Todo el catálogo se genera en `shared/src/data/card-factory.ts`:
 | Pasiva | Siempre una, sorteada del pool |
 | Activa CD 3 | ~35 % de las cartas |
 | Prisma Arcoíris | 1 % por mazo (11 VID, ATQ 10, sin habilidad) |
-| Magma / Galaxia / Permafrost / Tornado / Tormenta / Tsunami / La Muerte | 11 VID, ATQ 2-7 ponderado a 5-7, pasiva heredada + ataque dividido |
+| Magma / Galaxia / Permafrost / Tornado / Tormenta / Tsunami / La Muerte / Arcángel / Isla | 11 VID, ATQ 2-7 ponderado a 5-7, pasiva heredada + habilidad de fusión |
 
 Los nombres de las cartas normales son exactamente su elemento: **Agua, Fuego,
 Luz, Oscuridad, Hielo, Viento, Tierra, Gravedad y Rayo**. Cada mazo garantiza al
@@ -446,6 +460,12 @@ Cobertura actual del motor:
   reemplazo y fin de turno.
 - Habilidad de Galaxia: reducción del 50 % en ataques, contraataque ×1,5 y dado sesgado.
 - Aura de La Muerte: drena 1 de VID a las cartas rivales que atacan.
+- Magma: reparto 100/50 aleatorio.
+- Permafrost: congelación, bloqueo de ataque/habilidades/contraataque y descongelación.
+- Tornado: reflejo del daño al atacante.
+- Tormenta: cadena 100/75/50.
+- Tsunami: curación de equipo y fin de turno.
+- Isla: Colapso, sacrificio sin coste de vida y sustituta al 50 %.
 - Ataque dividido: un d6, reparto `ceil/floor`, sin contraataque.
 - Tablas de daño, contraataques, bloqueos y reducción.
 - Pasivas nuevas (regeneración, robo de vida, contragolpe, furia).

@@ -71,6 +71,7 @@ export type GameAction =
       attackerInstanceId: string;
       targetInstanceId: string;
       secondTargetInstanceId?: string;
+      mode?: 'collapse';
     }
   | { type: 'fusion'; instanceIds: [string, string] }
   | { type: 'respond'; accept: boolean }

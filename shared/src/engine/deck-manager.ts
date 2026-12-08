@@ -70,6 +70,7 @@ export function clearTurnModifiers(player: PlayerState): void {
     card.atkModifier = 0;
     card.attacksReceived = 0;
     card.survivedAttack = false;
+    card.chainReady = false;
   }
 }
 

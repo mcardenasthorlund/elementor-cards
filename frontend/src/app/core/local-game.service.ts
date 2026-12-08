@@ -218,6 +218,7 @@ export class LocalGameService {
     attackerInstanceId: string,
     targetInstanceId: string,
     secondTargetInstanceId?: string,
+    mode?: 'collapse',
   ): void {
     const before = this.state();
     this.run(() =>
@@ -226,6 +227,7 @@ export class LocalGameService {
         attackerInstanceId,
         targetInstanceId,
         secondTargetInstanceId,
+        mode,
       ),
     );
     if (this.error()) return;

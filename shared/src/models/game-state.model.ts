@@ -31,6 +31,10 @@ export interface PendingAttack {
   secondTargetInstanceId?: string | null;
   /** El ataque reparte el daño entre dos objetivos. */
   split?: boolean;
+  /** El ataque encadena a tres objetivos (Tormenta). */
+  chain?: boolean;
+  /** El ataque es Colapso y sacrifica a Isla. */
+  collapse?: boolean;
   /** Daño pendiente del aura de La Muerte al atacante. */
   curseAmount?: number;
   curseSourceInstanceId?: string | null;
@@ -139,6 +143,13 @@ export type GameEvent =
       incomingInstanceIds: string[];
     }
   | { type: 'ability'; playerId: PlayerId; instanceId: string; abilityName: string }
+  | {
+      type: 'freeze';
+      playerId: PlayerId;
+      instanceId: string;
+      untilTurn: number;
+      cardName: string;
+    }
   | { type: 'reveal'; playerId: PlayerId; instanceIds: string[] }
   | {
       type: 'fusion';

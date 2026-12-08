@@ -17,6 +17,10 @@ export function isAlive(card: CardInstance): boolean {
   return card.currentHp > 0;
 }
 
+export function isFrozen(card: CardInstance, turnNumber: number): boolean {
+  return (card.frozenUntilTurn ?? 0) > turnNumber;
+}
+
 export function effectiveAtk(card: CardInstance): number {
   return Math.max(0, card.definition.atk + card.atkModifier);
 }

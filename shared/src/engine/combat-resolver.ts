@@ -13,11 +13,14 @@ import {
   effectiveCa,
   effectsOf,
   getDefenseAbility,
+  hasEffect,
   healCard,
   isAlive,
+  isFrozen,
   markAbilityUsed,
 } from './abilities';
-import { rollD6, rollWeightedD6 } from './rng';
+import { drawOne, resetCardForField } from './deck-manager';
+import { randomInt, rollD6, rollWeightedD6 } from './rng';
 import {
   appendLog,
   applyGameOverIfNeeded,
@@ -134,6 +137,7 @@ export function declareAttack(
   attackerInstanceId: string,
   targetInstanceId: string,
   secondTargetInstanceId?: string,
+  mode?: 'collapse',
 ): ActionResult {
   const state = cloneState(input);
   assert(state.phase === 'PLAY', 'La partida no está en curso.');
@@ -143,10 +147,19 @@ export function declareAttack(
   const attacker = ownerOf(state, attackerInstanceId);
   assert(attacker.playerId === state.activePlayer, 'No es el turno de esa carta.');
   assert(isAlive(attacker.card), 'La carta atacante está derrotada.');
+  assert(!isFrozen(attacker.card, state.turnNumber), 'La carta está congelada y no puede atacar.');
   assert(
     !attacker.card.actedThisTurn && state.turnNumber >= attacker.card.exhaustedUntilTurn,
     'Esa carta está agotada y todavía no puede volver a atacar.',
   );
+
+  if (mode === 'collapse') {
+    assert(attacker.card.definition.collapseAttack, 'Esta carta no puede usar Colapso.');
+    assert(!secondTargetInstanceId, 'Colapso golpea a un objetivo y al resto del equipo.');
+  }
+
+  const chain = mode !== 'collapse' && Boolean(attacker.card.chainReady);
+  if (chain) attacker.card.chainReady = false;
 
   const defenderId = opponentOf(attacker.playerId);
   const defender = state.players[defenderId];
@@ -154,7 +167,7 @@ export function declareAttack(
   assert(target && isAlive(target), 'La carta objetivo no es válida.');
 
   let secondTarget: CardInstance | null = null;
-  if (secondTargetInstanceId) {
+  if (secondTargetInstanceId && !chain && mode !== 'collapse') {
     assert(
       attacker.card.definition.splitAttack,
       'Esta carta no puede repartir el ataque entre dos objetivos.',
@@ -178,14 +191,20 @@ export function declareAttack(
     rerolled: false,
     secondTargetInstanceId: secondTarget?.instanceId ?? null,
     split: Boolean(secondTarget),
+    chain,
+    collapse: mode === 'collapse',
   };
 
   appendLog(
     state,
     'attack',
-    secondTarget
-      ? `${attacker.card.definition.name} (${attacker.player.name}) reparte su ataque entre ${target.definition.name} y ${secondTarget.definition.name}.`
-      : `${attacker.card.definition.name} (${attacker.player.name}) ataca a ${target.definition.name} (${defender.name}).`,
+    mode === 'collapse'
+      ? `${attacker.card.definition.name} desata Colapso contra ${target.definition.name} y todo el equipo rival.`
+      : chain
+        ? `${attacker.card.definition.name} prepara una cadena eléctrica contra ${target.definition.name}.`
+        : secondTarget
+          ? `${attacker.card.definition.name} (${attacker.player.name}) reparte su ataque entre ${target.definition.name} y ${secondTarget.definition.name}.`
+          : `${attacker.card.definition.name} (${attacker.player.name}) ataca a ${target.definition.name} (${defender.name}).`,
     { playerId: attacker.playerId, cardName: attacker.card.definition.name },
   );
 
@@ -243,13 +262,62 @@ export function rollAttack(input: GameState, d6?: number): ActionResult {
     { playerId: attacker.playerId, cardName: attacker.card.definition.name, value: damage },
   );
 
-  if (pending.split && pending.secondTargetInstanceId) {
-    const secondary = ownerOf(state, pending.secondTargetInstanceId);
-    applySplitDamage(state, events, attacker, target, secondary, damage);
+  if (pending.collapse) {
+    const targets = target.player.field
+      .filter((card) => isAlive(card))
+      .map((card) => ownerOf(state, card.instanceId));
+    applyAreaDamage(
+      state,
+      events,
+      attacker,
+      targets.map((owner) => ({ owner, amount: damage })),
+      false,
+    );
+    if (state.winner !== null) {
+      finishAttack(state, events);
+      return { state, events };
+    }
+    sacrificeIsla(state, events, attacker);
+    finishAttack(state, events);
     return { state, events };
   }
 
-  if (getDefenseAbility(target.card, roll)) {
+  if (pending.chain) {
+    const factors = [1, 0.75, 0.5];
+    const targets = chainTargets(target.player, target).slice(0, factors.length);
+    applyAreaDamage(
+      state,
+      events,
+      attacker,
+      targets.map((owner, index) => ({
+        owner,
+        amount: Math.round(damage * factors[index]!),
+      })),
+    );
+    return { state, events };
+  }
+
+  if (pending.split && pending.secondTargetInstanceId) {
+    const secondary = ownerOf(state, pending.secondTargetInstanceId);
+    let firstAmount = Math.ceil(damage / 2);
+    let secondAmount = Math.floor(damage / 2);
+
+    if (hasEffect(attacker.card, 'magmaSplitDamage')) {
+      const full = damage;
+      const half = Math.round(damage * 0.5);
+      const highFirst = randomInt(state, 2) === 0;
+      firstAmount = highFirst ? full : half;
+      secondAmount = highFirst ? half : full;
+    }
+
+    applyAreaDamage(state, events, attacker, [
+      { owner: target, amount: firstAmount },
+      { owner: secondary, amount: secondAmount },
+    ]);
+    return { state, events };
+  }
+
+  if (getDefenseAbility(target.card, roll) && !isFrozen(target.card, state.turnNumber)) {
     pending.stage = 'DEFENSE';
     return { state, events };
   }
@@ -264,6 +332,7 @@ export function respondDefense(input: GameState, accept: boolean): ActionResult 
   const pending = state.pendingAttack;
   assert(pending && pending.stage === 'DEFENSE', 'No hay una defensa pendiente.');
   const target = targetCard(state, pending);
+  const attacker = attackerCard(state, pending);
   const ability = getDefenseAbility(target.card, pending.roll ?? 0);
   assert(ability, 'La habilidad defensiva no está disponible.');
 
@@ -314,10 +383,61 @@ export function respondDefense(input: GameState, accept: boolean): ActionResult 
         { playerId: target.playerId, cardName: target.card.definition.name },
       );
     }
+
+    if (ability.effects.some((effect) => effect.type === 'reflectDamage')) {
+      reflectAttackDamage(state, events, target, attacker);
+      return { state, events };
+    }
   }
 
   applyDamageAndContinue(state, events);
   return { state, events };
+}
+
+/** Reflectación ventosa: el daño que iba a recibir Tornado golpea al atacante. */
+function reflectAttackDamage(
+  state: GameState,
+  events: GameEvent[],
+  target: CardOwner,
+  attacker: CardOwner,
+): void {
+  const pending = state.pendingAttack;
+  if (!pending) return;
+
+  const reduction = effectsOf(target.card, 'damageReduction').reduce(
+    (sum, effect) => sum + (effect.type === 'damageReduction' ? effect.amount : 0),
+    0,
+  );
+  let effective = Math.max(0, pending.damage - pending.blocked - reduction);
+  const attackFactor = incomingAttackFactor(target.card);
+  if (attackFactor !== 1) {
+    effective = Math.max(0, Math.round(effective * attackFactor));
+  }
+
+  attacker.card.currentHp -= effective;
+  events.push({
+    type: 'damage',
+    target: 'card',
+    playerId: attacker.playerId,
+    instanceId: attacker.card.instanceId,
+    amount: effective,
+    blocked: 0,
+  });
+  appendLog(
+    state,
+    'ability',
+    `${target.card.definition.name} refleja ${effective} de daño a ${attacker.card.definition.name}.`,
+    { playerId: target.playerId, cardName: target.card.definition.name, value: effective },
+  );
+
+  if (attacker.card.currentHp <= 0) {
+    handleCardDeath(state, events, attacker.playerId, attacker.card);
+    if (state.phase === 'GAME_OVER') {
+      finishAttack(state, events);
+      return;
+    }
+  }
+  finishAttack(state, events);
 }
 
 export function resolveReroll(input: GameState, d6?: number): ActionResult {
@@ -438,25 +558,23 @@ export function rollCounter(input: GameState, d6?: number): ActionResult {
   return { state, events };
 }
 
+interface AreaEntry {
+  owner: CardOwner;
+  amount: number;
+}
+
 /**
- * Ataque repartido: el daño total se divide lo más parejo posible entre dos
- * cartas. No hay defensa ni contraataque; cada carta aplica su reducción.
+ * Aplica daño a varios objetivos (ataque dividido, cadena o Colapso).
+ * Cada objetivo aplica su reducción y su factor de daño recibido.
  */
-function applySplitDamage(
+function applyAreaDamage(
   state: GameState,
   events: GameEvent[],
   attacker: CardOwner,
-  primary: CardOwner,
-  secondary: CardOwner,
-  total: number,
+  entries: AreaEntry[],
+  finishAfter = true,
 ): void {
-  const firstAmount = Math.ceil(total / 2);
-  const secondAmount = Math.floor(total / 2);
-
-  for (const { owner, amount } of [
-    { owner: primary, amount: firstAmount },
-    { owner: secondary, amount: secondAmount },
-  ]) {
+  for (const { owner, amount } of entries) {
     if (!isAlive(owner.card)) continue;
 
     const reduction = effectsOf(owner.card, 'damageReduction').reduce(
@@ -484,7 +602,7 @@ function applySplitDamage(
     appendLog(
       state,
       'damage',
-      `${attacker.card.definition.name} reparte ${effective} de daño a ${owner.card.definition.name}` +
+      `${attacker.card.definition.name} golpea a ${owner.card.definition.name} con ${effective} de daño` +
         (reduction > 0 ? ` (${reduction} reducido).` : '.'),
       { playerId: owner.playerId, cardName: owner.card.definition.name, value: effective },
     );
@@ -518,7 +636,64 @@ function applySplitDamage(
     }
   }
 
-  finishAttack(state, events);
+  if (finishAfter) finishAttack(state, events);
+}
+
+/** Orden de la cadena: objetivo elegido, siguiente aliado vivo y el restante. */
+function chainTargets(defender: PlayerState, primary: CardOwner): CardOwner[] {
+  const field = defender.field;
+  const start = field.findIndex((card) => card.instanceId === primary.card.instanceId);
+  const ordered: CardOwner[] = [primary];
+  for (let offset = 1; offset < field.length && ordered.length < 3; offset += 1) {
+    const card = field[(start + offset) % field.length];
+    if (!card || !isAlive(card) || card.instanceId === primary.card.instanceId) continue;
+    ordered.push({ playerId: defender.id, player: defender, card });
+  }
+  return ordered;
+}
+
+/** Colapso: Isla se retira sin coste de vida y deja una sustituta al 50 %. */
+function sacrificeIsla(state: GameState, events: GameEvent[], attacker: CardOwner): void {
+  const player = attacker.player;
+  const index = player.field.findIndex(
+    (card) => card.instanceId === attacker.card.instanceId,
+  );
+  if (index < 0) return;
+
+  player.field.splice(index, 1);
+  const replacement = drawOne(player);
+  const death = {
+    type: 'death' as const,
+    playerId: attacker.playerId,
+    instanceId: attacker.card.instanceId,
+    cardName: attacker.card.definition.name,
+    replacementInstanceId: replacement?.instanceId,
+  };
+
+  if (replacement) {
+    resetCardForField(replacement, state.turnNumber);
+    replacement.currentHp = Math.max(1, Math.ceil(replacement.maxHp * 0.5));
+    player.field.splice(index, 0, replacement);
+    events.push(death);
+    events.push({
+      type: 'replace',
+      playerId: attacker.playerId,
+      instanceId: replacement.instanceId,
+      cardName: replacement.definition.name,
+    });
+    appendLog(
+      state,
+      'system',
+      `${attacker.card.definition.name} se sacrifica sin coste de vida. Entra ${replacement.definition.name} al 50 % de VID.`,
+      { playerId: attacker.playerId, cardName: replacement.definition.name },
+    );
+  } else {
+    events.push(death);
+    appendLog(state, 'system', `${attacker.card.definition.name} se sacrifica sin coste de vida.`, {
+      playerId: attacker.playerId,
+      cardName: attacker.card.definition.name,
+    });
+  }
 }
 
 function applyDamageAndContinue(state: GameState, events: GameEvent[]): void {
@@ -581,6 +756,11 @@ function applyDamageAndContinue(state: GameState, events: GameEvent[]): void {
   if (target.card.currentHp <= 0) {
     handleCardDeath(state, events, target.playerId, target.card);
     if (state.phase === 'GAME_OVER') return;
+    finishAttack(state, events);
+    return;
+  }
+
+  if (isFrozen(target.card, state.turnNumber)) {
     finishAttack(state, events);
     return;
   }

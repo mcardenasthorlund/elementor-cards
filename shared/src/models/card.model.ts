@@ -60,7 +60,13 @@ export type AbilityEffect =
   | { type: 'counterRollBias'; weights: number[] }
   | { type: 'punishRivalAttackers'; amount: number }
   /** Habilidad de Arcángel: el rival pierde su próximo turno. */
-  | { type: 'skipOpponentTurn' };
+  | { type: 'skipOpponentTurn' }
+  /** Habilidades fijas de las fusiones. */
+  | { type: 'magmaSplitDamage' }
+  | { type: 'freezeCard'; durationTurns: number }
+  | { type: 'reflectDamage' }
+  | { type: 'chainAttack' }
+  | { type: 'teamHeal'; amount: number };
 
 export interface CardAbility {
   name: string;
@@ -69,6 +75,8 @@ export interface CardAbility {
   /** 0 = pasiva / sin enfriamiento. 3 o 4 = cooldown de esa cantidad. */
   cooldown: 0 | 3 | 4;
   effects: AbilityEffect[];
+  /** La habilidad consume el turno al activarse (Regeneración acuática). */
+  endsTurn?: boolean;
 }
 
 export interface CardDefinition {
@@ -95,6 +103,8 @@ export interface CardDefinition {
   fusionPassive?: CardAbility | null;
   /** Puede repartir el daño de un ataque entre dos cartas. */
   splitAttack?: boolean;
+  /** Puede ejecutar el ataque Colapso (Isla). */
+  collapseAttack?: boolean;
 }
 
 /**
@@ -126,4 +136,8 @@ export interface CardInstance {
   survivedAttack: boolean;
   /** Boca abajo durante la preparación. */
   revealed: boolean;
+  /** Turno hasta el que la carta está congelada. */
+  frozenUntilTurn?: number;
+  /** La próxima encadenación eléctrica está lista. */
+  chainReady?: boolean;
 }

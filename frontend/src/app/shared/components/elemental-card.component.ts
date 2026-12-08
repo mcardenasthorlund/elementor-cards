@@ -73,6 +73,11 @@ export type CardSelectionState =
                   Nv.2
                 </span>
               }
+              @if (card().chainReady) {
+                <span class="shrink-0 rounded bg-amber-400/20 px-1 py-0.5 text-[7px] font-black text-amber-200">
+                  Cadena
+                </span>
+              }
             </div>
             <button
               type="button"
@@ -229,6 +234,20 @@ export type CardSelectionState =
           @if (hpFx(); as fx) {
             <div class="hp-penalty">-{{ fx.amount }}</div>
           }
+
+          @if (isFrozen()) {
+            <div class="freeze-overlay" aria-hidden="true">
+              @for (spike of freezeSpikes; track spike) {
+                <span
+                  class="freeze-spike"
+                  [style.left.%]="spike * 17 - 4"
+                  [style.height.%]="62 + ((spike * 13) % 34)"
+                  [style.animation-delay.ms]="spike * 35"
+                ></span>
+              }
+              <span class="freeze-badge">Congelada</span>
+            </div>
+          }
         </div>
       }
     </div>
@@ -246,6 +265,7 @@ export class ElementalCardComponent {
   readonly selection = input<CardSelectionState | null>(null);
   readonly hpFx = input<HpFx | null>(null);
   readonly spawn = input(false);
+  readonly currentTurn = input(0);
 
   readonly cardClick = output<CardInstance>();
   readonly inspect = output<CardInstance>();
@@ -259,6 +279,10 @@ export class ElementalCardComponent {
   readonly definition = computed(() => this.card().definition);
   readonly theme = computed(() => themeFor(this.definition().element));
   readonly isDead = computed(() => this.card().currentHp <= 0);
+  readonly isFrozen = computed(
+    () => (this.card().frozenUntilTurn ?? 0) > this.currentTurn(),
+  );
+  protected readonly freezeSpikes = [0, 1, 2, 3, 4, 5];
   readonly atk = computed(() => Math.max(0, this.definition().atk + this.card().atkModifier));
   readonly ca = computed(() => Math.max(0, Math.ceil(this.atk() / 2)));
 

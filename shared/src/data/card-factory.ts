@@ -268,7 +268,7 @@ export const FUSED_LIGHTNING_NAME = 'Tormenta';
 export const FUSED_WATER_NAME = 'Tsunami';
 export const FUSED_DEATH_NAME = 'La Muerte';
 export const FUSED_LIGHT_NAME = 'Arcángel';
-export const FUSED_EARTH_NAME = 'Bosque';
+export const FUSED_EARTH_NAME = 'Isla';
 
 export type FusionElement =
   | 'fuego'
@@ -306,7 +306,7 @@ const FUSED_SUFFIX: Record<FusionElement, string> = {
   agua: 'tsunami',
   oscuridad: 'muerte',
   luz: 'arcangel',
-  tierra: 'bosque',
+  tierra: 'isla',
 };
 
 const FUSED_PASSIVE_NAME: Record<FusionElement, string> = {
@@ -318,7 +318,7 @@ const FUSED_PASSIVE_NAME: Record<FusionElement, string> = {
   agua: 'Fusión acuática',
   oscuridad: 'Aura de muerte',
   luz: 'Fusión radiante',
-  tierra: 'Fusión boscosa',
+  tierra: 'Colapso',
 };
 
 export function isFusionBase(card: CardInstance): boolean {
@@ -362,57 +362,71 @@ export function rollFusedAtk(state: GameState): number {
   return 7;
 }
 
-/**
- * Carta resultante de fusionar dos cartas del mismo elemento (Fuego, Gravedad,
- * Hielo, Viento, Rayo, Agua, Oscuridad o Luz): 11 de VID, pasiva normal heredada
- * y una pasiva especial que permite repartir el ataque entre dos cartas rivales.
- */
-export function createFusedCard(
-  state: GameState,
-  playerId: PlayerId,
-  slot: number,
-  element: FusionElement,
-  inheritedPassive: CardAbility | null,
-): CardInstance {
-  const atk = rollFusedAtk(state);
-  const name = fusedCardName(element);
-  const fusionActive: CardAbility | null =
-    element === 'luz'
-      ? {
-          name: 'Castigo Divino',
-          text: 'CD 4: quita el próximo turno al rival.',
-          timing: 'active',
-          cooldown: 4,
-          effects: [{ type: 'skipOpponentTurn' }],
-        }
-      : null;
-  const definition = buildDefinition(
-    playerId,
-    slot,
-    element,
-    name,
-    11,
-    atk,
-    5,
-    inheritedPassive,
-    fusionActive,
-  );
-  const card = createInstance(playerId, slot, definition);
-  const suffix = FUSED_SUFFIX[element];
-  // Id propio para no chocar con la carta que ocupaba el hueco.
-  card.instanceId = `${playerId}-${slot}-${suffix}`;
-  card.definition.id = `${playerId}-${slot}-${suffix}`;
-  card.definition.tier = 2;
-  card.definition.splitAttack = true;
+function createFusionActive(element: FusionElement): CardAbility | null {
+  switch (element) {
+    case 'luz':
+      return {
+        name: 'Castigo Divino',
+        text: 'CD 4: quita el próximo turno al rival.',
+        timing: 'active',
+        cooldown: 4,
+        effects: [{ type: 'skipOpponentTurn' }],
+      };
+    case 'hielo':
+      return {
+        name: 'Congelación ártica',
+        text: 'CD 3: congela una carta rival durante su próximo turno.',
+        timing: 'active',
+        cooldown: 3,
+        effects: [{ type: 'freezeCard', durationTurns: 1 }],
+      };
+    case 'viento':
+      return {
+        name: 'Reflectación ventosa',
+        text: 'CD 3 (defensa): refleja el daño del ataque a la carta atacante.',
+        timing: 'onDefend',
+        cooldown: 3,
+        effects: [{ type: 'reflectDamage' }],
+      };
+    case 'rayo':
+      return {
+        name: 'Encadenación eléctrica',
+        text: 'CD 3: el próximo ataque de Tormenta encadena 100 % / 75 % / 50 % a tres cartas.',
+        timing: 'active',
+        cooldown: 3,
+        effects: [{ type: 'chainAttack' }],
+      };
+    case 'agua':
+      return {
+        name: 'Regeneración acuática',
+        text: 'CD 3: cura 3 de VID a todo el equipo y gasta el turno.',
+        timing: 'active',
+        cooldown: 3,
+        endsTurn: true,
+        effects: [{ type: 'teamHeal', amount: 3 }],
+      };
+    default:
+      return null;
+  }
+}
+
+function createFusionPassive(element: FusionElement): CardAbility {
   const gravity = element === 'gravedad';
   const death = element === 'oscuridad';
-  card.definition.fusionPassive = {
+  const magma = element === 'fuego';
+  const island = element === 'tierra';
+
+  return {
     name: FUSED_PASSIVE_NAME[element],
     text: gravity
       ? 'Recibe un 50 % menos de daño de los ataques, pero los contraataques que recibe hacen un 50 % más de daño y su dado favorece los valores altos. Además, al atacar puede repartir el daño entre dos cartas rivales.'
       : death
         ? 'Mientras La Muerte esté viva, cada carta rival que ataque recibe 1 de daño después del contraataque. Además, al atacar puede repartir el daño entre dos cartas rivales.'
-        : 'Al atacar puede repartir el daño entre dos cartas rivales.',
+        : magma
+          ? 'Aniquilación ígnea: en cada ataque dividido, un objetivo recibe el 100 % del daño y el otro el 50 %, elegido al azar.'
+          : island
+            ? 'Ataque dividido común. Además puede usar Colapso una vez: golpea al 100 % a todas las cartas rivales, se sacrifica sin quitarte vida y deja una sustituta al 50 % de VID.'
+            : 'Al atacar puede repartir el daño entre dos cartas rivales.',
     timing: 'passive',
     cooldown: 0,
     effects: gravity
@@ -423,8 +437,46 @@ export function createFusedCard(
         ]
       : death
         ? [{ type: 'punishRivalAttackers', amount: 1 }]
-        : [],
+        : magma
+          ? [{ type: 'magmaSplitDamage' }]
+          : [],
   };
+}
+
+/**
+ * Carta resultante de fusionar dos cartas del mismo elemento (Fuego, Gravedad,
+ * Hielo, Viento, Rayo, Agua, Oscuridad, Luz o Tierra): 11 de VID, pasiva normal
+ * heredada y su habilidad fija de fusión.
+ */
+export function createFusedCard(
+  state: GameState,
+  playerId: PlayerId,
+  slot: number,
+  element: FusionElement,
+  inheritedPassive: CardAbility | null,
+): CardInstance {
+  const atk = rollFusedAtk(state);
+  const name = fusedCardName(element);
+  const definition = buildDefinition(
+    playerId,
+    slot,
+    element,
+    name,
+    11,
+    atk,
+    5,
+    inheritedPassive,
+    createFusionActive(element),
+  );
+  const card = createInstance(playerId, slot, definition);
+  const suffix = FUSED_SUFFIX[element];
+  // Id propio para no chocar con la carta que ocupaba el hueco.
+  card.instanceId = `${playerId}-${slot}-${suffix}`;
+  card.definition.id = `${playerId}-${slot}-${suffix}`;
+  card.definition.tier = 2;
+  card.definition.splitAttack = true;
+  card.definition.collapseAttack = element === 'tierra';
+  card.definition.fusionPassive = createFusionPassive(element);
   return card;
 }
 

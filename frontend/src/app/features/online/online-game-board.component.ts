@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, PlayerId } from '@shared/models/game-state.model';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
-import { ELEMENT_LABELS, isFusionBase, type StickerId } from '@shared/index';
+import { ELEMENT_LABELS, isFrozen, isFusionBase, type StickerId } from '@shared/index';
 import type { PlayerView } from '@shared/online/view';
 import { OnlineGameService } from '../../core/online-game.service';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
@@ -100,6 +100,7 @@ export class OnlineGameBoardComponent {
   readonly selectedTargetId = signal<string | null>(null);
   readonly selectedSecondaryTargetId = signal<string | null>(null);
   readonly splitMode = signal(false);
+  readonly collapseMode = signal(false);
   readonly hoverTargetId = signal<string | null>(null);
   readonly selectedSwap = signal<ReadonlySet<string>>(new Set<string>());
   readonly swapMode = signal(false);
@@ -174,6 +175,12 @@ export class OnlineGameBoardComponent {
       }
     }
     if (this.swapMode()) return `Cambio de cartas · ${this.selectedSwap().size}/3`;
+    if (this.selectedAttacker()?.chainReady) {
+      return 'Encadenación lista · ataca a 3';
+    }
+    if (this.collapseMode()) {
+      return 'Colapso · sacrifica a Isla';
+    }
     if (this.splitMode()) {
       const count = (this.selectedTarget() ? 1 : 0) + (this.selectedSecondaryTarget() ? 1 : 0);
       return `Ataque dividido · ${count}/2`;
@@ -221,6 +228,9 @@ export class OnlineGameBoardComponent {
     }
     if (this.swapMode()) {
       return 'Selecciona 1-3 cartas; conservan su daño y la entrante recibe la penalización.';
+    }
+    if (this.collapseMode()) {
+      return 'Colapso golpea al 100 % a todas las cartas rivales; Isla se sacrifica después.';
     }
     if (this.splitMode()) {
       return this.selectedSecondaryTarget()
@@ -284,6 +294,7 @@ export class OnlineGameBoardComponent {
     if (view.activePlayer !== view.viewerId) return null;
     const card = me.field.find((candidate) => candidate.instanceId === selectedId);
     if (!card || card.currentHp <= 0 || card.actedThisTurn) return null;
+    if (isFrozen(card, view.turnNumber)) return null;
     return card;
   });
 
@@ -321,7 +332,14 @@ export class OnlineGameBoardComponent {
     return target;
   });
 
-  readonly isSplitAttacker = computed(() => Boolean(this.selectedAttacker()?.definition.splitAttack));
+  readonly isSplitAttacker = computed(
+    () =>
+      Boolean(this.selectedAttacker()?.definition.splitAttack) &&
+      !this.selectedAttacker()?.chainReady,
+  );
+  readonly isCollapseAttacker = computed(() =>
+    Boolean(this.selectedAttacker()?.definition.collapseAttack),
+  );
 
   readonly sameTypeFusionAvailable = computed(() => {
     const attacker = this.selectedAttacker();
@@ -494,6 +512,30 @@ export class OnlineGameBoardComponent {
           }
           break;
         }
+        case 'freezeCard': {
+          for (const victim of rival.field) {
+            if (victim.currentHp <= 0) continue;
+            targets.push({
+              label: `Congelar a ${victim.definition.name}`,
+              target: { kind: 'card', instanceId: victim.instanceId },
+            });
+          }
+          break;
+        }
+        case 'chainAttack': {
+          targets.push({
+            label: 'Preparar Encadenación eléctrica',
+            target: { kind: 'self' },
+          });
+          break;
+        }
+        case 'teamHeal': {
+          targets.push({
+            label: `Curar ${effect.amount} a todo el equipo`,
+            target: { kind: 'self' },
+          });
+          break;
+        }
         case 'skipOpponentTurn': {
           targets.push({
             label: 'Quitar el próximo turno al rival',
@@ -655,7 +697,7 @@ export class OnlineGameBoardComponent {
 
     if (ownerId === view.viewerId) {
       if (!this.isMyTurn()) return;
-      if (card.currentHp <= 0) return;
+      if (card.currentHp <= 0 || isFrozen(card, view.turnNumber)) return;
       const selected = this.selectedAttacker();
       if (
         selected &&
@@ -712,6 +754,18 @@ export class OnlineGameBoardComponent {
   protected toggleSplitMode(): void {
     if (!this.selectedAttacker()?.definition.splitAttack) return;
     this.splitMode.update((value) => !value);
+    this.collapseMode.set(false);
+    this.selectedTargetId.set(null);
+    this.selectedSecondaryTargetId.set(null);
+    this.hoverTargetId.set(null);
+    this.attackConfirm.set(null);
+    this.sendMyIntent();
+  }
+
+  protected toggleCollapseMode(): void {
+    if (!this.selectedAttacker()?.definition.collapseAttack) return;
+    this.collapseMode.update((value) => !value);
+    this.splitMode.set(false);
     this.selectedTargetId.set(null);
     this.selectedSecondaryTargetId.set(null);
     this.hoverTargetId.set(null);
@@ -758,6 +812,7 @@ export class OnlineGameBoardComponent {
       pair.attacker.instanceId,
       pair.targets[0]!.instanceId,
       pair.targets[1]?.instanceId,
+      this.collapseMode() ? 'collapse' : undefined,
     );
     this.clearAttackSelection();
   }
@@ -811,6 +866,7 @@ export class OnlineGameBoardComponent {
     this.selectedTargetId.set(null);
     this.selectedSecondaryTargetId.set(null);
     this.splitMode.set(false);
+    this.collapseMode.set(false);
     this.hoverTargetId.set(null);
   }
 
@@ -905,6 +961,7 @@ export class OnlineGameBoardComponent {
     if (me.activeUsedThisTurn) return;
     if (!card.definition.active || card.definition.active.timing !== 'active') return;
     if (card.cooldownRemaining > 0 || card.currentHp <= 0) return;
+    if (isFrozen(card, view.turnNumber)) return;
     this.picker.set({ instanceId: card.instanceId });
   }
 

@@ -262,12 +262,14 @@ export class OnlineGameService {
     attackerInstanceId: string,
     targetInstanceId: string,
     secondTargetInstanceId?: string,
+    mode?: 'collapse',
   ): void {
     this.action({
       type: 'attack',
       attackerInstanceId,
       targetInstanceId,
       ...(secondTargetInstanceId ? { secondTargetInstanceId } : {}),
+      ...(mode ? { mode } : {}),
     });
   }
 

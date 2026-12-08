@@ -41,7 +41,7 @@ describe('FusionConfirmComponent', () => {
     );
   });
 
-  it('muestra Bosque al fusionar dos cartas de tierra', () => {
+  it('muestra Isla al fusionar dos cartas de tierra', () => {
     const { first, second } = pair('tierra');
     const fixture = TestBed.createComponent(FusionConfirmComponent);
     fixture.componentRef.setInput('first', first);
@@ -49,7 +49,7 @@ describe('FusionConfirmComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Bosque');
+    expect(text).toContain('Isla');
     expect(text).not.toContain('Magma');
     const images = Array.from(
       fixture.nativeElement.querySelectorAll('img'),

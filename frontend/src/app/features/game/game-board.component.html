@@ -94,6 +94,7 @@
           [targetId]="botMode() ? (botTargetIdsOnP2()[0] ?? null) : (selectedTarget()?.instanceId ?? null)"
           [secondaryTargetId]="botMode() ? (botTargetIdsOnP2()[1] ?? null) : (selectedSecondaryTarget()?.instanceId ?? null)"
           [selectionOwner]="botMode() ? 'rival' : 'self'"
+          [currentTurn]="s.turnNumber"
           [hpFx]="hpFx()"
           [hiddenIds]="hiddenIds()"
           [spawnIds]="spawnIds()"
@@ -177,6 +178,14 @@
                       <span class="sm:hidden">{{ splitMode() ? 'Normal' : 'Dividir' }}</span>
                     </button>
                   }
+                  @if (isCollapseAttacker()) {
+                    <button type="button" class="bar-action bar-action--amber" (click)="toggleCollapseMode()">
+                      <span class="hidden sm:inline">
+                        {{ collapseMode() ? 'Cancelar Colapso' : 'Colapso' }}
+                      </span>
+                      <span class="sm:hidden">{{ collapseMode() ? 'No' : 'Colapso' }}</span>
+                    </button>
+                  }
                   @if (selectedTarget()) {
                     <button
                       type="button"
@@ -215,6 +224,7 @@
           [targetId]="botMode() ? (botTargetIdsOnP1()[0] ?? null) : (selectedTarget()?.instanceId ?? null)"
           [secondaryTargetId]="botMode() ? (botTargetIdsOnP1()[1] ?? null) : null"
           [selectionOwner]="botMode() && botTargetIdsOnP1().length > 0 ? 'rival' : 'self'"
+          [currentTurn]="s.turnNumber"
           [hpFx]="hpFx()"
           [hiddenIds]="hiddenIds()"
           [spawnIds]="spawnIds()"
@@ -357,6 +367,7 @@
   <app-attack-confirm
     [attacker]="pair.attacker"
     [targets]="pair.targets"
+    [collapse]="collapseMode()"
     (confirm)="onConfirmAttack()"
     (cancel)="closeAttackConfirm()"
   />

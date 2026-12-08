@@ -84,6 +84,7 @@ const actionSchema = z.discriminatedUnion('type', [
     attackerInstanceId: z.string().min(1),
     targetInstanceId: z.string().min(1),
     secondTargetInstanceId: z.string().min(1).optional(),
+    mode: z.enum(['collapse']).optional(),
   }),
   z.object({
     type: z.literal('fusion'),
