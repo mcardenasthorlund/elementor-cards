@@ -1,6 +1,10 @@
 import { Component, HostListener, computed, input, output } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
-import { fusedCardName, type FusionElement } from '@shared/index';
+import {
+  fusedCardName,
+  isFusionElement,
+  type FusionElement,
+} from '@shared/index';
 import { cardArtFor, fusedCardArt } from '../../core/card-art';
 import { themeFor } from '../../core/element-theme';
 import { fusionPalette } from '../../core/fusion-palette';
@@ -115,18 +119,7 @@ export class FusionConfirmComponent {
   protected readonly cards = computed(() => [this.first(), this.second()]);
   protected readonly element = computed<FusionElement>(() => {
     const element = this.first().definition.element;
-    if (
-      element === 'gravedad' ||
-      element === 'hielo' ||
-      element === 'viento' ||
-      element === 'rayo' ||
-      element === 'agua' ||
-      element === 'oscuridad' ||
-      element === 'luz'
-    ) {
-      return element;
-    }
-    return 'fuego';
+    return isFusionElement(element) ? element : 'fuego';
   });
   protected readonly resultName = computed(() => fusedCardName(this.element()));
   protected readonly resultArt = computed(() => fusedCardArt(this.element()));

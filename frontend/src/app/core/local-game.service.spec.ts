@@ -287,6 +287,10 @@ describe('LocalGameService: modo bot', () => {
     state.activePlayer = 'P2';
     state.turnNumber = 1;
     state.pendingAttack = null;
+    // Sin defensas manuales de P1 para que el turno del bot no espere input humano.
+    for (const card of state.players.P1.field) {
+      card.definition.active = null;
+    }
     for (const card of state.players.P2.field) {
       card.actedThisTurn = false;
       card.exhaustedUntilTurn = 0;

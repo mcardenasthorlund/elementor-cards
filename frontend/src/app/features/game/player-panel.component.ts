@@ -1,6 +1,18 @@
-import { Component, computed, input, output } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import type { GamePhase, PlayerId } from '@shared/models/game-state.model';
+import { computeCardSize } from '../../core/card-fit';
 import type { HpFx } from '../../core/animation';
 import {
   ElementalCardComponent,
@@ -25,12 +37,12 @@ export interface PlayerPanelData {
   imports: [ElementalCardComponent],
   template: `
     <section
-      class="glass rounded-2xl px-3 py-2.5 transition"
+      class="glass flex h-full min-h-0 flex-col rounded-2xl px-3 py-2.5 transition"
       [class.ring-1]="isCurrent() && phase() === 'PLAY'"
       [class.ring-cyan-300]="isCurrent() && phase() === 'PLAY'"
       [attr.data-player-panel]="player().id"
     >
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex shrink-0 items-center justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2">
           <div
             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[11px] font-black"
@@ -69,7 +81,7 @@ export interface PlayerPanelData {
         </div>
       </div>
 
-      <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+      <div class="mt-1.5 h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-slate-800">
         <div
           class="h-full rounded-full transition-all duration-500"
           [style.width.%]="hpPercent()"
@@ -77,7 +89,10 @@ export interface PlayerPanelData {
         ></div>
       </div>
 
-      <div class="field-row mt-2 flex flex-wrap justify-center gap-1.5 sm:gap-2">
+      <div
+        #fieldRow
+        class="field-row mt-2 flex min-h-0 flex-1 flex-nowrap items-center justify-center gap-2"
+      >
         @for (card of player().field; track card.instanceId) {
           <div
             class="flip-in"
@@ -99,7 +114,7 @@ export interface PlayerPanelData {
           </div>
         } @empty {
           <div
-            class="flex h-[168px] w-full items-center justify-center rounded-2xl border border-dashed border-white/10 text-[11px] text-slate-600 sm:h-[202px]"
+            class="flex h-full min-h-[80px] w-full items-center justify-center rounded-2xl border border-dashed border-white/10 text-[11px] text-slate-600"
           >
             Sin cartas en el campo
           </div>
@@ -107,7 +122,7 @@ export interface PlayerPanelData {
       </div>
 
       @if (showAbilities() && phase() === 'PLAY' && !pending() && activeCards().length > 0) {
-        <div class="mt-1.5 flex flex-wrap justify-center gap-1.5">
+        <div class="mt-1.5 flex shrink-0 flex-wrap justify-center gap-1.5">
           @for (card of activeCards(); track card.instanceId) {
             <button
               type="button"
@@ -174,6 +189,58 @@ export class PlayerPanelComponent {
         card.definition.active?.timing === 'active',
     );
   });
+
+  private readonly fieldRow = viewChild<ElementRef<HTMLElement>>('fieldRow');
+  private readonly destroyRef = inject(DestroyRef);
+  private observer: ResizeObserver | null = null;
+  private fitFrame: number | null = null;
+
+  constructor() {
+    afterNextRender(() => {
+      const element = this.fieldRow()?.nativeElement;
+      if (!element || typeof ResizeObserver === 'undefined') return;
+      this.observer = new ResizeObserver(() => this.scheduleFit());
+      this.observer.observe(element);
+      this.destroyRef.onDestroy(() => {
+        this.observer?.disconnect();
+        this.observer = null;
+        if (this.fitFrame !== null) cancelAnimationFrame(this.fitFrame);
+      });
+      this.scheduleFit();
+    });
+
+    effect(() => {
+      // Recalcula cuando entra o sale una carta.
+      this.player().field.length;
+      this.scheduleFit();
+    });
+  }
+
+  private scheduleFit(): void {
+    if (typeof requestAnimationFrame === 'undefined') return;
+    if (this.fitFrame !== null) return;
+    this.fitFrame = requestAnimationFrame(() => {
+      this.fitFrame = null;
+      this.fitCards();
+    });
+  }
+
+  private fitCards(): void {
+    const element = this.fieldRow()?.nativeElement;
+    if (!element) return;
+    const count = this.player().field.length;
+    if (count === 0) {
+      element.style.removeProperty('--card-width');
+      element.style.removeProperty('--card-height');
+      return;
+    }
+
+    const rect = element.getBoundingClientRect();
+    const gap = Number.parseFloat(getComputedStyle(element).columnGap || '8') || 8;
+    const size = computeCardSize(rect.width, rect.height, count, gap);
+    element.style.setProperty('--card-width', `${size.width}px`);
+    element.style.setProperty('--card-height', `${size.height}px`);
+  }
 
   isSelectable(card: CardInstance): boolean {
     if (this.pending() || this.phase() !== 'PLAY') return false;

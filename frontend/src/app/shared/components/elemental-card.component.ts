@@ -252,7 +252,7 @@ export class ElementalCardComponent {
 
   readonly sizeClass = computed(() =>
     this.compact()
-      ? 'w-[96px] h-[168px] sm:w-[124px] sm:h-[202px]'
+      ? 'card-size-compact'
       : 'w-[150px] h-[236px] sm:w-[176px] sm:h-[272px]',
   );
 

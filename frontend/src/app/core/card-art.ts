@@ -25,6 +25,7 @@ const FUSED_ART: Partial<Record<Element, string>> = {
   agua: 'assets/cards/agua-nivel2.png',
   oscuridad: 'assets/cards/oscuridad-nivel2.png',
   luz: 'assets/cards/luz-nivel2.png',
+  tierra: 'assets/cards/tierra-nivel2.png',
 };
 
 const DEFAULT_ART = ELEMENT_ART.fuego ?? 'assets/cards/fuego.png';

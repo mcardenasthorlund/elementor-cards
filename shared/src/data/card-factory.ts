@@ -268,6 +268,7 @@ export const FUSED_LIGHTNING_NAME = 'Tormenta';
 export const FUSED_WATER_NAME = 'Tsunami';
 export const FUSED_DEATH_NAME = 'La Muerte';
 export const FUSED_LIGHT_NAME = 'Arcángel';
+export const FUSED_EARTH_NAME = 'Bosque';
 
 export type FusionElement =
   | 'fuego'
@@ -277,7 +278,8 @@ export type FusionElement =
   | 'rayo'
   | 'agua'
   | 'oscuridad'
-  | 'luz';
+  | 'luz'
+  | 'tierra';
 
 const FUSION_ELEMENTS: readonly Element[] = [
   'fuego',
@@ -288,7 +290,12 @@ const FUSION_ELEMENTS: readonly Element[] = [
   'agua',
   'oscuridad',
   'luz',
+  'tierra',
 ];
+
+export function isFusionElement(element: Element): element is FusionElement {
+  return FUSION_ELEMENTS.includes(element);
+}
 
 const FUSED_SUFFIX: Record<FusionElement, string> = {
   fuego: 'magma',
@@ -299,6 +306,7 @@ const FUSED_SUFFIX: Record<FusionElement, string> = {
   agua: 'tsunami',
   oscuridad: 'muerte',
   luz: 'arcangel',
+  tierra: 'bosque',
 };
 
 const FUSED_PASSIVE_NAME: Record<FusionElement, string> = {
@@ -310,6 +318,7 @@ const FUSED_PASSIVE_NAME: Record<FusionElement, string> = {
   agua: 'Fusión acuática',
   oscuridad: 'Aura de muerte',
   luz: 'Fusión radiante',
+  tierra: 'Fusión boscosa',
 };
 
 export function isFusionBase(card: CardInstance): boolean {
@@ -335,6 +344,8 @@ export function fusedCardName(element: FusionElement): string {
       return FUSED_DEATH_NAME;
     case 'luz':
       return FUSED_LIGHT_NAME;
+    case 'tierra':
+      return FUSED_EARTH_NAME;
     default:
       return FUSED_FIRE_NAME;
   }

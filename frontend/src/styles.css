@@ -68,6 +68,99 @@ button {
   }
 }
 
+/* ---------- Partida a pantalla completa ---------- */
+
+.game-shell {
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+.game-shell > header {
+  flex: 0 0 auto;
+}
+
+.game-board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.game-board > app-player-panel {
+  display: block;
+  min-height: 0;
+  height: 100%;
+}
+
+@media (max-height: 720px) {
+  .game-shell {
+    padding-top: 8px;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom));
+  }
+
+  .game-shell > header {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .game-shell > header > div:nth-child(2) {
+    display: none;
+  }
+
+  .game-board {
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .game-board > app-player-panel > section {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 900px) {
+  .game-shell {
+    padding: 10px 14px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .game-board {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 260px) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .game-board .battle-panel {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .game-board .battle-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .game-board .battle-bar > * {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .game-board .battle-bar > :last-child {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}
+
 .glass {
   background: var(--bg-panel);
   border: 1px solid var(--line);
@@ -118,6 +211,18 @@ button {
     box-shadow 180ms ease,
     filter 180ms ease;
   transform: translateZ(0);
+}
+
+.card-size-compact {
+  width: var(--card-width, 96px);
+  height: var(--card-height, calc(96px + 76px));
+}
+
+@media (min-width: 640px) {
+  .card-size-compact {
+    width: var(--card-width, 124px);
+    height: var(--card-height, calc(124px + 76px));
+  }
 }
 
 .card-shell.selectable {
@@ -1348,7 +1453,7 @@ button {
 .dice-stage {
   --die-size: 72px;
   position: relative;
-  z-index: 30;
+  z-index: 60;
   width: var(--die-size);
   height: var(--die-size);
   perspective: 600px;
@@ -1483,7 +1588,7 @@ button {
 }
 
 .field-row {
-  min-height: 150px;
+  min-height: 0;
 }
 
 /* ---------- Efectos de combate ---------- */
@@ -3236,6 +3341,15 @@ button {
 }
 
 /* ---------- Barra de acciones del centro ---------- */
+
+/* La barra central necesita apilarse por encima de los paneles de jugador
+   para que el dado pueda saltar sobre el panel superior (especialmente en iPad). */
+.battle-panel {
+  position: relative;
+  z-index: 40;
+  overflow: visible;
+  isolation: isolate;
+}
 
 .battle-bar {
   display: grid;

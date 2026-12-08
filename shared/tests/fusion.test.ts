@@ -105,6 +105,7 @@ describe('fusión de cartas', () => {
     ['agua', 'Agua', 'Tsunami', 'tsunami'],
     ['oscuridad', 'Oscuridad', 'La Muerte', 'muerte'],
     ['luz', 'Luz', 'Arcángel', 'arcangel'],
+    ['tierra', 'Tierra', 'Bosque', 'bosque'],
   ] as const)(
     'fusiona dos cartas del mismo elemento en su Nv.2',
     (element, label, fusedName, suffix) => {
@@ -138,13 +139,15 @@ describe('fusión de cartas', () => {
     },
   );
 
-  it('rechaza cartas que no son de fuego/gravedad/hielo/viento o ya fusionadas', () => {
+  it('rechaza elementos distintos o cartas ya fusionadas', () => {
     const state = startedGame();
     const first = state.players.P1.field[0]!;
     const second = state.players.P1.field[1]!;
     first.definition.element = 'agua';
     second.definition.element = 'tierra';
-    expect(() => fuseCards(state, 'P1', [first.instanceId, second.instanceId])).toThrow('Fuego');
+    expect(() => fuseCards(state, 'P1', [first.instanceId, second.instanceId])).toThrow(
+      'mismo elemento',
+    );
 
     makeFire(state, 0);
     makeFire(state, 1);

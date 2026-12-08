@@ -100,8 +100,8 @@ import { Component, input, output } from '@angular/core';
               <p class="mt-1 text-xs leading-relaxed text-slate-400">
                 Con dos cartas del mismo elemento puedes fusionarlas: Fuego crea Magma, Gravedad
                 crea Galaxia, Hielo crea Permafrost, Viento crea Tornado, Rayo crea Tormenta, Agua
-                crea Tsunami, Oscuridad crea La Muerte y Luz crea Arcángel. La fusión tiene 11 de
-                vida, ATQ alto, pasiva heredada y ataque dividido. Consume las dos cartas, roba una
+                crea Tsunami, Oscuridad crea La Muerte, Luz crea Arcángel y Tierra crea Bosque. La
+                fusión tiene 11 de vida, ATQ alto, pasiva heredada y ataque dividido. Consume las dos cartas, roba una
                 nueva y termina el turno. Al atacar puedes elegir un objetivo o dos; con dos, un solo
                 d6 reparte el daño y no hay contraataque. Galaxia además recibe 50 % menos de daño de
                 ataques, pero los contraataques que recibe hacen 50 % más y su dado favorece los
