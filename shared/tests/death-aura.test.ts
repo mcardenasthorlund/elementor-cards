@@ -3,7 +3,9 @@ import {
   createFusedCard,
   createGame,
   declareAttack,
+  getAttackPrompt,
   prepare,
+  resolveAttackCurse,
   rollAttack,
   rollCounter,
   rollInitiative,
@@ -63,17 +65,21 @@ describe('Aura de muerte', () => {
     expect(attacked.state.pendingAttack?.stage).toBe('COUNTER');
 
     const countered = rollCounter(attacked.state, 6);
-    const finalAttacker = countered.state.players.P1.field[0]!;
-    const aura = countered.events.find(
-      (event) =>
-        event.type === 'damage' &&
-        event.instanceId === attacker.instanceId &&
-        event.amount === 1,
-    );
+    // El contraataque se aplica primero y el aura queda pendiente.
+    expect(countered.state.pendingAttack?.stage).toBe('CURSE');
+    expect(countered.state.players.P1.field[0]!.currentHp).toBe(8);
+    expect(countered.events.some((event) => event.type === 'curse')).toBe(false);
+    const prompt = getAttackPrompt(countered.state);
+    expect(prompt?.kind).toBe('curse');
 
-    expect(aura).toBeTruthy();
+    const cursed = resolveAttackCurse(countered.state);
+    const finalAttacker = cursed.state.players.P1.field[0]!;
+    const aura = cursed.events.find((event) => event.type === 'curse');
+
+    expect(aura?.type).toBe('curse');
     // CA 2 del contraataque + 1 del aura.
     expect(finalAttacker.currentHp).toBe(7);
+    expect(cursed.state.pendingAttack).toBeNull();
   });
 
   it('no drena si La Muerte está derrotada', () => {
@@ -89,14 +95,8 @@ describe('Aura de muerte', () => {
     const countered = rollCounter(attacked.state, 6);
 
     expect(countered.state.players.P1.field[0]!.currentHp).toBe(10);
-    expect(
-      countered.events.some(
-        (event) =>
-          event.type === 'damage' &&
-          event.instanceId === attacker.instanceId &&
-          event.amount === 1,
-      ),
-    ).toBe(false);
+    expect(countered.state.pendingAttack).toBeNull();
+    expect(countered.events.some((event) => event.type === 'curse')).toBe(false);
   });
 
   it('no castiga los ataques del propio dueño de La Muerte', () => {
@@ -125,10 +125,14 @@ describe('Aura de muerte', () => {
     const declared = declareAttack(state, attacker.instanceId, target.instanceId);
     const attacked = rollAttack(declared.state, 1);
     const countered = rollCounter(attacked.state, 6);
+    expect(countered.state.pendingAttack?.stage).toBe('CURSE');
+    expect(countered.state.players.P1.field[0]!.currentHp).toBe(1);
 
-    expect(countered.state.players.P1.hp).toBe(9);
-    expect(countered.state.players.P1.field).toHaveLength(3);
-    expect(countered.events.some((event) => event.type === 'death')).toBe(true);
+    const cursed = resolveAttackCurse(countered.state);
+
+    expect(cursed.state.players.P1.hp).toBe(9);
+    expect(cursed.state.players.P1.field).toHaveLength(3);
+    expect(cursed.events.some((event) => event.type === 'death')).toBe(true);
   });
 
   it('La Muerte conserva el ataque dividido y el aura', () => {

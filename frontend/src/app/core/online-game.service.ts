@@ -22,6 +22,12 @@ import type { GameView } from '@shared/online/view';
 import { TURN_MS } from '@shared/index';
 import { diceSettleMs } from '../shared/components/dice-timing';
 import type { DiceState } from './local-game.service';
+import {
+  buildCurseFx,
+  CURSE_FX_MS,
+  CURSE_FX_REDUCED_MS,
+  type CurseFxData,
+} from './curse-fx';
 import { deathDuration, deathHitDelay } from './death-timing';
 import {
   FUSION_ANIMATION_MS,
@@ -71,6 +77,7 @@ export class OnlineGameService {
   readonly dice = signal<DiceState | null>(null);
   readonly fx = signal<BattleFx | null>(null);
   readonly fusionFx = signal<FusionFxData | null>(null);
+  readonly curseFx = signal<CurseFxData | null>(null);
   readonly deathFx = signal<DeathFx | null>(null);
   readonly hpFx = signal<HpFx[]>([]);
   readonly hiddenIds = signal<ReadonlySet<string>>(new Set());
@@ -103,9 +110,11 @@ export class OnlineGameService {
   private autoRollKey = '';
   private deathSeq = 0;
   private hpSeq = 0;
+  private curseSeq = 0;
   private fxTimer: ReturnType<typeof setTimeout> | null = null;
   private diceTimer: ReturnType<typeof setTimeout> | null = null;
   private fusionTimer: ReturnType<typeof setTimeout> | null = null;
+  private curseTimer: ReturnType<typeof setTimeout> | null = null;
   private deathHitTimer: ReturnType<typeof setTimeout> | null = null;
   private postTimer: ReturnType<typeof setTimeout> | null = null;
   private spawnTimer: ReturnType<typeof setTimeout> | null = null;
@@ -517,6 +526,25 @@ export class OnlineGameService {
     this.turnDeadline.set(update.turnDeadline);
     this.turnDurationMs.set(update.turnDurationMs);
 
+    const curseFx = buildCurseFx(update.events, this.curseSeq + 1);
+    if (curseFx) {
+      this.curseSeq += 1;
+      this.pendingUpdate = update;
+      this.pendingDeath = death;
+      this.pendingHp = hpFx;
+      this.pendingSpawn = spawn;
+      this.pendingHidden = hidden;
+      this.curseFx.set(curseFx);
+      this.animating.set(true);
+      if (this.curseTimer) clearTimeout(this.curseTimer);
+      const reduced = this.prefersReducedMotion();
+      this.curseTimer = setTimeout(
+        () => this.finishCurseAnimation(),
+        reduced ? CURSE_FX_REDUCED_MS : CURSE_FX_MS,
+      );
+      return;
+    }
+
     if (update.fx) {
       this.pendingUpdate = update;
       this.pendingDeath = death;
@@ -557,6 +585,32 @@ export class OnlineGameService {
       return;
     }
 
+    this.applyViewWithPostFx(update, death, hpFx, spawn, hidden);
+  }
+
+  private finishCurseAnimation(): void {
+    this.curseTimer = null;
+    this.curseFx.set(null);
+
+    const update = this.pendingUpdate;
+    const death = this.pendingDeath;
+    const hpFx = this.pendingHp;
+    const spawn = this.pendingSpawn;
+    const hidden = this.pendingHidden;
+
+    this.pendingUpdate = null;
+    this.pendingDeath = null;
+    this.pendingHp = [];
+    this.pendingSpawn = new Set();
+    this.pendingHidden = new Set();
+
+    if (!update) {
+      this.animating.set(false);
+      this.drainQueue();
+      return;
+    }
+
+    this.animating.set(false);
     this.applyViewWithPostFx(update, death, hpFx, spawn, hidden);
   }
 
@@ -657,7 +711,8 @@ export class OnlineGameService {
     if (
       prompt.kind !== 'rollAttack' &&
       prompt.kind !== 'rollCounter' &&
-      prompt.kind !== 'rollReroll'
+      prompt.kind !== 'rollReroll' &&
+      prompt.kind !== 'curse'
     ) {
       return;
     }
@@ -697,6 +752,7 @@ export class OnlineGameService {
     if (this.fxTimer) clearTimeout(this.fxTimer);
     if (this.diceTimer) clearTimeout(this.diceTimer);
     if (this.fusionTimer) clearTimeout(this.fusionTimer);
+    if (this.curseTimer) clearTimeout(this.curseTimer);
     if (this.deathHitTimer) clearTimeout(this.deathHitTimer);
     if (this.errorTimer) clearTimeout(this.errorTimer);
     if (this.postTimer) clearTimeout(this.postTimer);
@@ -706,6 +762,7 @@ export class OnlineGameService {
     this.fxTimer = null;
     this.diceTimer = null;
     this.fusionTimer = null;
+    this.curseTimer = null;
     this.deathHitTimer = null;
     this.errorTimer = null;
     this.postTimer = null;
@@ -719,6 +776,7 @@ export class OnlineGameService {
     this.dice.set(null);
     this.fx.set(null);
     this.fusionFx.set(null);
+    this.curseFx.set(null);
     this.deathFx.set(null);
     this.hpFx.set([]);
     this.hiddenIds.set(new Set());
@@ -739,6 +797,7 @@ export class OnlineGameService {
     this.pendingHp = [];
     this.pendingSpawn = new Set();
     this.pendingHidden = new Set();
+    this.curseSeq = 0;
     this.deathSeq = 0;
     this.hpSeq = 0;
     this.stickerQueue = [];
@@ -750,6 +809,7 @@ export class OnlineGameService {
     if (this.fxTimer) clearTimeout(this.fxTimer);
     if (this.diceTimer) clearTimeout(this.diceTimer);
     if (this.fusionTimer) clearTimeout(this.fusionTimer);
+    if (this.curseTimer) clearTimeout(this.curseTimer);
     if (this.deathHitTimer) clearTimeout(this.deathHitTimer);
     if (this.postTimer) clearTimeout(this.postTimer);
     if (this.spawnTimer) clearTimeout(this.spawnTimer);
@@ -758,6 +818,7 @@ export class OnlineGameService {
     this.fxTimer = null;
     this.diceTimer = null;
     this.fusionTimer = null;
+    this.curseTimer = null;
     this.deathHitTimer = null;
     this.postTimer = null;
     this.spawnTimer = null;
@@ -769,6 +830,7 @@ export class OnlineGameService {
     this.events.set([]);
     this.fx.set(null);
     this.fusionFx.set(null);
+    this.curseFx.set(null);
     this.deathFx.set(null);
     this.hpFx.set([]);
     this.hiddenIds.set(new Set());
@@ -788,6 +850,7 @@ export class OnlineGameService {
     this.pendingHp = [];
     this.pendingSpawn = new Set();
     this.pendingHidden = new Set();
+    this.curseSeq = 0;
     this.deathSeq = 0;
     this.hpSeq = 0;
     this.stickerQueue = [];

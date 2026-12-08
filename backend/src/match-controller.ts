@@ -12,6 +12,7 @@ import {
   getAttackPrompt,
   passTurn,
   prepare,
+  resolveAttackCurse,
   resolveReroll,
   respondToPrompt,
   rollAttack,
@@ -32,6 +33,7 @@ const FX_LOCK_MS = 1000;
 const DEATH_LOCK_MS = 1000;
 const PENALTY_LOCK_MS = 800;
 const FUSION_LOCK_MS = 6200;
+const CURSE_LOCK_MS = 1400;
 
 export class MatchError extends Error {
   constructor(
@@ -182,6 +184,9 @@ export class MatchController {
           kind = 'counter';
           forceFx = true;
           result = rollCounter(preState);
+        } else if (prompt.kind === 'curse') {
+          kind = null;
+          result = resolveAttackCurse(preState);
         } else {
           throw new MatchError('INVALID_ACTION', 'No hay una tirada pendiente.');
         }
@@ -279,6 +284,9 @@ export class MatchController {
     else if (hasPenalty) lockMs += PENALTY_LOCK_MS;
     if (result.events.some((event) => event.type === 'fusion')) {
       lockMs = Math.max(lockMs, FUSION_LOCK_MS);
+    }
+    if (result.events.some((event) => event.type === 'curse')) {
+      lockMs = Math.max(lockMs, CURSE_LOCK_MS);
     }
     if (lockMs > 0) room.actionLockUntil = Date.now() + lockMs;
 

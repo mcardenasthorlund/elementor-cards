@@ -16,6 +16,7 @@ import { BattleFxComponent } from '../../shared/components/battle-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { CombatLogComponent } from '../../shared/components/combat-log.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
+import { CurseFxComponent } from '../../shared/components/curse-fx.component';
 import { DeathFxComponent } from '../../shared/components/death-fx.component';
 import { DebugMenuComponent, type DebugPlayer } from '../../shared/components/debug-menu.component';
 import { DiceRollerComponent } from '../../shared/components/dice-roller.component';
@@ -60,6 +61,7 @@ type BotIntentView =
     CardInspectComponent,
     CombatLogComponent,
     ConfirmDialogComponent,
+    CurseFxComponent,
     DeathFxComponent,
     DebugMenuComponent,
     DiceRollerComponent,
@@ -91,6 +93,7 @@ export class GameBoardComponent {
   readonly animating = this.game.animating;
   readonly battleFx = this.game.fx;
   readonly fusionFx = this.game.fusionFx;
+  readonly curseFx = this.game.curseFx;
   readonly deathFx = this.game.deathFx;
   readonly hpFx = this.game.hpFx;
   readonly hiddenIds = this.game.hiddenIds;
@@ -377,6 +380,8 @@ export class GameBoardComponent {
           return 'Contraataque';
         case 'rollReroll':
           return 'Torbellino';
+        case 'curse':
+          return 'Aura de muerte';
         default:
           return 'Defensa';
       }
@@ -426,6 +431,8 @@ export class GameBoardComponent {
           return 'El contraataque se lanza automáticamente.';
         case 'rollReroll':
           return 'El dado se repetirá automáticamente.';
+        case 'curse':
+          return 'La Muerte aplica su daño tras el contraataque.';
         default:
           return `${this.promptAbilityName(prompt)} · ${this.promptAbilityText(prompt)}`;
       }

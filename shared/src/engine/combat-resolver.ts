@@ -576,14 +576,21 @@ function applyDamageAndContinue(state: GameState, events: GameEvent[]): void {
   pending.stage = 'COUNTER';
 }
 
+interface CurseInfo {
+  amount: number;
+  sourceInstanceId: string;
+  sourceName: string;
+  sourcePlayerId: PlayerId;
+}
+
 /**
  * Aura de La Muerte: cuando una carta ataca, recibe daño directo si el rival
- * tiene una carta viva con `punishRivalAttackers`. Se aplica al cerrar el
- * ataque, después del posible contraataque.
+ * tiene una carta viva con `punishRivalAttackers`. El daño queda pendiente para
+ * aplicarse en una segunda acción, después del posible contraataque.
  */
-function applyAttackerCurse(state: GameState, events: GameEvent[]): void {
+function attackerCurse(state: GameState): CurseInfo | null {
   const pending = state.pendingAttack;
-  if (!pending) return;
+  if (!pending) return null;
 
   let owner: CardOwner | null = null;
   for (const playerId of ['P1', 'P2'] as const) {
@@ -595,13 +602,13 @@ function applyAttackerCurse(state: GameState, events: GameEvent[]): void {
       break;
     }
   }
-  if (!owner || owner.card.currentHp <= 0) return;
+  if (!owner || owner.card.currentHp <= 0) return null;
 
   const curseOwnerId = opponentOf(owner.playerId);
   const curses = state.players[curseOwnerId].field.filter(
     (card) => isAlive(card) && effectsOf(card, 'punishRivalAttackers').length > 0,
   );
-  if (curses.length === 0) return;
+  if (curses.length === 0) return null;
 
   const amount = curses.reduce(
     (total, curse) =>
@@ -613,42 +620,65 @@ function applyAttackerCurse(state: GameState, events: GameEvent[]): void {
       ),
     0,
   );
-  if (amount <= 0) return;
+  if (amount <= 0) return null;
 
-  owner.card.currentHp -= amount;
-  events.push({
-    type: 'damage',
-    target: 'card',
-    playerId: owner.playerId,
-    instanceId: owner.card.instanceId,
+  const source = curses[0]!;
+  return {
     amount,
-    blocked: 0,
-  });
-  appendLog(
-    state,
-    'ability',
-    `${curses[0]!.definition.name} drena ${amount} de VID de ${owner.card.definition.name}.`,
-    { playerId: curseOwnerId, cardName: curses[0]!.definition.name, value: amount },
-  );
-
-  if (owner.card.currentHp <= 0) {
-    handleCardDeath(state, events, owner.playerId, owner.card);
-  }
+    sourceInstanceId: source.instanceId,
+    sourceName: source.definition.name,
+    sourcePlayerId: curseOwnerId,
+  };
 }
 
-function finishAttack(state: GameState, events: GameEvent[]): void {
-  if (state.phase === 'GAME_OVER') {
-    state.pendingAttack = null;
-    return;
+/**
+ * Aplica el daño pendiente del aura de La Muerte y cierra el ataque. Se llama
+ * en un segundo paso para animar el golpe de la calavera por separado.
+ */
+export function resolveAttackCurse(input: GameState): ActionResult {
+  const state = cloneState(input);
+  const events: GameEvent[] = [];
+  const pending = state.pendingAttack;
+  assert(pending && pending.stage === 'CURSE', 'No hay un aura de muerte pendiente.');
+
+  const attacker = attackerCard(state, pending);
+  const amount = pending.curseAmount ?? 0;
+  if (amount > 0 && attacker.card.currentHp > 0) {
+    attacker.card.currentHp -= amount;
+    events.push({
+      type: 'curse',
+      playerId: attacker.playerId,
+      instanceId: attacker.card.instanceId,
+      amount,
+      sourceName: pending.curseSourceName ?? 'La Muerte',
+    });
+    appendLog(
+      state,
+      'ability',
+      `${pending.curseSourceName ?? 'La Muerte'} drena ${amount} de VID de ${attacker.card.definition.name}.`,
+      {
+        playerId: pending.curseSourcePlayerId ?? opponentOf(attacker.playerId),
+        cardName: pending.curseSourceName ?? 'La Muerte',
+        value: amount,
+      },
+    );
+
+    if (attacker.card.currentHp <= 0) {
+      handleCardDeath(state, events, attacker.playerId, attacker.card);
+      if (state.phase === 'GAME_OVER') {
+        state.pendingAttack = null;
+        return { state, events };
+      }
+    }
   }
+
+  completeAttack(state, events);
+  return { state, events };
+}
+
+function completeAttack(state: GameState, events: GameEvent[]): void {
   const pending = state.pendingAttack;
   if (!pending) return;
-
-  applyAttackerCurse(state, events);
-  if (state.winner !== null) {
-    state.pendingAttack = null;
-    return;
-  }
 
   for (const playerId of ['P1', 'P2'] as const) {
     const card = state.players[playerId].field.find(
@@ -662,6 +692,27 @@ function finishAttack(state: GameState, events: GameEvent[]): void {
   }
   state.pendingAttack = null;
   endTurn(state, events);
+}
+
+function finishAttack(state: GameState, events: GameEvent[]): void {
+  if (state.phase === 'GAME_OVER') {
+    state.pendingAttack = null;
+    return;
+  }
+  const pending = state.pendingAttack;
+  if (!pending) return;
+
+  const curse = attackerCurse(state);
+  if (curse) {
+    pending.stage = 'CURSE';
+    pending.curseAmount = curse.amount;
+    pending.curseSourceInstanceId = curse.sourceInstanceId;
+    pending.curseSourceName = curse.sourceName;
+    pending.curseSourcePlayerId = curse.sourcePlayerId;
+    return;
+  }
+
+  completeAttack(state, events);
 }
 
 export function getAttackPrompt(state: GameState): AttackPrompt | null {
@@ -704,6 +755,15 @@ export function getAttackPrompt(state: GameState): AttackPrompt | null {
       instanceId: target.card.instanceId,
     };
   }
+  if (pending.stage === 'CURSE') {
+    return {
+      kind: 'curse',
+      playerId: attacker.playerId,
+      instanceId: attacker.card.instanceId,
+      cardName: attacker.card.definition.name,
+      amount: pending.curseAmount ?? 0,
+    };
+  }
   return null;
 }
 
@@ -720,6 +780,8 @@ export function respondToPrompt(input: GameState, accept: boolean, d6?: number):
       return resolveReroll(input, d6);
     case 'COUNTER':
       return rollCounter(input, d6);
+    case 'CURSE':
+      return resolveAttackCurse(input);
   }
 }
 

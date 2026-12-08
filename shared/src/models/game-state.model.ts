@@ -14,7 +14,7 @@ export type GamePhase =
   | 'PLAY'
   | 'GAME_OVER';
 
-export type AttackStage = 'ROLL' | 'DEFENSE' | 'REROLL' | 'COUNTER';
+export type AttackStage = 'ROLL' | 'DEFENSE' | 'REROLL' | 'COUNTER' | 'CURSE';
 
 export interface PendingAttack {
   attackerInstanceId: string;
@@ -31,6 +31,11 @@ export interface PendingAttack {
   secondTargetInstanceId?: string | null;
   /** El ataque reparte el daño entre dos objetivos. */
   split?: boolean;
+  /** Daño pendiente del aura de La Muerte al atacante. */
+  curseAmount?: number;
+  curseSourceInstanceId?: string | null;
+  curseSourceName?: string;
+  curseSourcePlayerId?: PlayerId;
 }
 
 export interface PlayerState {
@@ -100,6 +105,13 @@ export type GameEvent =
   | { type: 'life'; playerId: PlayerId; amount: number }
   | { type: 'heal'; playerId: PlayerId; instanceId?: string; amount: number }
   | {
+      type: 'curse';
+      playerId: PlayerId;
+      instanceId: string;
+      amount: number;
+      sourceName: string;
+    }
+  | {
       type: 'death';
       playerId: PlayerId;
       instanceId: string;
@@ -166,4 +178,11 @@ export type AttackPrompt =
       kind: 'rollAttack' | 'rollCounter' | 'rollReroll';
       playerId: PlayerId;
       instanceId: string;
+    }
+  | {
+      kind: 'curse';
+      playerId: PlayerId;
+      instanceId: string;
+      cardName: string;
+      amount: number;
     };

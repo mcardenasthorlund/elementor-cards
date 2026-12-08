@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameState } from '@shared/models/game-state.model';
 import { createGame } from '@shared/index';
 import { diceSettleMs } from '../shared/components/dice-timing';
+import { CURSE_FX_MS } from './curse-fx';
 import { deathDuration, deathHitDelay } from './death-timing';
 import { LocalGameService } from './local-game.service';
 
@@ -146,6 +147,41 @@ describe('LocalGameService: animación de impacto', () => {
     expect(service.spawnIds().size).toBe(0);
   });
 
+  it('aplica el aura de La Muerte después de su animación', () => {
+    const service = new LocalGameService();
+    const { state, attackerId, targetId } = playableState();
+    const attacker = state.players.P1.field[0]!;
+    const hpBefore = attacker.currentHp;
+    state.pendingAttack = {
+      attackerInstanceId: attackerId,
+      targetInstanceId: targetId,
+      stage: 'CURSE',
+      roll: 1,
+      damage: 1,
+      blocked: 0,
+      counterRoll: 6,
+      rerolled: false,
+      curseAmount: 1,
+      curseSourceName: 'La Muerte',
+      curseSourcePlayerId: 'P2',
+    };
+    service.state.set(state);
+
+    service.rollCurrent();
+
+    expect(service.curseFx()).toBeTruthy();
+    expect(service.animating()).toBe(true);
+    // El daño del aura todavía no se ha aplicado.
+    expect(service.state()?.players.P1.field[0]!.currentHp).toBe(hpBefore);
+
+    vi.advanceTimersByTime(CURSE_FX_MS);
+
+    expect(service.curseFx()).toBeNull();
+    expect(service.animating()).toBe(false);
+    expect(service.state()?.players.P1.field[0]!.currentHp).toBe(hpBefore - 1);
+    expect(service.state()?.pendingAttack).toBeNull();
+  });
+
   it('cancela la animación al reiniciar', () => {
     const service = new LocalGameService();
     const { state, attackerId, targetId } = playableState();
@@ -258,8 +294,8 @@ describe('LocalGameService: modo bot', () => {
 
     // Cualquier acción válida del servicio vuelve a programar al bot.
     service.debugSetLife();
-    // Margen suficiente para fusiones y sus animaciones.
-    vi.advanceTimersByTime(15_000);
+    // Margen suficiente para fusiones, contraataques, aura de muerte y animaciones.
+    vi.advanceTimersByTime(60_000);
 
     expect(
       (service.state()?.turnNumber ?? 0) > 1 ||

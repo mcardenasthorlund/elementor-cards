@@ -5,6 +5,7 @@ import {
   declareAttack,
   getActiveAbility,
   prepare,
+  resolveAttackCurse,
   resolveReroll,
   respondDefense,
   rollAttack,
@@ -72,6 +73,7 @@ function playRandomGame(seed: number): GameState {
       else if (stage === 'DEFENSE') state = respondDefense(state, randomInt(state, 2) === 0).state;
       else if (stage === 'REROLL') state = resolveReroll(state, 1 + randomInt(state, 6)).state;
       else if (stage === 'COUNTER') state = rollCounter(state, 1 + randomInt(state, 6)).state;
+      else if (stage === 'CURSE') state = resolveAttackCurse(state).state;
       continue;
     }
 

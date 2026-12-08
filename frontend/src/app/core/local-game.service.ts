@@ -22,6 +22,7 @@ import {
   getAttackPrompt,
   passTurn,
   prepare,
+  resolveAttackCurse,
   resolveReroll,
   respondToPrompt,
   rollAttack,
@@ -37,6 +38,12 @@ import {
 import type { DicePurpose } from '../shared/components/dice-roller.component';
 import { diceSettleMs } from '../shared/components/dice-timing';
 import { buildBattleFx, type BattleFx, type BattleFxKind } from './battle-fx';
+import {
+  buildCurseFx,
+  CURSE_FX_MS,
+  CURSE_FX_REDUCED_MS,
+  type CurseFxData,
+} from './curse-fx';
 import { deathDuration, deathHitDelay } from './death-timing';
 import {
   FUSION_ANIMATION_MS,
@@ -83,6 +90,7 @@ export class LocalGameService {
   readonly lastEvents = signal<GameEvent[]>([]);
   readonly fx = signal<BattleFx | null>(null);
   readonly fusionFx = signal<FusionFxData | null>(null);
+  readonly curseFx = signal<CurseFxData | null>(null);
   readonly deathFx = signal<DeathFx | null>(null);
   readonly hpFx = signal<HpFx[]>([]);
   readonly hiddenIds = signal<ReadonlySet<string>>(new Set());
@@ -105,11 +113,13 @@ export class LocalGameService {
 
   private diceSeq = 0;
   private fxSeq = 0;
+  private curseSeq = 0;
   private deathSeq = 0;
   private hpSeq = 0;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
   private diceTimer: ReturnType<typeof setTimeout> | null = null;
   private fusionTimer: ReturnType<typeof setTimeout> | null = null;
+  private curseTimer: ReturnType<typeof setTimeout> | null = null;
   private commitTimer: ReturnType<typeof setTimeout> | null = null;
   private clearFxTimer: ReturnType<typeof setTimeout> | null = null;
   private deathHitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -161,6 +171,7 @@ export class LocalGameService {
     this.difficulty.set(difficulty);
     this.diceSeq = 0;
     this.fxSeq = 0;
+    this.curseSeq = 0;
     this.deathSeq = 0;
     this.hpSeq = 0;
     this.dice.set(null);
@@ -234,6 +245,7 @@ export class LocalGameService {
     if (stage === 'ROLL') this.run(() => rollAttack(state), 'attack');
     else if (stage === 'REROLL') this.run(() => resolveReroll(state), 'attack');
     else if (stage === 'COUNTER') this.run(() => rollCounter(state), 'counter', true);
+    else if (stage === 'CURSE') this.run(() => resolveAttackCurse(state), 'attack');
     else this.run(() => respondToPrompt(state, true), 'attack');
   }
 
@@ -488,6 +500,31 @@ export class LocalGameService {
         return;
       }
 
+      const curseFx = buildCurseFx(result.events, this.curseSeq + 1);
+      if (curseFx) {
+        this.curseSeq += 1;
+        this.animating.set(true);
+        this.pauseTurnClock();
+        this.pendingState = result.state;
+        this.pendingFx = null;
+        this.pendingDeath = death;
+        this.pendingHp = hpFx;
+        this.pendingSpawn = spawn;
+        this.pendingHidden = hidden;
+        this.curseFx.set(curseFx);
+
+        const reduced = this.prefersReducedMotion();
+        const duration = reduced ? CURSE_FX_REDUCED_MS : CURSE_FX_MS;
+        if (this.curseTimer) clearTimeout(this.curseTimer);
+        this.curseTimer = setTimeout(() => {
+          this.curseTimer = null;
+          this.curseFx.set(null);
+          this.animating.set(false);
+          this.commitBattleResult();
+        }, duration);
+        return;
+      }
+
       const hasDamage = result.events.some((event) => event.type === 'damage');
       let battleFx: BattleFx | null = null;
       if ((hasDamage || forceFx) && preState.pendingAttack) {
@@ -708,7 +745,13 @@ export class LocalGameService {
     const state = this.state();
     const pending = state?.pendingAttack;
     if (!state || !pending) return;
-    if (pending.stage !== 'COUNTER' && pending.stage !== 'REROLL') return;
+    if (
+      pending.stage !== 'COUNTER' &&
+      pending.stage !== 'REROLL' &&
+      pending.stage !== 'CURSE'
+    ) {
+      return;
+    }
 
     const key = `${state.turnNumber}:${pending.stage}:${pending.attackerInstanceId}:${pending.targetInstanceId}`;
     if (key === this.lastAutoRollKey) return;
@@ -841,6 +884,7 @@ export class LocalGameService {
       this.spawnTimer,
       this.errorTimer,
       this.fusionTimer,
+      this.curseTimer,
       this.botTimer,
     ]) {
       if (timer) clearTimeout(timer);
@@ -853,11 +897,13 @@ export class LocalGameService {
     this.spawnTimer = null;
     this.errorTimer = null;
     this.fusionTimer = null;
+    this.curseTimer = null;
     this.botTimer = null;
     this.botThinking.set(false);
     this.botIntent.set(null);
     this.pendingBotAction = null;
     this.fusionFx.set(null);
+    this.curseFx.set(null);
     this.pendingState = null;
     this.pendingDeathState = null;
     this.pendingFx = null;
