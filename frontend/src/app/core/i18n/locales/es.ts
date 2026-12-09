@@ -92,6 +92,9 @@ export const es = {
     'Tres cartas, diez puntos de vida y un tablero que no se detiene. Juega contra el Bot Sistema, reta a un amigo en Modo DEV o comparte una sala online.',
   'home.mainMode': 'Modo principal',
   'home.playOnline': 'Jugar online',
+  'home.royaleMode': 'Battle Royale',
+  'home.royaleIntro': 'Salas de 3 jugadores. Todos contra todos hasta que quede uno.',
+  'home.playRoyale': 'Entrar a Battle Royale',
   'home.roomsBadge': 'Salas ELM',
   'home.onlineHelp':
     'Crea una sala y comparte el código, o entra con el código de tu rival. Cada uno desde su dispositivo.',
@@ -148,6 +151,20 @@ export const es = {
   'lobby.serverHelp':
     'La conexión se realiza contra el servidor de salas. Si se cae, podrás reconectar con el mismo código.',
   'lobby.footer': 'Element Fights · online · {connection}',
+
+  // Lobby Battle Royale
+  'royale.tag': 'Modo Royale',
+  'royale.title': 'Battle Royale',
+  'royale.subtitle': 'Salas de 3 jugadores · todos contra todos',
+  'royale.intro':
+    'Crea una sala para tres jugadores y comparte el código. Cuando estéis los tres, el host inicia la partida.',
+  'royale.start': 'Empezar partida',
+  'royale.needPlayers': 'Faltan jugadores para empezar.',
+  'royale.waitingHost': 'Esperando a que el host inicie la partida…',
+  'royale.host': 'Host',
+  'royale.slotEmpty': 'Asiento libre',
+  'royale.playersCount': '{count}/{max} jugadores',
+  'royale.modeBadge': '3 jugadores',
 
   // Privacidad / créditos / actualización
   'privacy.title': 'Pantalla privada',
@@ -406,6 +423,8 @@ export const es = {
   'online.waitingRivalTitle': 'Esperando al rival',
   'online.waitingRivalDesc':
     'Ya has confirmado tus 3 cartas. En cuanto {name} confirme, se revelará la mesa.',
+  'online.waitingAllReady':
+    'Ya has confirmado tus 3 cartas. En cuanto confirmen los demás, se revelará la mesa.',
   'online.you': '{name} (tú)',
   'online.rivalWillSwap': 'Va a cambiar {count} {unit}.',
   'online.rivalTarget': 'Objetivo: {name}. Esperá su confirmación.',
@@ -425,6 +444,12 @@ export const es = {
   'online.rematchVotes': '({votes}/2)',
   'online.stickersDisabled': 'Stickers silenciados',
   'online.sendSticker': 'Enviar sticker',
+  'online.spectating': 'Estás eliminado. Puedes seguir viendo la partida.',
+  'online.eliminated': 'Eliminado',
+  'online.spectatorBadge': 'Espectador',
+  'online.placement': '{place}º',
+  'online.rivals': 'Rivales',
+  'online.fieldCount': '{count}/3',
 
   // Superadmin
   'debug.eyebrow': 'Superadmin',

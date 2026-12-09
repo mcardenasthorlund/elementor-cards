@@ -17,6 +17,7 @@ import {
   type PlayerId,
   type PlayerIntent,
   type RoomAck,
+  type RoomMode,
   type ServerToClientEvents,
   type SocketError,
   type StickerId,
@@ -56,7 +57,11 @@ export interface ElementalServer {
 
 const nameSchema = z.string().trim().min(1).max(24);
 const codeSchema = z.string().trim().min(3).max(16);
-const createSchema = z.object({ name: nameSchema });
+const createSchema = z.object({
+  name: nameSchema,
+  mode: z.enum(['duel', 'royale']).optional(),
+  maxPlayers: z.number().int().min(2).max(4).optional(),
+});
 const joinSchema = z.object({ code: codeSchema, name: nameSchema });
 const reconnectSchema = z.object({ code: codeSchema, token: z.string().min(8) });
 const stickerSchema = z.object({
@@ -107,7 +112,7 @@ const actionSchema = z.discriminatedUnion('type', [
       'twoOfElement',
       'lose',
     ]),
-    playerId: z.enum(['P1', 'P2']).optional(),
+    playerId: z.enum(['P1', 'P2', 'P3', 'P4']).optional(),
     instanceId: z.string().min(1).optional(),
     element: z
       .enum([
@@ -242,7 +247,9 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
     events: GameUpdate['events'] = [],
     fx: GameUpdate['fx'] = null,
   ): void => {
-    for (const playerId of ['P1', 'P2'] as const) {
+    const playerIds =
+      room.state?.playerOrder ?? (Object.keys(room.players) as PlayerId[]);
+    for (const playerId of playerIds) {
       const player = room.players[playerId];
       if (!player?.socketId) continue;
       const update = gameUpdate(room, player.id, events, fx);
@@ -324,7 +331,10 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         return;
       }
       try {
-        const { room, player } = rooms.create(parsed.data.name);
+        const { room, player } = rooms.create(parsed.data.name, {
+          mode: parsed.data.mode as RoomMode | undefined,
+          maxPlayers: parsed.data.maxPlayers,
+        });
         attach(socket, room, player);
         const response: RoomAck = {
           ok: true,
@@ -360,6 +370,60 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
           game: gameUpdate(room, player.id),
         };
         ack?.(response);
+        broadcastRoom(room);
+        broadcastGame(room);
+      } catch (error) {
+        ack?.({ ok: false, error: toSocketError(error) });
+      }
+    });
+
+    socket.on('room:start', (ack) => {
+      const code = socket.data.roomCode;
+      const playerId = socket.data.playerId;
+      if (!code || !playerId) {
+        ack?.({
+          ok: false,
+          error: socketError('NOT_IN_ROOM', 'No estás en una sala.'),
+        });
+        return;
+      }
+      const room = rooms.get(code);
+      if (!room) {
+        ack?.({ ok: false, error: socketError('ROOM_NOT_FOUND', 'La sala ya no existe.') });
+        return;
+      }
+      if (playerId !== 'P1') {
+        ack?.({
+          ok: false,
+          error: socketError('NOT_HOST', 'Solo el host puede iniciar la partida.'),
+        });
+        return;
+      }
+      if (room.status !== 'WAITING') {
+        ack?.({
+          ok: false,
+          error: socketError('ROOM_NOT_ACTIVE', 'La partida ya ha comenzado.'),
+        });
+        return;
+      }
+      if (!rooms.toRoomView(room).canStart) {
+        ack?.({
+          ok: false,
+          error: socketError(
+            'ROOM_NOT_READY',
+            room.mode === 'royale'
+              ? 'La sala necesita tres jugadores conectados.'
+              : 'Faltan jugadores para empezar.',
+          ),
+        });
+        return;
+      }
+      try {
+        rooms.startGame(room);
+        clocks.get(room.code)?.stop();
+        clocks.delete(room.code);
+        syncClock(room);
+        ack?.({ ok: true });
         broadcastRoom(room);
         broadcastGame(room);
       } catch (error) {
@@ -435,7 +499,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         return;
       }
 
-      const ownField = state.players[playerId].field;
+      const ownField = state.players[playerId]!.field;
       const ownIds = new Set(ownField.map((card) => card.instanceId));
       if (intent.type === 'attack') {
         const attacker = ownField.find(
@@ -450,11 +514,14 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
           return;
         }
         if (intent.targetId) {
-          const rivalId = playerId === 'P1' ? 'P2' : 'P1';
-          const rivalField = state.players[rivalId].field;
-          const target = rivalField.find(
-            (card) => card.instanceId === intent.targetId && card.currentHp > 0,
-          );
+          const target = state.playerOrder
+            .filter(
+              (id) => id !== playerId && !state.players[id]?.eliminated,
+            )
+            .flatMap((id) => state.players[id]!.field)
+            .find(
+              (card) => card.instanceId === intent.targetId && card.currentHp > 0,
+            );
           if (!target) {
             ack?.({ ok: false, error: socketError('INVALID_ACTION', 'El objetivo no es válido.') });
             return;

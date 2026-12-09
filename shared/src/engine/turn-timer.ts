@@ -14,9 +14,13 @@ export function turnDurationForHp(p1Hp: number, p2Hp: number): number {
 }
 
 export function isSuddenDeath(state: GameState): boolean {
-  return isSuddenDeathHp(state.players.P1.hp, state.players.P2.hp);
+  const alive = state.playerOrder.filter((playerId) => !state.players[playerId]?.eliminated);
+  return (
+    alive.length === 2 &&
+    alive.every((playerId) => (state.players[playerId]?.hp ?? 0) <= SUDDEN_DEATH_HP)
+  );
 }
 
 export function turnDurationForState(state: GameState): number {
-  return turnDurationForHp(state.players.P1.hp, state.players.P2.hp);
+  return isSuddenDeath(state) ? SUDDEN_DEATH_TURN_MS : TURN_MS;
 }

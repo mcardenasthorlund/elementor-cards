@@ -93,7 +93,8 @@ export class MatchController {
       }
       room.rematchVotes.add(playerId);
       room.lastActivity = Date.now();
-      if (room.rematchVotes.size >= 2) {
+      const requiredVotes = room.state?.playerOrder.length ?? 2;
+      if (room.rematchVotes.size >= requiredVotes) {
         this.rooms.startGame(room);
         room.lastActivity = Date.now();
         return {

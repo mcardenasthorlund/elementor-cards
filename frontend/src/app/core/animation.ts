@@ -30,7 +30,7 @@ export interface DeathFx {
  * (para conservar la cara de la carta eliminada) y los eventos del motor.
  */
 export function buildDeathFx(
-  previousField: Record<PlayerId, CardInstance[]>,
+  previousField: Partial<Record<PlayerId, CardInstance[]>>,
   events: GameEvent[],
   id: number,
 ): DeathFx | null {
@@ -40,7 +40,7 @@ export function buildDeathFx(
   for (const event of events) {
     if (event.type === 'death') {
       playerId ??= event.playerId;
-      const card = previousField[event.playerId].find(
+      const card = previousField[event.playerId]?.find(
         (candidate) => candidate.instanceId === event.instanceId,
       );
       if (!card) continue;

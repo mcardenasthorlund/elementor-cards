@@ -35,8 +35,8 @@ export function debugSetBothLife(input: GameState, hp = 4): ActionResult {
   assertDebugAllowed(state);
 
   const target = Math.max(1, Math.min(MAX_PLAYER_HP, Math.floor(hp)));
-  for (const playerId of ['P1', 'P2'] as const) {
-    const player = state.players[playerId];
+  for (const playerId of state.playerOrder) {
+    const player = state.players[playerId]!;
     const amount = target - player.hp;
     player.hp = target;
     if (amount !== 0) events.push({ type: 'life', playerId, amount });

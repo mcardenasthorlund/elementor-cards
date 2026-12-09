@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { OnlineGameService } from '../../core/online-game.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -21,8 +21,12 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
           {{ i18n.t('lobby.backHome') }}
         </button>
         <div class="text-center">
-          <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-violet-300">{{ i18n.t('lobby.modeEyebrow') }}</p>
-          <h1 class="text-lg font-black text-white">{{ i18n.t('lobby.roomsTitle') }}</h1>
+          <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-violet-300">
+            {{ isRoyale() ? i18n.t('royale.tag') : i18n.t('lobby.modeEyebrow') }}
+          </p>
+          <h1 class="text-lg font-black text-white">
+            {{ isRoyale() ? i18n.t('royale.title') : i18n.t('lobby.roomsTitle') }}
+          </h1>
         </div>
         <div class="flex items-center gap-1.5">
           <app-language-toggle />
@@ -67,23 +71,34 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
             </button>
 
             <div class="mt-4 space-y-2">
-              @for (player of room.players; track player.id) {
+              @for (slot of slots(); track slot.id) {
                 <div class="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
                   <div class="flex items-center gap-2">
                     <span class="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 text-[10px] font-black text-slate-200">
-                      {{ player.id === 'P1' ? '1' : '2' }}
+                      {{ slot.id.slice(1) }}
                     </span>
-                    <span class="text-sm font-bold text-white">{{ player.name }}</span>
+                    @if (slot.player; as player) {
+                      <span class="text-sm font-bold text-white">{{ player.name }}</span>
+                      @if (player.id === room.hostId) {
+                        <span class="rounded-full border border-violet-300/30 bg-violet-400/10 px-1.5 py-0.5 text-[8px] font-bold text-violet-200">
+                          {{ i18n.t('royale.host') }}
+                        </span>
+                      }
+                    } @else {
+                      <span class="text-xs text-slate-500">{{ i18n.t('royale.slotEmpty') }}</span>
+                    }
                   </div>
-                  <span
-                    class="rounded-full px-2 py-0.5 text-[9px] font-bold"
-                    [class.bg-emerald-400/15]="player.connected"
-                    [class.text-emerald-300]="player.connected"
-                    [class.bg-rose-400/15]="!player.connected"
-                    [class.text-rose-300]="!player.connected"
-                  >
-                    {{ player.connected ? i18n.t('common.connected') : i18n.t('common.disconnected') }}
-                  </span>
+                  @if (slot.player; as player) {
+                    <span
+                      class="rounded-full px-2 py-0.5 text-[9px] font-bold"
+                      [class.bg-emerald-400/15]="player.connected"
+                      [class.text-emerald-300]="player.connected"
+                      [class.bg-rose-400/15]="!player.connected"
+                      [class.text-rose-300]="!player.connected"
+                    >
+                      {{ player.connected ? i18n.t('common.connected') : i18n.t('common.disconnected') }}
+                    </span>
+                  }
                 </div>
               } @empty {
                 <p class="text-xs text-slate-500">{{ i18n.t('lobby.waitingPlayers') }}</p>
@@ -92,8 +107,29 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
 
             @if (room.status === 'WAITING') {
               <div class="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3 text-center">
-                <p class="text-xs font-semibold text-slate-300">{{ i18n.t('lobby.shareCode') }}</p>
-                <p class="mt-1 text-[10px] text-slate-500">{{ i18n.t('lobby.autoStart') }}</p>
+                @if (isRoyale()) {
+                  <p class="text-xs font-semibold text-slate-300">
+                    {{ i18n.t('royale.playersCount', { count: room.players.length, max: room.maxPlayers }) }}
+                  </p>
+                  @if (game.playerId() === room.hostId) {
+                    <button
+                      type="button"
+                      class="mt-3 w-full rounded-xl bg-amber-300 px-4 py-2.5 text-xs font-black text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-40"
+                      [disabled]="!room.canStart || busy()"
+                      (click)="startRoom()"
+                    >
+                      {{ i18n.t('royale.start') }}
+                    </button>
+                    @if (!room.canStart) {
+                      <p class="mt-2 text-[10px] text-slate-500">{{ i18n.t('royale.needPlayers') }}</p>
+                    }
+                  } @else {
+                    <p class="mt-2 text-[10px] text-slate-500">{{ i18n.t('royale.waitingHost') }}</p>
+                  }
+                } @else {
+                  <p class="text-xs font-semibold text-slate-300">{{ i18n.t('lobby.shareCode') }}</p>
+                  <p class="mt-1 text-[10px] text-slate-500">{{ i18n.t('lobby.autoStart') }}</p>
+                }
               </div>
             } @else {
               <p class="mt-4 text-center text-xs text-slate-400">{{ i18n.t('lobby.enteringGame') }}</p>
@@ -109,11 +145,20 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
           </div>
         } @else {
           <div class="glass w-full max-w-md rounded-3xl p-5 text-left sm:p-6">
-            <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-violet-300">{{ i18n.t('lobby.remoteDuel') }}</p>
-            <h2 class="mt-1 text-3xl font-black text-white">{{ i18n.t('lobby.playOnline') }}</h2>
-            <p class="mt-2 text-xs leading-relaxed text-slate-400">
-              {{ i18n.t('lobby.intro') }}
+            <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-violet-300">
+              {{ isRoyale() ? i18n.t('royale.tag') : i18n.t('lobby.remoteDuel') }}
             </p>
+            <h2 class="mt-1 text-3xl font-black text-white">
+              {{ isRoyale() ? i18n.t('royale.title') : i18n.t('lobby.playOnline') }}
+            </h2>
+            <p class="mt-2 text-xs leading-relaxed text-slate-400">
+              {{ isRoyale() ? i18n.t('royale.intro') : i18n.t('lobby.intro') }}
+            </p>
+            @if (isRoyale()) {
+              <p class="mt-2 text-[10px] font-semibold uppercase tracking-widest text-amber-300">
+                {{ i18n.t('royale.subtitle') }}
+              </p>
+            }
 
             <label class="mt-5 block">
               <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{{ i18n.t('lobby.yourName') }}</span>
@@ -195,6 +240,16 @@ export class OnlineLobbyComponent {
   protected readonly restoring = signal(false);
   protected readonly copied = signal(false);
   protected readonly rulesOpen = signal(false);
+  protected readonly isRoyale = signal(this.router.url.startsWith('/royale'));
+
+  protected readonly slots = computed(() => {
+    const room = this.game.room();
+    if (!room) return [];
+    return Array.from({ length: room.maxPlayers }, (_, index) => ({
+      id: `P${index + 1}`,
+      player: room.players[index] ?? null,
+    }));
+  });
 
   private copyTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -211,7 +266,7 @@ export class OnlineLobbyComponent {
       const room = this.game.room();
       const view = this.game.view();
       if (room && view && (room.status === 'IN_PROGRESS' || room.status === 'FINISHED')) {
-        void this.router.navigate(['/online/game']);
+        void this.router.navigate([room.mode === 'royale' ? '/royale/game' : '/online/game']);
       }
     });
   }
@@ -228,7 +283,16 @@ export class OnlineLobbyComponent {
 
   protected async create(): Promise<void> {
     this.busy.set(true);
-    await this.game.createRoom(this.name().trim() || this.i18n.t('common.player'));
+    await this.game.createRoom(this.name().trim() || this.i18n.t('common.player'), {
+      mode: this.isRoyale() ? 'royale' : 'duel',
+      maxPlayers: this.isRoyale() ? 3 : 2,
+    });
+    this.busy.set(false);
+  }
+
+  protected async startRoom(): Promise<void> {
+    this.busy.set(true);
+    await this.game.startRoom();
     this.busy.set(false);
   }
 

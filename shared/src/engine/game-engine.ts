@@ -23,11 +23,14 @@ import {
 } from './deck-manager';
 import { rollD6 } from './rng';
 import {
+  alivePlayerIds,
   applyGameOverIfNeeded,
   assert,
   cloneState,
   findCardInField,
+  findCardOwner,
   GameError,
+  nextAlivePlayerId,
   opponentOf,
 } from './state-utils';
 
@@ -50,6 +53,7 @@ function createPlayer(id: PlayerId, name: string): PlayerState {
     mulliganUsed: false,
     activeUsedThisTurn: false,
     skipNextTurn: false,
+    eliminated: false,
   };
 }
 
@@ -67,14 +71,32 @@ function initializePlayer(state: GameState, player: PlayerState): void {
 
 export function createGame(config: NewGameConfig = {}): GameState {
   const seed = config.seed ?? (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  const seats = config.players?.length
+    ? config.players
+    : [
+        { id: 'P1' as PlayerId, name: config.p1Name?.trim() || 'Jugador 1' },
+        { id: 'P2' as PlayerId, name: config.p2Name?.trim() || 'Jugador 2' },
+      ];
+  assert(seats.length >= 2, 'La partida necesita al menos dos jugadores.');
+  assert(seats.length <= 4, 'La partida admite como máximo cuatro jugadores.');
+
+  const playerOrder = seats.map(
+    (seat, index) => seat.id ?? (`P${index + 1}` as PlayerId),
+  );
+  assert(new Set(playerOrder).size === playerOrder.length, 'Hay asientos repetidos.');
+
+  const players = {} as Record<PlayerId, PlayerState>;
+  seats.forEach((seat, index) => {
+    const id = playerOrder[index]!;
+    players[id] = createPlayer(id, seat.name.trim() || `Jugador ${index + 1}`);
+  });
+
   const state: GameState = {
     gameId: config.gameId ?? createId(),
     turnNumber: 1,
     phase: 'PREPARE',
-    players: {
-      P1: createPlayer('P1', config.p1Name?.trim() || 'Jugador 1'),
-      P2: createPlayer('P2', config.p2Name?.trim() || 'Jugador 2'),
-    },
+    players,
+    playerOrder,
     activePlayer: null,
     initiativeWinner: null,
     valSums: null,
@@ -83,8 +105,9 @@ export function createGame(config: NewGameConfig = {}): GameState {
     winner: null,
   };
 
-  initializePlayer(state, state.players.P1);
-  initializePlayer(state, state.players.P2);
+  for (const playerId of playerOrder) {
+    initializePlayer(state, players[playerId]!);
+  }
   return state;
 }
 
@@ -123,7 +146,7 @@ export function prepare(input: GameState, playerId: PlayerId, instanceIds: strin
 
   player.ready = true;
 
-  if (state.players.P1.ready && state.players.P2.ready) {
+  if (state.playerOrder.every((id) => state.players[id]?.ready)) {
     revealBoard(state, events);
   }
 
@@ -132,27 +155,39 @@ export function prepare(input: GameState, playerId: PlayerId, instanceIds: strin
 
 function revealBoard(state: GameState, events: GameEvent[]): void {
   state.phase = 'REVEAL';
-  for (const playerId of ['P1', 'P2'] as const) {
-    for (const card of state.players[playerId].field) {
+  for (const playerId of state.playerOrder) {
+    for (const card of state.players[playerId]!.field) {
       card.revealed = true;
     }
     events.push({
       type: 'reveal',
       playerId,
-      instanceIds: state.players[playerId].field.map((card) => card.instanceId),
+      instanceIds: state.players[playerId]!.field.map((card) => card.instanceId),
     });
   }
 
-  const p1Sum = state.players.P1.field.reduce((total, card) => total + card.definition.val, 0);
-  const p2Sum = state.players.P2.field.reduce((total, card) => total + card.definition.val, 0);
-  state.valSums = { P1: p1Sum, P2: p2Sum };
+  const valSums: Record<PlayerId, number> = {} as Record<PlayerId, number>;
+  for (const playerId of state.playerOrder) {
+    valSums[playerId] = state.players[playerId]!.field.reduce(
+      (total, card) => total + card.definition.val,
+      0,
+    );
+  }
+  state.valSums = valSums;
 
-  if (p1Sum === p2Sum) {
-    state.phase = 'INITIATIVE_TIE';
-    return;
+  const min = Math.min(...state.playerOrder.map((playerId) => valSums[playerId]!));
+  const tied = state.playerOrder.filter((playerId) => valSums[playerId] === min);
+
+  if (tied.length > 1) {
+    // El 1v1 conserva el desempate clásico con d6. En 3-4 jugadores, el MVP
+    // usa el orden de asiento para evitar una fase extra de tiradas.
+    if (state.playerOrder.length === 2) {
+      state.phase = 'INITIATIVE_TIE';
+      return;
+    }
   }
 
-  const winner: PlayerId = p1Sum < p2Sum ? 'P1' : 'P2';
+  const winner = tied[0]!;
   startPlay(state, winner, events);
 }
 
@@ -163,7 +198,8 @@ function startPlay(state: GameState, winner: PlayerId, events: GameEvent[]): voi
   state.turnNumber = 1;
   state.pendingAttack = null;
 
-  for (const player of Object.values(state.players)) {
+  for (const playerId of state.playerOrder) {
+    const player = state.players[playerId]!;
     player.activeUsedThisTurn = false;
     for (const card of player.field) {
       card.actedThisTurn = state.turnNumber < card.exhaustedUntilTurn;
@@ -180,6 +216,7 @@ export function rollInitiative(input: GameState, d6?: number): ActionResult {
   const state = cloneState(input);
   const events: GameEvent[] = [];
   assert(state.phase === 'INITIATIVE_TIE', 'No hay desempate de iniciativa pendiente.');
+  assert(state.playerOrder.length === 2, 'El desempate de iniciativa solo aplica a duelos 1v1.');
   assert(!state.pendingAttack, 'Hay un ataque pendiente.');
 
   const value = d6 ?? rollD6(state);
@@ -380,7 +417,7 @@ export function handleCardDeath(
   player.hp = Math.max(0, player.hp - 1);
   events.push({ type: 'life', playerId: ownerId, amount: -1 });
 
-  if (applyGameOverIfNeeded(state, events)) return;
+  if (applyGameOverIfNeeded(state, events) || player.eliminated) return;
   card.exhaustedUntilTurn = 0;
   resetCardForDeck(card, false);
   player.deck.push(card);
@@ -414,17 +451,31 @@ export function endTurn(state: GameState, events: GameEvent[]): void {
   }
 
   state.pendingAttack = null;
-  clearTurnModifiers(state.players[current]);
-  clearTurnModifiers(state.players[opponentOf(current)]);
+  for (const playerId of state.playerOrder) {
+    const player = state.players[playerId];
+    if (player) clearTurnModifiers(player);
+  }
 
   state.turnNumber += 1;
-  let next = opponentOf(current);
-  if (state.players[next].skipNextTurn) {
-    state.players[next].skipNextTurn = false;
+
+  let next = nextAlivePlayerId(state, current);
+  if (!next) {
+    state.activePlayer = null;
+    return;
+  }
+
+  while (state.players[next]?.skipNextTurn) {
+    state.players[next]!.skipNextTurn = false;
     events.push({ type: 'skipTurn', playerId: next });
     state.turnNumber += 1;
-    next = current;
+    const afterSkip = nextAlivePlayerId(state, next);
+    if (!afterSkip || afterSkip === next) {
+      state.activePlayer = null;
+      return;
+    }
+    next = afterSkip;
   }
+
   state.activePlayer = next;
   beginTurn(state, events);
 }
@@ -480,7 +531,7 @@ export function activateActiveAbility(
   const ability = getActiveAbility(card);
   assert(ability, 'La habilidad no está disponible.');
 
-  const opponent = state.players[opponentOf(playerId)];
+  const targetOwner = target.kind === 'card' ? findCardOwner(state, target.instanceId) : null;
 
   for (const effect of ability.effects) {
     switch (effect.type) {
@@ -502,31 +553,40 @@ export function activateActiveAbility(
         break;
       }
       case 'modifyAtk': {
-        const atkTarget =
-          effect.target === 'self'
-            ? card
-            : target.kind === 'card'
-              ? findCardInField(opponent, target.instanceId)
-              : undefined;
-        assert(atkTarget && atkTarget.currentHp > 0, 'El objetivo del modificador no es válido.');
-        atkTarget.atkModifier += effect.amount;
+        if (effect.target === 'self') {
+          card.atkModifier += effect.amount;
+          break;
+        }
+        assert(
+          targetOwner &&
+            targetOwner.playerId !== playerId &&
+            !targetOwner.player.eliminated &&
+            targetOwner.card.currentHp > 0,
+          'El objetivo del modificador no es válido.',
+        );
+        targetOwner.card.atkModifier += effect.amount;
         break;
       }
       case 'directCardDamage': {
-        assert(target.kind === 'card', 'Debes elegir una carta rival.');
-        const victim = findCardInField(opponent, target.instanceId);
-        assert(victim && victim.currentHp > 0, 'La carta objetivo no es válida.');
+        assert(
+          targetOwner &&
+            targetOwner.playerId !== playerId &&
+            !targetOwner.player.eliminated &&
+            targetOwner.card.currentHp > 0,
+          'La carta objetivo no es válida.',
+        );
+        const victim = targetOwner.card;
         victim.currentHp -= effect.amount;
         events.push({
           type: 'damage',
           target: 'card',
-          playerId: opponent.id,
+          playerId: targetOwner.playerId,
           instanceId: victim.instanceId,
           amount: effect.amount,
           blocked: 0,
         });
         if (victim.currentHp <= 0) {
-          handleCardDeath(state, events, opponent.id, victim);
+          handleCardDeath(state, events, targetOwner.playerId, victim);
           if ((state.phase as string) === 'GAME_OVER') {
             markAbilityUsed(card);
             player.activeUsedThisTurn = true;
@@ -536,20 +596,25 @@ export function activateActiveAbility(
         break;
       }
       case 'skipOpponentTurn': {
-        if (!opponent.skipNextTurn) {
-          opponent.skipNextTurn = true;
-        }
+        const next = nextAlivePlayerId(state, playerId);
+        assert(next, 'No hay otro jugador al que saltar el turno.');
+        state.players[next]!.skipNextTurn = true;
         break;
       }
       case 'freezeCard': {
-        assert(target.kind === 'card', 'Debes elegir una carta rival.');
-        const victim = findCardInField(opponent, target.instanceId);
-        assert(victim && victim.currentHp > 0, 'La carta a congelar no es válida.');
+        assert(
+          targetOwner &&
+            targetOwner.playerId !== playerId &&
+            !targetOwner.player.eliminated &&
+            targetOwner.card.currentHp > 0,
+          'La carta a congelar no es válida.',
+        );
+        const victim = targetOwner.card;
         const untilTurn = state.turnNumber + effect.durationTurns + 1;
         victim.frozenUntilTurn = untilTurn;
         events.push({
           type: 'freeze',
-          playerId: opponent.id,
+          playerId: targetOwner.playerId,
           instanceId: victim.instanceId,
           untilTurn,
           cardName: victim.definition.name,

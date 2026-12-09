@@ -8,11 +8,12 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import type { GamePhase, PlayerId } from '@shared/models/game-state.model';
-import { computeCardSize } from '../../core/card-fit';
+import { computeCardSize, CARD_CHROME_HEIGHT } from '../../core/card-fit';
 import type { HpFx } from '../../core/animation';
 import { abilityName, cardName } from '../../core/i18n/card-i18n';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -33,6 +34,15 @@ export interface PlayerPanelData {
   activeUsedThisTurn?: boolean;
 }
 
+interface TriangleCardLayout {
+  left: number;
+  top: number;
+  slotW: number;
+  slotH: number;
+  cardW: number;
+  cardH: number;
+}
+
 @Component({
   selector: 'app-player-panel',
   standalone: true,
@@ -40,6 +50,7 @@ export interface PlayerPanelData {
   template: `
     <section
       class="glass flex h-full min-h-0 flex-col rounded-2xl px-3 py-2.5 transition"
+      [class.player-panel--triangle]="layout() === 'triangle'"
       [class.ring-1]="isCurrent() && phase() === 'PLAY'"
       [class.ring-cyan-300]="isCurrent() && phase() === 'PLAY'"
       [attr.data-player-panel]="player().id"
@@ -47,7 +58,7 @@ export interface PlayerPanelData {
       <div class="flex shrink-0 items-center justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2">
           <div
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[11px] font-black"
+            class="player-panel__avatar flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[11px] font-black"
             [style.borderColor]="accent()"
             [style.color]="accent()"
             [style.background]="accentSoft()"
@@ -56,21 +67,21 @@ export interface PlayerPanelData {
           </div>
           <div class="min-w-0">
             <h2 class="truncate text-sm font-black text-white">{{ player().name }}</h2>
-            <div class="flex flex-wrap items-center gap-1 text-[9px] font-semibold text-slate-400">
+            <div class="player-panel__meta flex flex-wrap items-center gap-1 text-[9px] font-semibold text-slate-400">
               <span>{{ i18n.t('player.deck', { count: deckCount() }) }}</span>
               <span class="text-slate-600">·</span>
               <span>{{ i18n.t('player.field', { count: player().field.length }) }}</span>
             </div>
           </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="player-panel__status flex items-center gap-2">
           @if (hasInitiative()) {
-            <span class="hidden rounded-full border border-cyan-300/30 bg-cyan-400/10 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-cyan-200 sm:inline">
+            <span class="player-panel__badge hidden rounded-full border border-cyan-300/30 bg-cyan-400/10 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-cyan-200 sm:inline">
               {{ i18n.t('common.initiative') }}
             </span>
           }
           @if (isCurrent() && phase() === 'PLAY') {
-            <span class="animate-pulse rounded-full bg-cyan-300 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950">
+            <span class="player-panel__badge animate-pulse rounded-full bg-cyan-300 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950">
               {{ i18n.t('common.turn') }}
             </span>
           }
@@ -94,26 +105,45 @@ export interface PlayerPanelData {
       <div
         #fieldRow
         class="field-row mt-2 flex min-h-0 flex-1 flex-nowrap items-center justify-center gap-2"
+        [class.field-row--triangle]="layout() === 'triangle'"
+        [class.field-row--right]="layout() === 'triangle' && triangleSide() === 'right'"
       >
-        @for (card of player().field; track card.instanceId) {
+        @for (card of player().field; track card.instanceId; let index = $index) {
           <div
-            class="flip-in"
+            [class]="layout() === 'triangle' ? 'triangle-card' : 'flip-in'"
             [class.card-hidden]="hiddenIds().has(card.instanceId)"
+            [class.triangle-card--active]="
+              layout() === 'triangle' &&
+              (selectionFor(card) !== null || isHighlighted(card) || isTargetable(card))
+            "
+            [style.left.px]="layout() === 'triangle' ? (triangleLayouts()[index]?.left ?? 0) : null"
+            [style.top.px]="layout() === 'triangle' ? (triangleLayouts()[index]?.top ?? 0) : null"
+            [style.width.px]="layout() === 'triangle' ? (triangleLayouts()[index]?.slotW ?? 0) : null"
+            [style.height.px]="layout() === 'triangle' ? (triangleLayouts()[index]?.slotH ?? 0) : null"
+            [style.z-index]="layout() === 'triangle' ? index + 1 : null"
             (mouseenter)="hoverCard.emit(card)"
             (mouseleave)="hoverCard.emit(null)"
           >
-            <app-elemental-card
-              [card]="card"
-              [selectable]="isSelectable(card)"
-              [selection]="selectionFor(card)"
-              [targetable]="isTargetable(card)"
-              [highlight]="isHighlighted(card)"
-              [hpFx]="hpFxFor(card)"
-              [spawn]="spawnIds().has(card.instanceId)"
-              [currentTurn]="currentTurn()"
-              (cardClick)="fieldCardClick.emit(card)"
-              (inspect)="inspect.emit($event)"
-            />
+            <div
+              [class.triangle-card__inner]="layout() === 'triangle'"
+              [style.width.px]="layout() === 'triangle' ? (triangleLayouts()[index]?.cardW ?? 0) : null"
+              [style.height.px]="layout() === 'triangle' ? (triangleLayouts()[index]?.cardH ?? 0) : null"
+              [style.--card-width]="layout() === 'triangle' ? (triangleLayouts()[index]?.cardW ?? 0) + 'px' : null"
+              [style.--card-height]="layout() === 'triangle' ? (triangleLayouts()[index]?.cardH ?? 0) + 'px' : null"
+            >
+              <app-elemental-card
+                [card]="card"
+                [selectable]="isSelectable(card)"
+                [selection]="selectionFor(card)"
+                [targetable]="isTargetable(card)"
+                [highlight]="isHighlighted(card)"
+                [hpFx]="hpFxFor(card)"
+                [spawn]="spawnIds().has(card.instanceId)"
+                [currentTurn]="currentTurn()"
+                (cardClick)="fieldCardClick.emit(card)"
+                (inspect)="inspect.emit($event)"
+              />
+            </div>
           </div>
         } @empty {
           <div
@@ -161,6 +191,10 @@ export class PlayerPanelComponent {
   readonly controllable = input(true);
   readonly swapMode = input(false);
   readonly currentTurn = input(0);
+  /** `row` para los paneles normales; `triangle` para los rivales del Royale. */
+  readonly layout = input<'row' | 'triangle'>('row');
+  readonly triangleSide = input<'left' | 'right'>('left');
+  readonly triangleLayouts = signal<TriangleCardLayout[]>([]);
 
   readonly fieldCardClick = output<CardInstance>();
   readonly useAbility = output<CardInstance>();
@@ -220,8 +254,10 @@ export class PlayerPanelComponent {
     });
 
     effect(() => {
-      // Recalcula cuando entra o sale una carta.
+      // Recalcula cuando entra o sale una carta, o cambia el modo de layout.
       this.player().field.length;
+      this.layout();
+      this.triangleSide();
       this.scheduleFit();
     });
   }
@@ -238,6 +274,10 @@ export class PlayerPanelComponent {
   private fitCards(): void {
     const element = this.fieldRow()?.nativeElement;
     if (!element) return;
+    if (this.layout() === 'triangle') {
+      this.fitTriangleCards(element);
+      return;
+    }
     const count = this.player().field.length;
     if (count === 0) {
       element.style.removeProperty('--card-width');
@@ -250,6 +290,49 @@ export class PlayerPanelComponent {
     const size = computeCardSize(rect.width, rect.height, count, gap);
     element.style.setProperty('--card-width', `${size.width}px`);
     element.style.setProperty('--card-height', `${size.height}px`);
+  }
+
+  /**
+   * Coloca las cartas en abanico diagonal para el triángulo del Royale.
+   * Cada carta se gira 60°; el hueco reservado usa la caja girada.
+   */
+  private fitTriangleCards(element: HTMLElement): void {
+    const count = this.player().field.length;
+    if (count === 0) return;
+
+    const rect = element.getBoundingClientRect();
+    const width = Math.max(0, rect.width);
+    const height = Math.max(0, rect.height);
+    const angle = (60 * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(angle));
+    const sin = Math.abs(Math.sin(angle));
+    const overlap = count > 1 ? 0.42 : 0;
+    const totalFactor = 1 + (count - 1) * (1 - overlap);
+
+    let cardWidth = Math.min(
+      (width - CARD_CHROME_HEIGHT * sin) / (cos + sin),
+      (height / totalFactor - CARD_CHROME_HEIGHT * cos) / (sin + cos),
+      96,
+    );
+    cardWidth = Math.max(30, Math.floor(cardWidth));
+
+    const cardHeight = cardWidth + CARD_CHROME_HEIGHT;
+    const bboxWidth = cardWidth * cos + cardHeight * sin;
+    const bboxHeight = cardWidth * sin + cardHeight * cos;
+    const stepX = count > 1 ? Math.max(0, (width - bboxWidth) / (count - 1)) : 0;
+    const stepY = count > 1 ? Math.max(0, bboxHeight * (1 - overlap)) : 0;
+    const right = this.triangleSide() === 'right';
+
+    this.triangleLayouts.set(
+      Array.from({ length: count }, (_, index) => ({
+        left: right ? Math.max(0, width - bboxWidth) - index * stepX : index * stepX,
+        top: Math.max(0, height - bboxHeight) - index * stepY,
+        slotW: bboxWidth,
+        slotH: bboxHeight,
+        cardW: cardWidth,
+        cardH: cardHeight,
+      })),
+    );
   }
 
   isSelectable(card: CardInstance): boolean {

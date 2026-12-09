@@ -41,8 +41,8 @@ interface FieldEntry {
 }
 
 function findFieldCard(state: GameState, instanceId: string): FieldEntry | null {
-  for (const playerId of ['P1', 'P2'] as const) {
-    const card = state.players[playerId].field.find(
+  for (const playerId of state.playerOrder) {
+    const card = state.players[playerId]?.field.find(
       (candidate) => candidate.instanceId === instanceId,
     );
     if (card) {
@@ -146,7 +146,9 @@ export function buildBattleFx(
     kind === 'counter' ? pending.attackerInstanceId : pending.targetInstanceId;
   const source = findFieldCard(preState, sourceInstanceId) ?? attacker;
   const targetPlayerId =
-    kind === 'counter' ? attacker.playerId : opponentOf(attacker.playerId);
+    kind === 'counter'
+      ? attacker.playerId
+      : (pending.targetPlayerId ?? opponentOf(attacker.playerId));
 
   const roll = lastDice(events) ?? (kind === 'counter' ? pending.counterRoll : pending.roll);
 

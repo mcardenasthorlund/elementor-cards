@@ -12,6 +12,7 @@ import type {
   PlayerId,
   PlayerIntent,
   RoomAck,
+  RoomMode,
   RoomView,
   ServerToClientEvents,
   StickerId,
@@ -88,6 +89,7 @@ export class OnlineGameService {
   readonly turnDurationMs = signal<number>(TURN_MS);
   readonly animating = signal(false);
   readonly rivalIntent = signal<IntentUpdate | null>(null);
+  readonly intents = signal<Partial<Record<PlayerId, PlayerIntent>>>({});
   readonly error = signal<string | null>(null);
   readonly playerId = signal<PlayerId | null>(null);
   readonly roomCode = signal<string | null>(null);
@@ -152,6 +154,7 @@ export class OnlineGameService {
     socket.on('disconnect', () => {
       this.connection.set('reconnecting');
       this.rivalIntent.set(null);
+      this.intents.set({});
       this.turnDeadline.set(null);
     });
     socket.on('connect_error', () => {
@@ -166,6 +169,7 @@ export class OnlineGameService {
     socket.on('game:intent', (update) => {
       if (update.playerId === this.playerId()) return;
       this.rivalIntent.set(update);
+      this.intents.update((current) => ({ ...current, [update.playerId]: update.intent }));
     });
     socket.on('sticker:received', (sticker) => {
       this.receiveSticker(sticker);
@@ -190,17 +194,40 @@ export class OnlineGameService {
     return this.tryReconnect();
   }
 
-  createRoom(name: string): Promise<boolean> {
+  createRoom(
+    name: string,
+    options: { mode?: RoomMode; maxPlayers?: number } = {},
+  ): Promise<boolean> {
     this.connect();
     const socket = this.socket;
     if (!socket) return Promise.resolve(false);
-    return this.ack<RoomAck>((callback) => socket.emit('room:create', { name }, callback))
+    return this.ack<RoomAck>((callback) =>
+      socket.emit('room:create', { name, ...options }, callback),
+    )
       .then((response) => {
         if (!response.ok) {
           this.showError(response.error.message);
           return false;
         }
         this.applyRoomAck(response);
+        return true;
+      })
+      .catch((error) => {
+        this.showError(this.messageOf(error));
+        return false;
+      });
+  }
+
+  startRoom(): Promise<boolean> {
+    this.connect();
+    const socket = this.socket;
+    if (!socket) return Promise.resolve(false);
+    return this.ack<GameActionAck>((callback) => socket.emit('room:start', callback))
+      .then((response) => {
+        if (!response.ok) {
+          if (response.error) this.showError(response.error.message);
+          return false;
+        }
         return true;
       })
       .catch((error) => {
@@ -443,6 +470,7 @@ export class OnlineGameService {
     if (update.version <= this.lastReceivedVersion) return;
     this.lastReceivedVersion = update.version;
     this.rivalIntent.set(null);
+    this.intents.set({});
     this.lastIntentKey = '';
 
     if (this.animating()) {
@@ -789,6 +817,7 @@ export class OnlineGameService {
     this.turnDurationMs.set(TURN_MS);
     this.animating.set(false);
     this.rivalIntent.set(null);
+    this.intents.set({});
     this.lastIntentKey = '';
     this.autoRollKey = '';
     this.playerId.set(null);
@@ -843,6 +872,7 @@ export class OnlineGameService {
     this.turnDurationMs.set(TURN_MS);
     this.animating.set(false);
     this.rivalIntent.set(null);
+    this.intents.set({});
     this.lastIntentKey = '';
     this.autoRollKey = '';
     this.playerId.set(null);

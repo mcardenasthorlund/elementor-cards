@@ -1,10 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import type { GameState, PlayerId, RoomStatus, RoomView } from '../../shared/src/index';
+import type { GameState, PlayerId, RoomMode, RoomStatus, RoomView } from '../../shared/src/index';
 import { createGame, TURN_MS } from '../../shared/src/index';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_PREFIX = 'ELM-';
 const DEFAULT_TTL_MS = 2 * 60 * 60 * 1000;
+const SEAT_ORDER = ['P1', 'P2', 'P3', 'P4'] as const;
 
 export interface RoomPlayer {
   id: PlayerId;
@@ -19,6 +20,8 @@ export interface Room {
   createdAt: number;
   lastActivity: number;
   status: RoomStatus;
+  mode: RoomMode;
+  maxPlayers: number;
   players: Partial<Record<PlayerId, RoomPlayer>>;
   state: GameState | null;
   version: number;
@@ -73,8 +76,14 @@ export class RoomManager {
     this.debugTools = options.debugTools ?? true;
   }
 
-  create(name: string): { room: Room; player: RoomPlayer } {
+  create(
+    name: string,
+    options: { mode?: RoomMode; maxPlayers?: number } = {},
+  ): { room: Room; player: RoomPlayer } {
     const code = this.generateCode();
+    const mode = options.mode ?? 'duel';
+    const maxPlayers =
+      mode === 'royale' ? Math.min(4, Math.max(3, options.maxPlayers ?? 3)) : 2;
     const player: RoomPlayer = {
       id: 'P1',
       token: randomUUID(),
@@ -87,6 +96,8 @@ export class RoomManager {
       createdAt: Date.now(),
       lastActivity: Date.now(),
       status: 'WAITING',
+      mode,
+      maxPlayers,
       players: { P1: player },
       state: null,
       version: 0,
@@ -108,20 +119,25 @@ export class RoomManager {
     if (room.status !== 'WAITING') {
       throw new RoomError('ROOM_FULL', 'La sala ya está completa o en partida.');
     }
-    if (room.players.P2) {
-      throw new RoomError('ROOM_FULL', 'La sala ya tiene dos jugadores.');
+
+    const seat = SEAT_ORDER.find((playerId) => !room.players[playerId]);
+    if (!seat || Object.keys(room.players).length >= room.maxPlayers) {
+      throw new RoomError('ROOM_FULL', 'La sala ya está completa.');
     }
 
     const player: RoomPlayer = {
-      id: 'P2',
+      id: seat,
       token: randomUUID(),
       name: normalizeName(name),
       socketId: null,
       connected: false,
     };
-    room.players.P2 = player;
+    room.players[seat] = player;
     room.lastActivity = Date.now();
-    this.startGame(room);
+
+    if (room.mode === 'duel') {
+      this.startGame(room);
+    }
     return { room, player };
   }
 
@@ -130,7 +146,7 @@ export class RoomManager {
     const room = this.rooms.get(code);
     if (!room) throw new RoomError('ROOM_NOT_FOUND', 'La sala no existe o ha caducado.');
 
-    for (const playerId of ['P1', 'P2'] as const) {
+    for (const playerId of SEAT_ORDER) {
       const player = room.players[playerId];
       if (player && player.token === token) {
         room.lastActivity = Date.now();
@@ -152,7 +168,7 @@ export class RoomManager {
 
   disconnect(socketId: string): Room | null {
     for (const room of this.rooms.values()) {
-      for (const playerId of ['P1', 'P2'] as const) {
+      for (const playerId of SEAT_ORDER) {
         const player = room.players[playerId];
         if (player?.socketId === socketId) {
           player.socketId = null;
@@ -176,8 +192,8 @@ export class RoomManager {
   cleanup(now = Date.now()): string[] {
     const removed: string[] = [];
     for (const [code, room] of this.rooms) {
-      const anyConnected = (['P1', 'P2'] as const).some(
-        (playerId) => room.players[playerId]?.connected === true,
+      const anyConnected = Object.values(room.players).some(
+        (player) => player?.connected === true,
       );
       if (!anyConnected && now - room.lastActivity > this.ttlMs) {
         this.rooms.delete(code);
@@ -188,36 +204,53 @@ export class RoomManager {
   }
 
   toRoomView(room: Room): RoomView {
-    const players = (['P1', 'P2'] as const)
-      .map((playerId) => {
-        const player = room.players[playerId];
-        if (!player) return null;
-        return {
-          id: player.id,
-          name: player.name,
-          connected: player.connected,
-          ready: room.state?.players[playerId].ready ?? false,
-        };
-      })
-      .filter((player): player is NonNullable<typeof player> => player !== null);
+    const players = SEAT_ORDER.map((playerId) => {
+      const player = room.players[playerId];
+      if (!player) return null;
+      return {
+        id: player.id,
+        name: player.name,
+        connected: player.connected,
+        ready: room.state?.players[playerId]?.ready ?? false,
+      };
+    }).filter((player): player is NonNullable<typeof player> => player !== null);
+
+    const minPlayers = room.mode === 'royale' ? 3 : 2;
+    const canStart =
+      room.status === 'WAITING' &&
+      players.length >= minPlayers &&
+      players.length <= room.maxPlayers &&
+      players.every((player) => player.connected);
 
     return {
       code: room.code,
       status: room.status,
+      mode: room.mode,
+      maxPlayers: room.maxPlayers,
       hostId: 'P1',
       players,
       rematchVotes: [...room.rematchVotes],
+      canStart,
       debugTools: this.debugTools,
     };
   }
 
   startGame(room: Room): void {
-    const p1 = room.players.P1;
-    const p2 = room.players.P2;
-    if (!p1 || !p2) throw new RoomError('ROOM_NOT_READY', 'Faltan jugadores.');
+    const seated = SEAT_ORDER.map((playerId) => room.players[playerId]).filter(
+      (player): player is RoomPlayer => Boolean(player),
+    );
+    const minPlayers = room.mode === 'royale' ? 3 : 2;
+    if (seated.length < minPlayers) {
+      throw new RoomError(
+        'ROOM_NOT_READY',
+        room.mode === 'royale'
+          ? 'La sala necesita al menos tres jugadores.'
+          : 'Faltan jugadores.',
+      );
+    }
+
     room.state = createGame({
-      p1Name: p1.name,
-      p2Name: p2.name,
+      players: seated.map((player) => ({ id: player.id, name: player.name })),
       seed: randomInt(0, 0xffffffff),
     });
     room.status = 'IN_PROGRESS';

@@ -358,6 +358,41 @@ describe('online sockets', () => {
     expect(invalid.error?.code).toBe('INVALID_PAYLOAD');
   });
 
+  it('permite al host iniciar una sala Royale de tres jugadores', async () => {
+    const a = await connect();
+    const created = await request<RoomAck>((callback) =>
+      a.emit('room:create', { name: 'Ana', mode: 'royale', maxPlayers: 3 }, callback),
+    );
+    if (!created.ok) throw new Error(created.error.message);
+    expect(created.room.mode).toBe('royale');
+    expect(created.room.maxPlayers).toBe(3);
+
+    const b = await connect();
+    const c = await connect();
+    const joinedB = await request<RoomAck>((callback) =>
+      b.emit('room:join', { code: created.code, name: 'Luis' }, callback),
+    );
+    const joinedC = await request<RoomAck>((callback) =>
+      c.emit('room:join', { code: created.code, name: 'Eva' }, callback),
+    );
+    if (!joinedB.ok || !joinedC.ok) throw new Error('No se pudo unir la sala');
+    expect(joinedB.room.status).toBe('WAITING');
+    expect(joinedC.room.canStart).toBe(true);
+
+    const updates = [nextGame(a), nextGame(b), nextGame(c)];
+    const start = await request<GameActionAck>((callback) =>
+      a.emit('room:start', callback),
+    );
+    expect(start.ok).toBe(true);
+
+    const [gameA, gameB, gameC] = await Promise.all(updates);
+    expect(gameA.view.playerOrder).toEqual(['P1', 'P2', 'P3']);
+    expect(gameA.view.players.P2.fieldCount).toBe(3);
+    expect(gameA.view.players.P3.fieldCount).toBe(3);
+    expect(gameB.view.viewerId).toBe('P2');
+    expect(gameC.view.viewerId).toBe('P3');
+  });
+
   it('rechaza payloads inválidos', async () => {
     const { socket } = await createRoom('Ana');
     const response = await request<GameActionAck>((callback) =>

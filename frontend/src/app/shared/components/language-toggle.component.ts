@@ -12,11 +12,12 @@ import { I18nService } from '../../core/i18n/i18n.service';
     >
       <button
         type="button"
-        class="flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-black transition"
+        class="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-black transition sm:gap-1"
         [class.bg-white]="!i18n.isEnglish()"
         [class.text-slate-950]="!i18n.isEnglish()"
         [class.text-slate-400]="i18n.isEnglish()"
         [attr.aria-pressed]="!i18n.isEnglish()"
+        [attr.aria-label]="i18n.t('language.spanish')"
         [attr.title]="i18n.t('language.spanish')"
         (click)="i18n.setLocale('es')"
       >
@@ -28,15 +29,16 @@ import { I18nService } from '../../core/i18n/i18n.service';
           <rect width="24" height="16" fill="#AA151B" />
           <rect y="4" width="24" height="8" fill="#F1BF00" />
         </svg>
-        ES
+        <span class="hidden sm:inline">ES</span>
       </button>
       <button
         type="button"
-        class="flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-black transition"
+        class="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-black transition sm:gap-1"
         [class.bg-white]="i18n.isEnglish()"
         [class.text-slate-950]="i18n.isEnglish()"
         [class.text-slate-400]="!i18n.isEnglish()"
         [attr.aria-pressed]="i18n.isEnglish()"
+        [attr.aria-label]="i18n.t('language.english')"
         [attr.title]="i18n.t('language.english')"
         (click)="i18n.setLocale('en')"
       >
@@ -51,7 +53,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
           <path d="M12 0v16M0 8h24" stroke="#ffffff" stroke-width="6.4" />
           <path d="M12 0v16M0 8h24" stroke="#C8102E" stroke-width="3.2" />
         </svg>
-        EN
+        <span class="hidden sm:inline">EN</span>
       </button>
     </div>
   `,

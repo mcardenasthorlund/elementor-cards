@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, PlayerId } from '@shared/models/game-state.model';
@@ -108,6 +108,7 @@ export class OnlineGameBoardComponent {
   readonly selectedSwap = signal<ReadonlySet<string>>(new Set<string>());
   readonly swapMode = signal(false);
   readonly inspectCard = signal<CardInstance | null>(null);
+  readonly isLandscape = signal(false);
   readonly rulesOpen = signal(false);
   readonly stickersOpen = signal(false);
   readonly exitConfirm = signal(false);
@@ -137,14 +138,53 @@ export class OnlineGameBoardComponent {
 
   readonly me = computed<PlayerView | null>(() => {
     const view = this.view();
-    return view ? view.players[view.viewerId] : null;
+    return view ? view.players[view.viewerId] ?? null : null;
   });
 
-  readonly rival = computed<PlayerView | null>(() => {
+  readonly opponents = computed<PlayerView[]>(() => {
     const view = this.view();
-    if (!view) return null;
-    return view.players[view.viewerId === 'P1' ? 'P2' : 'P1'];
+    if (!view) return [];
+    return view.playerOrder
+      .filter((playerId) => playerId !== view.viewerId)
+      .map((playerId) => view.players[playerId])
+      .filter((player): player is PlayerView => Boolean(player) && !player.eliminated);
   });
+
+  readonly players = computed<PlayerView[]>(() => {
+    const view = this.view();
+    if (!view) return [];
+    return view.playerOrder
+      .map((playerId) => view.players[playerId])
+      .filter((player): player is PlayerView => Boolean(player));
+  });
+
+  readonly firstOpponentName = computed(() => this.opponents()[0]?.name ?? '');
+
+  readonly disconnectedNames = computed(() => {
+    const room = this.room();
+    if (!room) return '';
+    return this.opponents()
+      .filter(
+        (opponent) =>
+          room.players.find((player) => player.id === opponent.id)?.connected === false,
+      )
+      .map((opponent) => opponent.name)
+      .join(', ');
+  });
+
+  readonly lobbyRoute = computed(() => (this.room()?.mode === 'royale' ? '/royale' : '/online'));
+
+  readonly isRoyale = computed(() => this.room()?.mode === 'royale');
+
+  readonly viewerEliminated = computed(
+    () => Boolean(this.me()?.eliminated && this.view()?.phase !== 'GAME_OVER'),
+  );
+
+  readonly ranking = computed(() =>
+    [...this.players()].sort(
+      (a, b) => (a.placement ?? Number.MAX_SAFE_INTEGER) - (b.placement ?? Number.MAX_SAFE_INTEGER),
+    ),
+  );
 
   readonly phase = computed(() => this.view()?.phase ?? 'PREPARE');
   readonly turnNumber = computed(() => this.view()?.turnNumber ?? 1);
@@ -283,14 +323,18 @@ export class OnlineGameBoardComponent {
   readonly stickerFromName = computed(() => {
     const view = this.view();
     if (!view) return this.i18n.t('common.rival');
-    return view.players[view.viewerId === 'P1' ? 'P2' : 'P1'].name;
+    const from = this.activeSticker()?.from;
+    return from ? (view.players[from]?.name ?? this.i18n.t('common.rival')) : this.i18n.t('common.rival');
   });
 
   readonly rivalConnected = computed(() => {
-    const rival = this.rival();
+    const opponents = this.opponents();
     const room = this.room();
-    if (!rival || !room) return true;
-    return room.players.find((player) => player.id === rival.id)?.connected ?? true;
+    if (opponents.length === 0 || !room) return true;
+    return opponents.every(
+      (opponent) =>
+        room.players.find((player) => player.id === opponent.id)?.connected ?? true,
+    );
   });
 
   readonly isMyTurn = computed(() => {
@@ -325,7 +369,9 @@ export class OnlineGameBoardComponent {
     if (!view || !me || !targetId || !attacker || view.phase !== 'PLAY' || view.pendingAttack) {
       return null;
     }
-    const target = this.rival()?.field.find((card) => card.instanceId === targetId);
+    const target = this.opponents()
+      .flatMap((opponent) => opponent.field)
+      .find((card) => card.instanceId === targetId);
     if (!target || target.currentHp <= 0 || !this.targetableIds().has(targetId)) return null;
     return target;
   });
@@ -337,7 +383,9 @@ export class OnlineGameBoardComponent {
     if (!view || !targetId || !attacker || view.phase !== 'PLAY' || view.pendingAttack) {
       return null;
     }
-    const target = this.rival()?.field.find((card) => card.instanceId === targetId);
+    const target = this.opponents()
+      .flatMap((opponent) => opponent.field)
+      .find((card) => card.instanceId === targetId);
     if (
       !target ||
       target.currentHp <= 0 ||
@@ -383,14 +431,16 @@ export class OnlineGameBoardComponent {
   );
 
   readonly rivalIntentView = computed(() => {
-    const update = this.game.rivalIntent();
     const view = this.view();
-    if (!update || !view || update.playerId === view.viewerId) return null;
-    if (view.activePlayer !== update.playerId) return null;
+    const active = view?.activePlayer;
+    if (!view || !active || active === view.viewerId) return null;
 
-    const rival = view.players[update.playerId];
+    const intent = this.game.intents()[active];
+    if (!intent || intent.type === 'idle') return null;
+
+    const rival = view.players[active];
     const me = view.players[view.viewerId];
-    const intent = update.intent;
+    if (!rival || !me) return null;
     if (intent.type === 'attack') {
       const attacker = rival.field.find(
         (card) => card.instanceId === intent.attackerId && card.currentHp > 0,
@@ -449,15 +499,20 @@ export class OnlineGameBoardComponent {
 
   readonly targetableIds = computed<ReadonlySet<string>>(() => {
     const view = this.view();
-    const rival = this.rival();
+    const opponents = this.opponents();
     const attacker = this.selectedAttacker();
-    if (!view || !rival || !attacker || view.phase !== 'PLAY' || view.pendingAttack) {
+    if (!view || opponents.length === 0 || !attacker || view.phase !== 'PLAY' || view.pendingAttack) {
       return new Set<string>();
     }
     const result = new Set<string>();
-    for (const card of rival.field) {
-      if (card.currentHp <= 0) continue;
-      result.add(card.instanceId);
+    const primaryId = this.selectedTargetId();
+    const splitOwner = this.splitMode() && primaryId ? this.cardOwnerId(primaryId) : null;
+    for (const opponent of opponents) {
+      if (splitOwner && opponent.id !== splitOwner) continue;
+      for (const card of opponent.field) {
+        if (card.currentHp <= 0) continue;
+        result.add(card.instanceId);
+      }
     }
     return result;
   });
@@ -478,7 +533,7 @@ export class OnlineGameBoardComponent {
     const ability = card.definition.active;
     if (!ability || ability.timing !== 'active') return null;
 
-    const rival = view.players[view.viewerId === 'P1' ? 'P2' : 'P1'];
+    const rivalFields = this.opponents().map((opponent) => opponent.field);
     const targets: PickerTarget[] = [];
 
     for (const effect of ability.effects) {
@@ -520,12 +575,31 @@ export class OnlineGameBoardComponent {
               target: { kind: 'self' },
             });
           } else {
-            for (const victim of rival.field) {
+            for (const field of rivalFields) {
+              for (const victim of field) {
+                if (victim.currentHp <= 0) continue;
+                targets.push({
+                  label: this.i18n.t('picker.buffEnemy', {
+                    amount: `${effect.amount > 0 ? '+' : ''}${effect.amount}`,
+                    name: cardName(this.i18n, victim.definition),
+                  }),
+                  target: { kind: 'card', instanceId: victim.instanceId },
+                });
+              }
+            }
+          }
+          break;
+        }
+        case 'directCardDamage': {
+          for (const field of rivalFields) {
+            for (const victim of field) {
               if (victim.currentHp <= 0) continue;
               targets.push({
-                label: this.i18n.t('picker.buffEnemy', {
-                  amount: `${effect.amount > 0 ? '+' : ''}${effect.amount}`,
+                label: this.i18n.t('picker.damage', {
+                  amount: effect.amount,
                   name: cardName(this.i18n, victim.definition),
+                  hp: victim.currentHp,
+                  max: victim.maxHp,
                 }),
                 target: { kind: 'card', instanceId: victim.instanceId },
               });
@@ -533,30 +607,17 @@ export class OnlineGameBoardComponent {
           }
           break;
         }
-        case 'directCardDamage': {
-          for (const victim of rival.field) {
-            if (victim.currentHp <= 0) continue;
-            targets.push({
-              label: this.i18n.t('picker.damage', {
-                amount: effect.amount,
-                name: cardName(this.i18n, victim.definition),
-                hp: victim.currentHp,
-                max: victim.maxHp,
-              }),
-              target: { kind: 'card', instanceId: victim.instanceId },
-            });
-          }
-          break;
-        }
         case 'freezeCard': {
-          for (const victim of rival.field) {
-            if (victim.currentHp <= 0) continue;
-            targets.push({
-              label: this.i18n.t('picker.freeze', {
-                name: cardName(this.i18n, victim.definition),
-              }),
-              target: { kind: 'card', instanceId: victim.instanceId },
-            });
+          for (const field of rivalFields) {
+            for (const victim of field) {
+              if (victim.currentHp <= 0) continue;
+              targets.push({
+                label: this.i18n.t('picker.freeze', {
+                  name: cardName(this.i18n, victim.definition),
+                }),
+                target: { kind: 'card', instanceId: victim.instanceId },
+              });
+            }
           }
           break;
         }
@@ -596,12 +657,13 @@ export class OnlineGameBoardComponent {
   });
 
   constructor() {
+    this.updateLandscape();
     this.game.connect();
     if (!this.game.view()) {
       this.restoring.set(true);
       void this.game.restoreSession().finally(() => {
         this.restoring.set(false);
-        if (!this.game.view()) void this.router.navigate(['/online']);
+        if (!this.game.view()) void this.router.navigate([this.lobbyRoute()]);
       });
     }
 
@@ -610,11 +672,11 @@ export class OnlineGameBoardComponent {
       const view = this.game.view();
       if (this.restoring()) return;
       if (!room && !view) {
-        void this.router.navigate(['/online']);
+        void this.router.navigate([this.lobbyRoute()]);
         return;
       }
       if (room?.status === 'WAITING') {
-        void this.router.navigate(['/online']);
+        void this.router.navigate([this.lobbyRoute()]);
       }
     });
 
@@ -631,6 +693,26 @@ export class OnlineGameBoardComponent {
       this.picker.set(null);
       this.fusionConfirm.set(null);
     });
+  }
+
+  @HostListener('window:resize')
+  protected onWindowResize(): void {
+    this.updateLandscape();
+  }
+
+  private updateLandscape(): void {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    this.isLandscape.set(
+      window.matchMedia('(orientation: landscape) and (min-width: 700px)').matches,
+    );
+  }
+
+  protected cardOwnerId(instanceId: string): PlayerId | null {
+    return (
+      this.opponents().find((opponent) =>
+        opponent.field.some((card) => card.instanceId === instanceId),
+      )?.id ?? null
+    );
   }
 
   protected phaseLabel(): string {
@@ -790,6 +872,8 @@ export class OnlineGameBoardComponent {
     }
 
     if (!this.targetableIds().has(card.instanceId)) return;
+    const primaryId = this.selectedTargetId();
+    if (this.splitMode() && primaryId && this.cardOwnerId(primaryId) !== ownerId) return;
     const attacker = this.selectedAttacker();
     if (!attacker) return;
 
@@ -1052,7 +1136,7 @@ export class OnlineGameBoardComponent {
 
   protected leave(): void {
     this.game.leave();
-    void this.router.navigate(['/online']);
+    void this.router.navigate([this.lobbyRoute()]);
   }
 
   protected confirmLeave(): void {

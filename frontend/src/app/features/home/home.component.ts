@@ -126,6 +126,26 @@ import { AmbientDuelComponent } from './ambient-duel.component';
           </div>
         </div>
 
+        <button
+          type="button"
+          class="glass-soft mt-3 flex w-full max-w-md items-center gap-3 rounded-2xl border-amber-300/20 p-4 text-left transition hover:bg-white/10"
+          (click)="openRoyale()"
+        >
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-amber-300/30 bg-amber-400/10 text-lg">
+            ⚔️
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-[9px] font-bold uppercase tracking-[0.2em] text-amber-300">
+              {{ i18n.t('home.royaleMode') }}
+            </span>
+            <span class="block text-sm font-black text-white">{{ i18n.t('home.playRoyale') }}</span>
+            <span class="mt-0.5 block text-[10px] leading-snug text-slate-500">
+              {{ i18n.t('home.royaleIntro') }}
+            </span>
+          </span>
+          <span class="text-lg text-slate-500" aria-hidden="true">›</span>
+        </button>
+
         <div class="mt-3 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-2">
           <div class="glass-soft relative overflow-hidden rounded-2xl p-3">
             <div class="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-violet-400/15 blur-2xl"></div>
@@ -362,6 +382,10 @@ export class HomeComponent {
 
   protected startDev(): void {
     this.pendingMode.set('dev');
+  }
+
+  protected openRoyale(): void {
+    void this.router.navigate(['/royale']);
   }
 
   protected confirmStart(mode: 'bot' | 'dev'): void {

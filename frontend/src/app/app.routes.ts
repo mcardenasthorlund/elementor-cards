@@ -16,7 +16,19 @@ export const routes: Routes = [
       import('./features/online/online-lobby.component').then((m) => m.OnlineLobbyComponent),
   },
   {
+    path: 'royale',
+    loadComponent: () =>
+      import('./features/online/online-lobby.component').then((m) => m.OnlineLobbyComponent),
+  },
+  {
     path: 'online/game',
+    loadComponent: () =>
+      import('./features/online/online-game-board.component').then(
+        (m) => m.OnlineGameBoardComponent,
+      ),
+  },
+  {
+    path: 'royale/game',
     loadComponent: () =>
       import('./features/online/online-game-board.component').then(
         (m) => m.OnlineGameBoardComponent,

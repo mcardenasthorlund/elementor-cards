@@ -65,4 +65,47 @@ describe('RoomManager', () => {
     expect(manager.leave(room.code)?.code).toBe(room.code);
     expect(manager.get(room.code)).toBeUndefined();
   });
+
+  it('crea una sala Royale de tres asientos sin autoiniciar', () => {
+    const manager = new RoomManager();
+    const { room } = manager.create('Ana', { mode: 'royale', maxPlayers: 3 });
+    const second = manager.join(room.code, 'Luis');
+    const third = manager.join(room.code, 'Eva');
+
+    expect(room.mode).toBe('royale');
+    expect(room.maxPlayers).toBe(3);
+    expect(second.room.status).toBe('WAITING');
+    expect(third.player.id).toBe('P3');
+    expect(Object.keys(room.players).sort()).toEqual(['P1', 'P2', 'P3']);
+    expect(room.state).toBeNull();
+  });
+
+  it('solo permite iniciar la Royale con los tres conectados', () => {
+    const manager = new RoomManager();
+    const { room } = manager.create('Ana', { mode: 'royale', maxPlayers: 3 });
+    manager.join(room.code, 'Luis');
+    const third = manager.join(room.code, 'Eva');
+
+    expect(manager.toRoomView(room).canStart).toBe(false);
+
+    manager.attach(room, room.players.P1!, 'socket-1');
+    manager.attach(room, room.players.P2!, 'socket-2');
+    manager.attach(room, third.player, 'socket-3');
+    expect(manager.toRoomView(room).canStart).toBe(true);
+
+    manager.startGame(room);
+    expect(room.status).toBe('IN_PROGRESS');
+    expect(room.state?.playerOrder).toEqual(['P1', 'P2', 'P3']);
+    expect(room.state?.players.P3?.name).toBe('Eva');
+    expect(room.state?.phase).toBe('PREPARE');
+  });
+
+  it('rechaza un cuarto jugador en Royale de tres', () => {
+    const manager = new RoomManager();
+    const { room } = manager.create('Ana', { mode: 'royale', maxPlayers: 3 });
+    manager.join(room.code, 'Luis');
+    manager.join(room.code, 'Eva');
+
+    expect(() => manager.join(room.code, 'Marta')).toThrow('completa');
+  });
 });

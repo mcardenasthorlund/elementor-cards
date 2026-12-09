@@ -1,6 +1,6 @@
 import type { CardInstance } from './card.model';
 
-export type PlayerId = 'P1' | 'P2';
+export type PlayerId = 'P1' | 'P2' | 'P3' | 'P4';
 
 export const MAX_PLAYER_HP = 10;
 export const STARTING_PLAYER_HP = 10;
@@ -19,6 +19,10 @@ export type AttackStage = 'ROLL' | 'DEFENSE' | 'REROLL' | 'COUNTER' | 'CURSE';
 export interface PendingAttack {
   attackerInstanceId: string;
   targetInstanceId: string;
+  /** Dueño de la carta atacante. Se infiere si falta (compatibilidad 1v1). */
+  attackerPlayerId?: PlayerId;
+  /** Dueño de la carta objetivo. Se infiere si falta (compatibilidad 1v1). */
+  targetPlayerId?: PlayerId;
   stage: AttackStage;
   roll: number | null;
   /** Daño base calculado para el ataque (antes de bloqueos). */
@@ -56,13 +60,20 @@ export interface PlayerState {
   activeUsedThisTurn: boolean;
   /** Su próximo turno será saltado (Castigo Divino). */
   skipNextTurn: boolean;
+  /** Ha llegado a 0 de vida y queda fuera de la partida. */
+  eliminated: boolean;
+  /** Puesto final: 1 = ganador, 2 = subcampeón, etc. */
+  placement?: number;
 }
 
 export interface GameState {
   gameId: string;
   turnNumber: number;
   phase: GamePhase;
+  /** Solo contiene los asientos presentes en la partida. */
   players: Record<PlayerId, PlayerState>;
+  /** Asientos en orden de turno. */
+  playerOrder: PlayerId[];
   activePlayer: PlayerId | null;
   initiativeWinner: PlayerId | null;
   valSums: Record<PlayerId, number> | null;
@@ -135,6 +146,7 @@ export type GameEvent =
   | { type: 'turn'; turn: number; playerId: PlayerId }
   | { type: 'skipTurn'; playerId: PlayerId }
   | { type: 'timeout'; playerId: PlayerId }
+  | { type: 'elimination'; playerId: PlayerId }
   | { type: 'gameover'; winner: PlayerId | 'draw' };
 
 export interface ActionResult {
@@ -145,6 +157,8 @@ export interface ActionResult {
 export interface NewGameConfig {
   p1Name?: string;
   p2Name?: string;
+  /** Asientos explícitos. Si existe, tiene prioridad sobre p1Name/p2Name. */
+  players?: readonly { id?: PlayerId; name: string }[];
   seed?: number;
   gameId?: string;
 }

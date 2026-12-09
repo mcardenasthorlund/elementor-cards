@@ -11,6 +11,8 @@ import type { StickerId } from './stickers';
 
 export type RoomStatus = 'WAITING' | 'IN_PROGRESS' | 'FINISHED';
 
+export type RoomMode = 'duel' | 'royale';
+
 export interface RoomPlayerView {
   id: PlayerId;
   name: string;
@@ -21,9 +23,13 @@ export interface RoomPlayerView {
 export interface RoomView {
   code: string;
   status: RoomStatus;
+  mode: RoomMode;
+  maxPlayers: number;
   hostId: PlayerId;
   players: RoomPlayerView[];
   rematchVotes: PlayerId[];
+  /** El host puede iniciar la partida con los jugadores actuales. */
+  canStart: boolean;
   /** El servidor tiene habilitadas las herramientas de superadmin. */
   debugTools: boolean;
 }
@@ -111,11 +117,15 @@ export interface StickerReceived {
 }
 
 export interface ClientToServerEvents {
-  'room:create': (payload: { name: string }, ack: (response: RoomAck) => void) => void;
+  'room:create': (
+    payload: { name: string; mode?: RoomMode; maxPlayers?: number },
+    ack: (response: RoomAck) => void,
+  ) => void;
   'room:join': (
     payload: { code: string; name: string },
     ack: (response: RoomAck) => void,
   ) => void;
+  'room:start': (ack: (response: GameActionAck) => void) => void;
   'room:reconnect': (
     payload: { code: string; token: string },
     ack: (response: RoomAck) => void,

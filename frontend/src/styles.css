@@ -97,6 +97,162 @@ button {
   height: 100%;
 }
 
+/* ---------- Royale: mesa triangular ---------- */
+
+.game-board--royale {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1.2fr) auto minmax(0, 1fr);
+  grid-template-areas:
+    'rivals rivals'
+    'battle battle'
+    'me me';
+}
+
+.game-board--royale > .royale-opponent-area {
+  grid-area: rivals;
+}
+
+.game-board--royale > .battle-panel {
+  grid-area: battle;
+  justify-self: center;
+  width: min(100%, 420px);
+}
+
+.game-board--royale > app-player-panel {
+  grid-area: me;
+}
+
+.game-board--royale .royale-opponents {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 1023px) {
+  .game-board--royale > .battle-panel {
+    width: min(100%, 360px);
+    padding: 3px 6px;
+  }
+
+  .game-board--royale .turn-timer {
+    transform: scale(0.82);
+    transform-origin: center;
+  }
+
+  .game-board--royale .battle-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .game-board--royale .battle-bar > * {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .game-board--royale .battle-bar > :last-child {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 700px) {
+  .game-board--royale {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 250px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'me battle rivals';
+  }
+
+  .game-board--royale .royale-opponents {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-board--royale > .battle-panel {
+    width: 100%;
+  }
+}
+
+.royale-opponent-area {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.royale-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.royale-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.royale-chip {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  padding: 5px 8px;
+  text-align: left;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.royale-chip--active {
+  border-color: rgba(103, 232, 249, 0.55);
+  background: rgba(8, 47, 73, 0.72);
+}
+
+.royale-chip--turn {
+  box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.35);
+}
+
+.royale-opponents {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+
+.royale-opponents > app-player-panel {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.royale-panel--hidden {
+  display: none;
+}
+
+.royale-opponents > app-player-panel.royale-panel--hidden {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .royale-strip {
+    display: none;
+  }
+
+  .royale-opponents {
+    grid-template-columns: repeat(var(--opponents, 1), minmax(0, 1fr));
+  }
+
+  .royale-panel--hidden,
+  .royale-opponents > app-player-panel.royale-panel--hidden {
+    display: block;
+  }
+}
+
 @media (max-height: 720px) {
   .game-shell {
     padding-top: 8px;
@@ -128,10 +284,33 @@ button {
     padding: 10px 14px calc(6px + env(safe-area-inset-bottom));
   }
 
+  .royale-opponents {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .game-board {
     grid-template-rows: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr) minmax(200px, 260px) minmax(0, 1fr);
     align-items: stretch;
+  }
+
+  .game-board--royale {
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 260px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'me battle rivals';
+  }
+
+  .game-board--royale > .royale-opponent-area {
+    grid-area: rivals;
+  }
+
+  .game-board--royale > .battle-panel {
+    grid-area: battle;
+    width: 100%;
+  }
+
+  .game-board--royale > app-player-panel {
+    grid-area: me;
   }
 
   .game-board .battle-panel {
@@ -1644,6 +1823,60 @@ button {
 
 .field-row {
   min-height: 0;
+}
+
+/* ---------- Royale: abanico triangular ---------- */
+
+.player-panel--triangle {
+  padding: 5px 6px;
+}
+
+.player-panel--triangle .player-panel__meta,
+.player-panel--triangle .player-panel__badge {
+  display: none;
+}
+
+.player-panel--triangle .player-panel__avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 9px;
+}
+
+.player-panel--triangle h2 {
+  font-size: 11px;
+  line-height: 1.15;
+}
+
+.player-panel--triangle .field-row {
+  margin-top: 3px;
+}
+
+.field-row--triangle {
+  position: relative;
+  display: block;
+}
+
+.field-row--triangle .triangle-card {
+  position: absolute;
+}
+
+.triangle-card__inner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(60deg);
+}
+
+.field-row--right .triangle-card__inner {
+  transform: translate(-50%, -50%) rotate(-60deg);
+}
+
+.triangle-card__inner app-elemental-card {
+  display: block;
+}
+
+.triangle-card--active {
+  z-index: 30 !important;
 }
 
 /* ---------- Efectos de combate ---------- */

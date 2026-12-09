@@ -20,6 +20,8 @@ export interface PlayerView {
   ready: boolean;
   mulliganUsed: boolean;
   activeUsedThisTurn: boolean;
+  eliminated: boolean;
+  placement?: number;
 }
 
 export interface GameView {
@@ -27,6 +29,7 @@ export interface GameView {
   turnNumber: number;
   phase: GamePhase;
   players: Record<PlayerId, PlayerView>;
+  playerOrder: PlayerId[];
   viewerId: PlayerId;
   activePlayer: PlayerId | null;
   initiativeWinner: PlayerId | null;
@@ -46,8 +49,8 @@ export function toGameView(state: GameState, viewerId: PlayerId): GameView {
   const fieldsRevealed = state.phase !== 'PREPARE';
   const players = {} as Record<PlayerId, PlayerView>;
 
-  for (const playerId of ['P1', 'P2'] as const) {
-    const player = state.players[playerId];
+  for (const playerId of state.playerOrder) {
+    const player = state.players[playerId]!;
     const isViewer = playerId === viewerId;
     const showField = isViewer || fieldsRevealed;
 
@@ -62,6 +65,8 @@ export function toGameView(state: GameState, viewerId: PlayerId): GameView {
       ready: player.ready,
       mulliganUsed: player.mulliganUsed,
       activeUsedThisTurn: player.activeUsedThisTurn,
+      eliminated: player.eliminated,
+      placement: player.placement,
     };
   }
 
@@ -70,6 +75,7 @@ export function toGameView(state: GameState, viewerId: PlayerId): GameView {
     turnNumber: state.turnNumber,
     phase: state.phase,
     players,
+    playerOrder: [...state.playerOrder],
     viewerId,
     activePlayer: state.activePlayer,
     initiativeWinner: state.initiativeWinner,

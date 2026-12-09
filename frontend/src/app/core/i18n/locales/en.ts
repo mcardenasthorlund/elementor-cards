@@ -88,6 +88,9 @@ export const en: Record<TranslationKey, string> = {
     'Three cards, ten health points and a board that never stops. Play against the System Bot, challenge a friend in DEV Mode or share an online room.',
   'home.mainMode': 'Main mode',
   'home.playOnline': 'Play online',
+  'home.royaleMode': 'Battle Royale',
+  'home.royaleIntro': '3-player rooms. Free-for-all until only one remains.',
+  'home.playRoyale': 'Enter Battle Royale',
   'home.roomsBadge': 'ELM Rooms',
   'home.onlineHelp':
     'Create a room and share the code, or join with your rival’s code. Each one from their own device.',
@@ -144,6 +147,20 @@ export const en: Record<TranslationKey, string> = {
   'lobby.serverHelp':
     'The connection goes through the room server. If it drops, you can reconnect with the same code.',
   'lobby.footer': 'Element Fights · online · {connection}',
+
+  // Battle Royale lobby
+  'royale.tag': 'Royale mode',
+  'royale.title': 'Battle Royale',
+  'royale.subtitle': '3-player rooms · free-for-all',
+  'royale.intro':
+    'Create a three-player room and share the code. Once all three are in, the host starts the game.',
+  'royale.start': 'Start game',
+  'royale.needPlayers': 'Waiting for more players.',
+  'royale.waitingHost': 'Waiting for the host to start the game…',
+  'royale.host': 'Host',
+  'royale.slotEmpty': 'Open seat',
+  'royale.playersCount': '{count}/{max} players',
+  'royale.modeBadge': '3 players',
 
   // Privacy / credits / update
   'privacy.title': 'Privacy screen',
@@ -401,6 +418,8 @@ export const en: Record<TranslationKey, string> = {
   'online.waitingRivalTitle': 'Waiting for the rival',
   'online.waitingRivalDesc':
     'You have confirmed your 3 cards. As soon as {name} confirms, the board will be revealed.',
+  'online.waitingAllReady':
+    'You have confirmed your 3 cards. As soon as the other players confirm, the board will be revealed.',
   'online.you': '{name} (you)',
   'online.rivalWillSwap': 'They will swap {count} {unit}.',
   'online.rivalTarget': 'Target: {name}. Waiting for their confirmation.',
@@ -419,6 +438,12 @@ export const en: Record<TranslationKey, string> = {
   'online.rematchVotes': '({votes}/2)',
   'online.stickersDisabled': 'Stickers muted',
   'online.sendSticker': 'Send sticker',
+  'online.spectating': 'You are eliminated. You can keep watching the game.',
+  'online.eliminated': 'Eliminated',
+  'online.spectatorBadge': 'Spectator',
+  'online.placement': '{place}',
+  'online.rivals': 'Rivals',
+  'online.fieldCount': '{count}/3',
 
   // Superadmin
   'debug.eyebrow': 'Superadmin',

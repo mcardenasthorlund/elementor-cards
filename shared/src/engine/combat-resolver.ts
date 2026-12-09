@@ -25,8 +25,9 @@ import {
   assert,
   cloneState,
   findCardInField,
+  findCardOwner,
   GameError,
-  opponentOf,
+  nextAlivePlayerId,
 } from './state-utils';
 import { endTurn, handleCardDeath } from './game-engine';
 
@@ -37,12 +38,9 @@ interface CardOwner {
 }
 
 function ownerOf(state: GameState, instanceId: string): CardOwner {
-  for (const playerId of ['P1', 'P2'] as const) {
-    const player = state.players[playerId];
-    const card = player.field.find((candidate) => candidate.instanceId === instanceId);
-    if (card) return { playerId, player, card };
-  }
-  throw new GameError('La carta no está en el campo.');
+  const owner = findCardOwner(state, instanceId);
+  if (!owner) throw new GameError('La carta no está en el campo.');
+  return owner;
 }
 
 function attackerCard(state: GameState, pending: PendingAttack): CardOwner {
@@ -59,10 +57,6 @@ function isLightFusion(card: CardInstance): boolean {
 
 function isDeathFusion(card: CardInstance): boolean {
   return card.definition.element === 'oscuridad' && (card.definition.tier ?? 1) === 2;
-}
-
-function defenderIdOf(state: GameState, pending: PendingAttack): PlayerId {
-  return opponentOf(attackerCard(state, pending).playerId);
 }
 
 function clampRoll(value: number): number {
@@ -149,10 +143,16 @@ export function declareAttack(
   const chain = mode !== 'collapse' && Boolean(attacker.card.chainReady);
   if (chain) attacker.card.chainReady = false;
 
-  const defenderId = opponentOf(attacker.playerId);
-  const defender = state.players[defenderId];
-  const target = findCardInField(defender, targetInstanceId);
-  assert(target && isAlive(target), 'La carta objetivo no es válida.');
+  const targetOwner = findCardOwner(state, targetInstanceId);
+  assert(
+    targetOwner &&
+      targetOwner.playerId !== attacker.playerId &&
+      !targetOwner.player.eliminated &&
+      isAlive(targetOwner.card),
+    'La carta objetivo no es válida.',
+  );
+  const target = targetOwner.card;
+  const defender = targetOwner.player;
 
   let secondTarget: CardInstance | null = null;
   if (secondTargetInstanceId && !chain && mode !== 'collapse') {
@@ -171,6 +171,8 @@ export function declareAttack(
   state.pendingAttack = {
     attackerInstanceId,
     targetInstanceId,
+    attackerPlayerId: attacker.playerId,
+    targetPlayerId: targetOwner.playerId,
     stage: 'ROLL',
     roll: null,
     damage: 0,
@@ -674,28 +676,26 @@ function attackerCurse(state: GameState): CurseInfo | null {
   const pending = state.pendingAttack;
   if (!pending) return null;
 
-  let owner: CardOwner | null = null;
-  for (const playerId of ['P1', 'P2'] as const) {
-    const card = state.players[playerId].field.find(
-      (candidate) => candidate.instanceId === pending.attackerInstanceId,
-    );
-    if (card) {
-      owner = { playerId, player: state.players[playerId], card };
-      break;
-    }
-  }
+  const owner = findCardOwner(state, pending.attackerInstanceId);
   if (!owner || owner.card.currentHp <= 0) return null;
 
-  const curseOwnerId = opponentOf(owner.playerId);
-  const curses = state.players[curseOwnerId].field.filter(
-    (card) => isAlive(card) && effectsOf(card, 'punishRivalAttackers').length > 0,
-  );
-  if (curses.length === 0) return null;
+  const curseCards: { playerId: PlayerId; card: CardInstance }[] = [];
+  for (const playerId of state.playerOrder) {
+    if (playerId === owner.playerId) continue;
+    const player = state.players[playerId];
+    if (!player || player.eliminated) continue;
+    for (const card of player.field) {
+      if (isAlive(card) && effectsOf(card, 'punishRivalAttackers').length > 0) {
+        curseCards.push({ playerId, card });
+      }
+    }
+  }
+  if (curseCards.length === 0) return null;
 
-  let amount = curses.reduce(
+  let amount = curseCards.reduce(
     (total, curse) =>
       total +
-      effectsOf(curse, 'punishRivalAttackers').reduce(
+      effectsOf(curse.card, 'punishRivalAttackers').reduce(
         (sum, effect) => (effect.type === 'punishRivalAttackers' ? sum + effect.amount : sum),
         0,
       ),
@@ -710,12 +710,12 @@ function attackerCurse(state: GameState): CurseInfo | null {
     if (isDeathFusion(defender.card)) amount = Math.max(amount, 2);
   }
 
-  const source = curses[0]!;
+  const source = curseCards[0]!;
   return {
     amount,
-    sourceInstanceId: source.instanceId,
-    sourceName: source.definition.name,
-    sourcePlayerId: curseOwnerId,
+    sourceInstanceId: source.card.instanceId,
+    sourceName: source.card.definition.name,
+    sourcePlayerId: source.playerId,
   };
 }
 
@@ -758,8 +758,8 @@ function completeAttack(state: GameState, events: GameEvent[]): void {
   const pending = state.pendingAttack;
   if (!pending) return;
 
-  for (const playerId of ['P1', 'P2'] as const) {
-    const card = state.players[playerId].field.find(
+  for (const playerId of state.playerOrder) {
+    const card = state.players[playerId]?.field.find(
       (candidate) => candidate.instanceId === pending.attackerInstanceId,
     );
     if (card && card.currentHp > 0) {
@@ -868,5 +868,5 @@ export function respondToPrompt(input: GameState, accept: boolean, d6?: number):
 }
 
 export function attackTargetPlayerId(state: GameState, pending: PendingAttack): PlayerId {
-  return defenderIdOf(state, pending);
+  return pending.targetPlayerId ?? targetCard(state, pending).playerId;
 }
