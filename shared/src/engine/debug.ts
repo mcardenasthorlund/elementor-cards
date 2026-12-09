@@ -10,12 +10,12 @@ import {
 } from '../models/game-state.model';
 import { resetCardForDeck, resetCardForField, shuffleDeck } from './deck-manager';
 import { handleCardDeath, swapCardsWith } from './game-engine';
-import { appendLog, applyGameOverIfNeeded, assert, cloneState } from './state-utils';
+import { applyGameOverIfNeeded, assert, cloneState } from './state-utils';
 
 /**
  * Herramientas de superadmin para probar la partida. Todas las funciones son
- * puras: clonan el estado, emiten eventos normales (para que las animaciones y
- * el registro funcionen) y solo se permiten con la partida en juego y sin un
+ * puras: clonan el estado, emiten eventos normales (para que las animaciones
+ * funcionen) y solo se permiten con la partida en juego y sin un
  * ataque pendiente.
  */
 function assertDebugAllowed(state: GameState): void {
@@ -41,8 +41,6 @@ export function debugSetBothLife(input: GameState, hp = 4): ActionResult {
     player.hp = target;
     if (amount !== 0) events.push({ type: 'life', playerId, amount });
   }
-
-  appendLog(state, 'system', `Superadmin: ambos jugadores quedan a ${target} de vida.`);
   return { state, events };
 }
 
@@ -77,13 +75,6 @@ export function debugSetTwoOfElement(
       cardName: card.definition.name,
     });
   }
-
-  appendLog(
-    state,
-    'system',
-    `Superadmin: dos cartas de ${element} preparadas para ${player.name}.`,
-    { playerId },
-  );
   return { state, events };
 }
 
@@ -100,8 +91,6 @@ export function debugKillCard(
   const player = state.players[playerId];
   const card = player.field.find((candidate) => candidate.instanceId === instanceId);
   assert(card, 'Esa carta no está en la mesa.');
-
-  appendLog(state, 'system', `Superadmin: elimina ${card.definition.name} de ${player.name}.`);
   handleCardDeath(state, events, playerId, card);
   return { state, events };
 }
@@ -125,10 +114,7 @@ export function debugForceSpecial(
   assert(index >= 0, 'Esa carta no está en la mesa.');
 
   const replaced = player.field[index]!;
-  assert(
-    replaced.definition.element !== 'arcoiris',
-    'La carta elegida ya es el Prisma Arcoíris.',
-  );
+  assert(replaced.definition.element !== 'arcoiris', 'La carta elegida ya es el Prisma Arcoíris.');
 
   const fieldSpecial = player.field.find((card) => card.definition.element === 'arcoiris');
   const deckSpecial = player.deck.find((card) => card.definition.element === 'arcoiris');
@@ -164,19 +150,11 @@ export function debugForceSpecial(
     instanceId: special.instanceId,
     cardName: special.definition.name,
   });
-  appendLog(
-    state,
-    'system',
-    `Superadmin: ${special.definition.name} reemplaza a ${replaced.definition.name} en la mesa de ${player.name}.`,
-    { playerId, cardName: special.definition.name },
-  );
   return { state, events };
 }
 
 function nextFreeSlot(player: PlayerState): number {
-  const used = new Set(
-    [...player.field, ...player.deck].map((card) => slotOf(card.instanceId)),
-  );
+  const used = new Set([...player.field, ...player.deck].map((card) => slotOf(card.instanceId)));
   let slot = 1;
   while (used.has(slot)) slot += 1;
   return slot;
@@ -213,12 +191,6 @@ export function debugSwapWithElement(
   };
 
   const result = swapCardsWith(input, playerId, [instanceId], pickIncoming);
-  appendLog(
-    result.state,
-    'system',
-    `Superadmin: cambio forzado a ${element} para ${result.state.players[playerId].name}.`,
-    { playerId },
-  );
   return result;
 }
 
@@ -232,7 +204,6 @@ export function debugLose(input: GameState, playerId: PlayerId): ActionResult {
   const amount = -player.hp;
   player.hp = 0;
   if (amount !== 0) events.push({ type: 'life', playerId, amount });
-  appendLog(state, 'system', `Superadmin: ${player.name} pierde la partida.`, { playerId });
   applyGameOverIfNeeded(state, events);
   return { state, events };
 }

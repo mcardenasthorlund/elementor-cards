@@ -299,15 +299,15 @@ chime(18.4, 659.25, 0.05, 1.8, 0);
 // ---------------------------------------------------------------------------
 // Voiceover (Edge neural, es-ES-AlvaroNeural, pitched down)
 // ---------------------------------------------------------------------------
-const voDir = path.join(__dirname, 'audio', 'vo-en');
+const voDir = path.join(__dirname, 'audio', 'vo-en-full');
 const voLines = [
-  { id: 'line1a', t: 0.55 },
-  { id: 'line1b', t: 2.85 },
+  { id: 'line1', t: 0.55 },
+  { id: 'line2', t: 3.70 },
   { id: 'line3', t: 5.90 },
-  { id: 'line4', t: 8.35 },
-  { id: 'line5a', t: 13.30 },
-  { id: 'line5b', t: 15.62 },
-  { id: 'line6', t: 18.02 },
+  { id: 'line4', t: 8.00 },
+  { id: 'line5', t: 13.30 },
+  { id: 'line6', t: 15.30 },
+  { id: 'line7', t: 18.00 },
 ];
 const vo = new Float32Array(N);
 for (const line of voLines) {
@@ -355,7 +355,7 @@ for (let i = 0; i < N; i++) {
 }
 writeWav(path.join(__dirname, 'audio', 'mix-prewav-en.wav'), mixL, mixR);
 
-const pre = path.join(__dirname, 'audio', 'mix-prewav.wav');
+const pre = path.join(__dirname, 'audio', 'mix-prewav-en.wav');
 const out = path.join(__dirname, 'audio', 'mix-en.wav');
 run([
   '-y', '-v', 'error', '-i', pre,

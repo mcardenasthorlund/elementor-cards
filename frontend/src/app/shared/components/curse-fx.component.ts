@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import type { CurseFxData } from '../../core/curse-fx';
+import { I18nService } from '../../core/i18n/i18n.service';
 
 interface CurseGeometry {
   x: number;
@@ -41,7 +42,7 @@ function escapeAttribute(value: string): string {
             />
           </svg>
           <div class="curse-fx__labels">
-            <span class="curse-fx__title">Muerte</span>
+            <span class="curse-fx__title">{{ i18n.t('curse.title') }}</span>
             <span class="curse-fx__amount">-{{ fx()?.amount }}</span>
           </div>
         </div>
@@ -50,6 +51,7 @@ function escapeAttribute(value: string): string {
   `,
 })
 export class CurseFxComponent {
+  protected readonly i18n = inject(I18nService);
   readonly fx = input<CurseFxData | null>(null);
   protected readonly geometry = signal<CurseGeometry | null>(null);
 

@@ -1,5 +1,7 @@
-import { Component, HostListener, computed, input, output } from '@angular/core';
+import { Component, HostListener, computed, inject, input, output } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
+import { cardName } from '../../core/i18n/card-i18n';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { cardArtFor } from '../../core/card-art';
 import { themeFor } from '../../core/element-theme';
 
@@ -12,7 +14,7 @@ import { themeFor } from '../../core/element-theme';
       class="fixed inset-0 z-[97] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      [attr.aria-label]="'Confirmar ataque de ' + attacker().definition.name"
+      [attr.aria-label]="i18n.t('attackConfirm.title') + ': ' + attackerName()"
       (click)="cancel.emit()"
     >
       <div
@@ -20,7 +22,7 @@ import { themeFor } from '../../core/element-theme';
         (click)="$event.stopPropagation()"
       >
         <p class="text-center text-[10px] font-bold uppercase tracking-[0.24em] text-rose-300">
-          {{ collapse() ? 'Confirmar Colapso' : 'Confirmar ataque' + (targets().length > 1 ? ' dividido' : '') }}
+          {{ collapse() ? i18n.t('attackConfirm.titleCollapse') : (targets().length > 1 ? i18n.t('attackConfirm.titleSplit') : i18n.t('attackConfirm.title')) }}
         </p>
 
         <div class="mt-3 grid grid-cols-[1fr_auto_1.1fr] items-center gap-2">
@@ -32,18 +34,18 @@ import { themeFor } from '../../core/element-theme';
               <img
                 class="h-full w-full object-contain"
                 [src]="attackerArt()"
-                [alt]="attacker().definition.name"
+                [alt]="attackerName()"
                 draggable="false"
               />
             </div>
             <div class="mt-1 line-clamp-2 text-[10px] font-black text-white">
-              {{ attacker().definition.name }}
+              {{ attackerName() }}
             </div>
             <div class="text-[9px] text-slate-400">
-              VID {{ attacker().currentHp }}/{{ attacker().maxHp }}
+              {{ i18n.t('common.hp') }} {{ attacker().currentHp }}/{{ attacker().maxHp }}
             </div>
             <div class="text-[9px] text-slate-400">
-              ATQ {{ attackerAtk() }} · CA {{ attackerCa() }}
+              {{ i18n.t('common.atk') }} {{ attackerAtk() }} · {{ i18n.t('common.ca') }} {{ attackerCa() }}
             </div>
           </div>
 
@@ -59,15 +61,15 @@ import { themeFor } from '../../core/element-theme';
                   <img
                     class="h-full w-full object-contain"
                     [src]="artOf(target)"
-                    [alt]="target.definition.name"
+                    [alt]="nameOf(target)"
                     draggable="false"
                   />
                 </div>
                 <div class="mt-1 line-clamp-1 text-[9px] font-black text-white">
-                  {{ target.definition.name }}
+                  {{ nameOf(target) }}
                 </div>
                 <div class="text-[8px] text-slate-400">
-                  VID {{ target.currentHp }}/{{ target.maxHp }}
+                  {{ i18n.t('common.hp') }} {{ target.currentHp }}/{{ target.maxHp }}
                 </div>
               </div>
             }
@@ -76,12 +78,11 @@ import { themeFor } from '../../core/element-theme';
 
         <p class="mt-3 text-center text-[11px] leading-snug text-slate-400">
           @if (collapse()) {
-            Colapso golpea al 100 % a todas las cartas rivales. Isla se sacrificará después del
-            ataque y entrará una sustituta al 50 % de VID.
+            {{ i18n.t('attackConfirm.collapseDesc') }}
           } @else if (targets().length > 1) {
-            El daño del dado se repartirá entre las dos cartas. No habrá contraataque.
+            {{ i18n.t('attackConfirm.splitDesc') }}
           } @else {
-            El dado se lanzará automáticamente al confirmar.
+            {{ i18n.t('attackConfirm.normalDesc') }}
           }
         </p>
 
@@ -91,14 +92,14 @@ import { themeFor } from '../../core/element-theme';
             class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300 transition hover:bg-white/10"
             (click)="cancel.emit()"
           >
-            Cancelar
+            {{ i18n.t('common.cancel') }}
           </button>
           <button
             type="button"
             class="flex-1 rounded-xl bg-rose-300 px-3 py-2.5 text-xs font-black text-slate-950 transition hover:bg-rose-200"
             (click)="confirm.emit()"
           >
-            {{ collapse() ? 'Confirmar Colapso' : 'Confirmar ataque' }}
+            {{ collapse() ? i18n.t('attackConfirm.titleCollapse') : i18n.t('attackConfirm.title') }}
           </button>
         </div>
       </div>
@@ -106,14 +107,16 @@ import { themeFor } from '../../core/element-theme';
   `,
 })
 export class AttackConfirmComponent {
+  protected readonly i18n = inject(I18nService);
   readonly attacker = input.required<CardInstance>();
   readonly targets = input.required<CardInstance[]>();
   readonly collapse = input(false);
   readonly confirm = output<void>();
   readonly cancel = output<void>();
 
-  readonly attackerTheme = computed(() => themeFor(this.attacker().definition.element));
-  readonly attackerArt = computed(() => cardArtFor(this.attacker().definition));
+  protected readonly attackerTheme = computed(() => themeFor(this.attacker().definition.element));
+  protected readonly attackerArt = computed(() => cardArtFor(this.attacker().definition));
+  readonly attackerName = computed(() => cardName(this.i18n, this.attacker().definition));
   readonly attackerAtk = computed(() =>
     Math.max(0, this.attacker().definition.atk + this.attacker().atkModifier),
   );
@@ -125,6 +128,10 @@ export class AttackConfirmComponent {
 
   protected artOf(card: CardInstance): string {
     return cardArtFor(card.definition);
+  }
+
+  protected nameOf(card: CardInstance): string {
+    return cardName(this.i18n, card.definition);
   }
 
   @HostListener('document:keydown.escape')

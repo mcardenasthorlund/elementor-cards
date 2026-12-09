@@ -1,4 +1,4 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import type { Element } from '@shared/models/card.model';
 import type {
   AbilityTarget,
@@ -38,6 +38,7 @@ import {
 import type { DicePurpose } from '../shared/components/dice-roller.component';
 import { diceSettleMs } from '../shared/components/dice-timing';
 import { buildBattleFx, type BattleFx, type BattleFxKind } from './battle-fx';
+import { I18nService } from './i18n/i18n.service';
 import {
   buildCurseFx,
   CURSE_FX_MS,
@@ -80,6 +81,7 @@ export type LocalGameMode = 'dev' | 'bot';
 
 @Injectable({ providedIn: 'root' })
 export class LocalGameService {
+  private readonly i18n = inject(I18nService);
   readonly state = signal<GameState | null>(null);
   readonly mode = signal<LocalGameMode>('dev');
   readonly difficulty = signal<BotDifficulty>('normal');
@@ -98,6 +100,30 @@ export class LocalGameService {
   readonly animating = signal(false);
   readonly turnDeadline = signal<number | null>(null);
   readonly turnDurationMs = signal<number>(TURN_MS);
+
+  constructor() {
+    // Los nombres por defecto del modo local se adaptan al idioma elegido.
+    effect(() => {
+      const state = this.state();
+      if (!state) return;
+      const botMode = this.mode() === 'bot';
+      const player1 = this.i18n.t('common.player1');
+      const player2 = botMode ? this.i18n.t('common.bot') : this.i18n.t('common.player2');
+      const knownPlayer1 = ['Jugador 1', 'Player 1'];
+      const knownPlayer2 = ['Jugador 2', 'Player 2', 'Bot Sistema', 'System Bot'];
+      const p1Changed = knownPlayer1.includes(state.players.P1.name) && state.players.P1.name !== player1;
+      const p2Changed = knownPlayer2.includes(state.players.P2.name) && state.players.P2.name !== player2;
+      if (!p1Changed && !p2Changed) return;
+      this.state.set({
+        ...state,
+        players: {
+          ...state.players,
+          P1: p1Changed ? { ...state.players.P1, name: player1 } : state.players.P1,
+          P2: p2Changed ? { ...state.players.P2, name: player2 } : state.players.P2,
+        },
+      });
+    });
+  }
 
   readonly prompt = computed(() => {
     const state = this.state();
@@ -145,11 +171,21 @@ export class LocalGameService {
   }
 
   startDevGame(): void {
-    this.startGameWithMode('Jugador 1', 'Jugador 2', 'dev', this.difficulty());
+    this.startGameWithMode(
+      this.i18n.t('common.player1'),
+      this.i18n.t('common.player2'),
+      'dev',
+      this.difficulty(),
+    );
   }
 
   startBotGame(difficulty: BotDifficulty): void {
-    this.startGameWithMode('Jugador 1', 'Bot Sistema', 'bot', difficulty);
+    this.startGameWithMode(
+      this.i18n.t('common.player1'),
+      this.i18n.t('common.bot'),
+      'bot',
+      difficulty,
+    );
   }
 
   restartGame(): void {
@@ -447,7 +483,7 @@ export class LocalGameService {
 
   private requireState(): GameState {
     const state = this.state();
-    if (!state) throw new Error('No hay ninguna partida en curso.');
+    if (!state) throw new Error(this.i18n.t('error.noGame'));
     return state;
   }
 
@@ -556,7 +592,7 @@ export class LocalGameService {
 
       this.applyResolution(result.state, battleFx, death, hpFx, spawn, hidden);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Acción no válida.';
+      const message = error instanceof Error ? error.message : this.i18n.t('error.invalidAction');
       this.error.set(message);
       if (this.errorTimer) clearTimeout(this.errorTimer);
       this.errorTimer = setTimeout(() => this.error.set(null), 3200);

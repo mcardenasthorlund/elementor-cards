@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
 import {
   DICE_REDUCED_ROLL_MS,
   DICE_ROLL_MS,
@@ -25,11 +26,11 @@ const PIP_LAYOUT: Record<number, number[]> = {
   6: [1, 3, 4, 6, 7, 9],
 };
 
-const PURPOSE_LABELS: Record<DicePurpose, string> = {
-  attack: 'Dado de ataque',
-  counter: 'Contraataque',
-  initiative: 'Iniciativa',
-  reroll: 'Dado repetido',
+const PURPOSE_KEYS: Record<DicePurpose, 'dice.attack' | 'dice.counter' | 'dice.initiative' | 'dice.reroll'> = {
+  attack: 'dice.attack',
+  counter: 'dice.counter',
+  initiative: 'dice.initiative',
+  reroll: 'dice.reroll',
 };
 
 /**
@@ -66,7 +67,7 @@ const FACES: DieFace[] = [1, 2, 3, 4, 5, 6].map((value) => ({
           class="dice-stage"
           role="img"
           [attr.aria-label]="
-            rolling() ? 'Dado girando' : 'Resultado del dado: ' + value()
+            rolling() ? i18n.t('dice.rollingAria') : i18n.t('dice.resultAria', { value: value() })
           "
           [style.--settle-rx]="settleRx()"
           [style.--settle-ry]="settleRy()"
@@ -106,6 +107,7 @@ const FACES: DieFace[] = [1, 2, 3, 4, 5, 6].map((value) => ({
   `,
 })
 export class DiceRollerComponent {
+  protected readonly i18n = inject(I18nService);
   readonly value = input<number | null>(null);
   readonly purpose = input<DicePurpose>('attack');
   readonly seq = input(0);
@@ -113,7 +115,7 @@ export class DiceRollerComponent {
   protected readonly faces = FACES;
   protected readonly cells = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   protected readonly rolling = signal(false);
-  protected readonly label = computed(() => PURPOSE_LABELS[this.purpose()]);
+  protected readonly label = computed(() => this.i18n.t(PURPOSE_KEYS[this.purpose()]));
 
   protected readonly settleRx = computed(
     () => `${SETTLE_ROTATION[this.value() ?? 1]?.rx ?? 0}deg`,

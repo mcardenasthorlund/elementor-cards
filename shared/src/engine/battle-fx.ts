@@ -10,6 +10,10 @@ export interface BattleFxExtraTarget {
   targetPlayerId: PlayerId;
   damage: number;
   blocked: number;
+  /** Carta desde la que sale este rayo. Si falta, usa la fuente principal. */
+  sourceInstanceId?: string;
+  /** Retardo del rayo en ms. Si falta, se escalona como antes. */
+  delayMs?: number;
 }
 
 export interface BattleFx {
@@ -60,6 +64,66 @@ function lastDice(events: GameEvent[]): number | null {
   return null;
 }
 
+/** Tiempo entre saltos de una cadena eléctrica. */
+const CHAIN_STEP_MS = 140;
+
+/**
+ * Convierte los impactos de una cadena en un recorrido visual:
+ * - Esquina: atacada -> anexa -> siguiente.
+ * - Centro: atacada -> cada uno de los lados.
+ */
+function applyChainPath(
+  preState: GameState,
+  defenderId: PlayerId,
+  primaryTargetId: string,
+  extras: BattleFxExtraTarget[],
+): void {
+  if (extras.length === 0) return;
+
+  const field = preState.players[defenderId].field;
+  const primaryIndex = field.findIndex((card) => card.instanceId === primaryTargetId);
+  if (primaryIndex < 0) return;
+
+  const ordered: BattleFxExtraTarget[] = [];
+
+  if (primaryIndex === 1 && field.length >= 3) {
+    // Desde el centro los dos rayos nacen en la carta atacada.
+    for (const extra of extras) {
+      extra.sourceInstanceId = primaryTargetId;
+      extra.delayMs = CHAIN_STEP_MS;
+      ordered.push(extra);
+    }
+  } else {
+    // Desde una esquina, la cadena salta hacia el centro y sigue hasta el otro extremo.
+    const byTarget = new Map(extras.map((extra) => [extra.targetInstanceId, extra]));
+    const direction = primaryIndex === 0 ? 1 : -1;
+    let source = primaryTargetId;
+    let step = 0;
+
+    for (let offset = 1; offset < field.length; offset += 1) {
+      const index = primaryIndex + direction * offset;
+      if (index < 0 || index >= field.length) break;
+      const card = field[index];
+      if (!card) continue;
+      const extra = byTarget.get(card.instanceId);
+      if (!extra) continue;
+
+      step += 1;
+      extra.sourceInstanceId = source;
+      extra.delayMs = CHAIN_STEP_MS * step;
+      source = extra.targetInstanceId;
+      ordered.push(extra);
+      byTarget.delete(card.instanceId);
+    }
+  }
+
+  // Cualquier extra que no encaje en el recorrido conserva la fuente principal.
+  for (const extra of extras) {
+    if (!ordered.includes(extra)) ordered.push(extra);
+  }
+  extras.splice(0, extras.length, ...ordered);
+}
+
 /**
  * Construye la descripción visual de un ataque o contraataque.
  * Es una función pura: no toca el DOM ni el estado del motor.
@@ -104,6 +168,10 @@ export function buildBattleFx(
       damage: event.amount,
       blocked: event.blocked,
     }));
+
+  if (kind === 'attack' && pending.chain) {
+    applyChainPath(preState, targetPlayerId, targetInstanceId, extraTargets);
+  }
 
   if (!cardDamage) {
     return {

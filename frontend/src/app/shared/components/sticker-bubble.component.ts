@@ -1,5 +1,6 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { stickerById } from '@shared/index';
+import { I18nService } from '../../core/i18n/i18n.service';
 import type { ActiveSticker } from '../../core/online-game.service';
 
 @Component({
@@ -25,7 +26,7 @@ import type { ActiveSticker } from '../../core/online-game.service';
             >
               <img
                 [src]="'/assets/' + sticker.sprite"
-                [alt]="sticker.text"
+                [alt]="stickerText()"
                 class="absolute inset-0 h-full w-full object-cover"
                 (error)="hideImage($event)"
               />
@@ -33,9 +34,9 @@ import type { ActiveSticker } from '../../core/online-game.service';
             </span>
             <div class="min-w-0">
               <p class="text-[9px] font-bold uppercase tracking-[0.22em]" [style.color]="sticker.accent">
-                {{ active.own ? 'Enviado' : fromName() }}
+                {{ active.own ? i18n.t('sticker.sent') : fromLabel() }}
               </p>
-              <p class="truncate text-sm font-black text-white">{{ sticker.text }}</p>
+              <p class="truncate text-sm font-black text-white">{{ stickerText() }}</p>
             </div>
           </div>
         </div>
@@ -44,13 +45,23 @@ import type { ActiveSticker } from '../../core/online-game.service';
   `,
 })
 export class StickerBubbleComponent {
+  protected readonly i18n = inject(I18nService);
   readonly sticker = input<ActiveSticker | null>(null);
-  readonly fromName = input('Rival');
+  readonly fromName = input('');
 
   protected readonly definition = computed(() => {
     const active = this.sticker();
     return active ? stickerById(active.stickerId) : null;
   });
+
+  protected readonly stickerText = computed(() => {
+    const sticker = this.definition();
+    return sticker ? this.i18n.td(`sticker.${sticker.id}`) : '';
+  });
+
+  protected readonly fromLabel = computed(
+    () => this.fromName() || this.i18n.t('common.rival'),
+  );
 
   protected hideImage(event: Event): void {
     (event.target as HTMLImageElement).hidden = true;

@@ -2,7 +2,6 @@ import type { CardInstance } from '../models/card.model';
 import type {
   GameEvent,
   GameState,
-  LogKind,
   PlayerId,
   PlayerState,
 } from '../models/game-state.model';
@@ -34,30 +33,11 @@ export function findCardInDeck(player: PlayerState, instanceId: string): CardIns
   return player.deck.find((card) => card.instanceId === instanceId);
 }
 
-export function findCardAnywhere(player: PlayerState, instanceId: string): CardInstance | undefined {
+export function findCardAnywhere(
+  player: PlayerState,
+  instanceId: string,
+): CardInstance | undefined {
   return findCardInField(player, instanceId) ?? findCardInDeck(player, instanceId);
-}
-
-export interface LogExtra {
-  playerId?: PlayerId;
-  cardName?: string;
-  value?: number;
-}
-
-export function appendLog(
-  state: GameState,
-  kind: LogKind,
-  text: string,
-  extra: LogExtra = {},
-): void {
-  state.log.push({
-    id: `log-${state.nextLogId}`,
-    turn: state.turnNumber,
-    kind,
-    text,
-    ...extra,
-  });
-  state.nextLogId += 1;
 }
 
 /**
@@ -76,11 +56,6 @@ export function applyGameOverIfNeeded(state: GameState, events: GameEvent[]): bo
   state.activePlayer = null;
   state.initiativeWinner = null;
 
-  const text =
-    winner === 'draw'
-      ? 'La partida termina en empate.'
-      : `La partida termina. Gana ${state.players[winner].name}.`;
-  appendLog(state, 'game', text);
   events.push({ type: 'gameover', winner });
   return true;
 }

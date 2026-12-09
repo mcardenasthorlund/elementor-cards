@@ -1,13 +1,15 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { OnlineGameService } from '../../core/online-game.service';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 
 @Component({
   selector: 'app-online-lobby',
   standalone: true,
-  imports: [ManiacCreditComponent, RulesModalComponent],
+  imports: [LanguageToggleComponent, ManiacCreditComponent, RulesModalComponent],
   template: `
     <main class="app-shell flex min-h-[100dvh] flex-col">
       <header class="flex items-center justify-between">
@@ -16,36 +18,39 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
           class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
           (click)="goHome()"
         >
-          ← Inicio
+          {{ i18n.t('lobby.backHome') }}
         </button>
         <div class="text-center">
-          <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-violet-300">Modo online</p>
-          <h1 class="text-lg font-black text-white">Salas</h1>
+          <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-violet-300">{{ i18n.t('lobby.modeEyebrow') }}</p>
+          <h1 class="text-lg font-black text-white">{{ i18n.t('lobby.roomsTitle') }}</h1>
         </div>
-        <button
-          type="button"
-          class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
-          (click)="rulesOpen.set(true)"
-        >
-          Reglas
-        </button>
+        <div class="flex items-center gap-1.5">
+          <app-language-toggle />
+          <button
+            type="button"
+            class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
+            (click)="rulesOpen.set(true)"
+          >
+            {{ i18n.t('common.rules') }}
+          </button>
+        </div>
       </header>
 
       <section class="flex flex-1 flex-col items-center justify-center py-6">
         @if (restoring()) {
           <div class="glass w-full max-w-md rounded-3xl p-6 text-center">
             <div class="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-violet-300/30 border-t-violet-300"></div>
-            <p class="mt-4 text-sm font-bold text-white">Recuperando sesión…</p>
-            <p class="mt-1 text-xs text-slate-400">Intentando reconectar con tu sala anterior.</p>
+            <p class="mt-4 text-sm font-bold text-white">{{ i18n.t('lobby.restoring') }}</p>
+            <p class="mt-1 text-xs text-slate-400">{{ i18n.t('lobby.reconnectHint') }}</p>
           </div>
         } @else if (game.room(); as room) {
           <div class="glass w-full max-w-md rounded-3xl p-5 sm:p-6">
             <div class="flex items-start justify-between gap-3">
               <div>
                 <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-300">
-                  {{ room.status === 'WAITING' ? 'Sala creada' : 'Partida en curso' }}
+                  {{ room.status === 'WAITING' ? i18n.t('lobby.roomCreated') : i18n.t('lobby.gameInProgress') }}
                 </p>
-                <h2 class="mt-1 text-2xl font-black text-white">Código de sala</h2>
+                <h2 class="mt-1 text-2xl font-black text-white">{{ i18n.t('lobby.roomCode') }}</h2>
               </div>
               <span class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-slate-400">
                 {{ connectionLabel() }}
@@ -58,7 +63,7 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
               (click)="copyCode(room.code)"
             >
               <span class="font-mono text-2xl font-black tracking-[0.18em] text-white">{{ room.code }}</span>
-              <span class="text-[10px] font-bold text-violet-200">{{ copied() ? 'Copiado' : 'Copiar' }}</span>
+              <span class="text-[10px] font-bold text-violet-200">{{ copied() ? i18n.t('common.copied') : i18n.t('common.copy') }}</span>
             </button>
 
             <div class="mt-4 space-y-2">
@@ -77,21 +82,21 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
                     [class.bg-rose-400/15]="!player.connected"
                     [class.text-rose-300]="!player.connected"
                   >
-                    {{ player.connected ? 'Conectado' : 'Desconectado' }}
+                    {{ player.connected ? i18n.t('common.connected') : i18n.t('common.disconnected') }}
                   </span>
                 </div>
               } @empty {
-                <p class="text-xs text-slate-500">Esperando jugadores…</p>
+                <p class="text-xs text-slate-500">{{ i18n.t('lobby.waitingPlayers') }}</p>
               }
             </div>
 
             @if (room.status === 'WAITING') {
               <div class="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3 text-center">
-                <p class="text-xs font-semibold text-slate-300">Comparte el código con el segundo jugador.</p>
-                <p class="mt-1 text-[10px] text-slate-500">En cuanto entre, la partida comenzará automáticamente.</p>
+                <p class="text-xs font-semibold text-slate-300">{{ i18n.t('lobby.shareCode') }}</p>
+                <p class="mt-1 text-[10px] text-slate-500">{{ i18n.t('lobby.autoStart') }}</p>
               </div>
             } @else {
-              <p class="mt-4 text-center text-xs text-slate-400">Entrando en la partida…</p>
+              <p class="mt-4 text-center text-xs text-slate-400">{{ i18n.t('lobby.enteringGame') }}</p>
             }
 
             <button
@@ -99,27 +104,26 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
               class="mt-4 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300 transition hover:bg-white/10"
               (click)="leave()"
             >
-              Salir de la sala
+              {{ i18n.t('lobby.leaveRoom') }}
             </button>
           </div>
         } @else {
           <div class="glass w-full max-w-md rounded-3xl p-5 text-left sm:p-6">
-            <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-violet-300">Duelo a distancia</p>
-            <h2 class="mt-1 text-3xl font-black text-white">Jugar online</h2>
+            <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-violet-300">{{ i18n.t('lobby.remoteDuel') }}</p>
+            <h2 class="mt-1 text-3xl font-black text-white">{{ i18n.t('lobby.playOnline') }}</h2>
             <p class="mt-2 text-xs leading-relaxed text-slate-400">
-              Crea una sala y comparte el código, o únete con el código de tu rival. Cada uno juega desde su
-              propio dispositivo.
+              {{ i18n.t('lobby.intro') }}
             </p>
 
             <label class="mt-5 block">
-              <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Tu nombre</span>
+              <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{{ i18n.t('lobby.yourName') }}</span>
               <input
                 type="text"
                 maxlength="16"
                 [value]="name()"
                 (input)="updateName($event)"
                 class="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm font-semibold text-white outline-none transition placeholder:text-slate-500 focus:border-violet-300/60 focus:bg-white/10"
-                placeholder="Jugador"
+                [attr.placeholder]="i18n.t('home.playerPlaceholder')"
               />
             </label>
 
@@ -129,12 +133,12 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
               [disabled]="busy()"
               (click)="create()"
             >
-              {{ busy() ? 'Creando…' : 'Crear sala' }}
+              {{ busy() ? i18n.t('lobby.creating') : i18n.t('lobby.createRoom') }}
             </button>
 
             <div class="my-5 flex items-center gap-3">
               <span class="h-px flex-1 bg-white/10"></span>
-              <span class="text-[9px] font-bold uppercase tracking-widest text-slate-500">o únete</span>
+              <span class="text-[9px] font-bold uppercase tracking-widest text-slate-500">{{ i18n.t('lobby.orJoin') }}</span>
               <span class="h-px flex-1 bg-white/10"></span>
             </div>
 
@@ -154,20 +158,19 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
                 [disabled]="busy() || code().trim().length < 3"
                 (click)="join()"
               >
-                Unirse
+                {{ i18n.t('lobby.join') }}
               </button>
             </div>
 
             <p class="mt-3 text-center text-[10px] text-slate-500">
-              La conexión se realiza contra el servidor de salas. Si se cae, podrás reconectar con el mismo
-              código.
+              {{ i18n.t('lobby.serverHelp') }}
             </p>
           </div>
         }
       </section>
 
       <footer class="pb-2 text-center text-[10px] text-slate-600">
-        Element Fights · online · {{ connectionLabel() }}
+        {{ i18n.t('lobby.footer', { connection: connectionLabel() }) }}
       </footer>
     </main>
 
@@ -182,10 +185,11 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
   `,
 })
 export class OnlineLobbyComponent {
+  protected readonly i18n = inject(I18nService);
   protected readonly game = inject(OnlineGameService);
   private readonly router = inject(Router);
 
-  protected readonly name = signal('Jugador');
+  protected readonly name = signal(this.i18n.t('common.player'));
   protected readonly code = signal('');
   protected readonly busy = signal(false);
   protected readonly restoring = signal(false);
@@ -224,7 +228,7 @@ export class OnlineLobbyComponent {
 
   protected async create(): Promise<void> {
     this.busy.set(true);
-    await this.game.createRoom(this.name().trim() || 'Jugador');
+    await this.game.createRoom(this.name().trim() || this.i18n.t('common.player'));
     this.busy.set(false);
   }
 
@@ -232,7 +236,7 @@ export class OnlineLobbyComponent {
     const code = this.code().trim();
     if (code.length < 3) return;
     this.busy.set(true);
-    await this.game.joinRoom(code, this.name().trim() || 'Jugador');
+    await this.game.joinRoom(code, this.name().trim() || this.i18n.t('common.player'));
     this.busy.set(false);
   }
 
@@ -256,13 +260,13 @@ export class OnlineLobbyComponent {
   protected connectionLabel(): string {
     switch (this.game.connection()) {
       case 'online':
-        return 'Conectado';
+        return this.i18n.t('common.connected');
       case 'connecting':
-        return 'Conectando…';
+        return this.i18n.t('common.connecting');
       case 'reconnecting':
-        return 'Reconectando…';
+        return this.i18n.t('common.reconnecting');
       default:
-        return 'Desconectado';
+        return this.i18n.t('common.disconnected');
     }
   }
 }

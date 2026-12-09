@@ -2,7 +2,6 @@ import type { CardInstance } from '../models/card.model';
 import type {
   GamePhase,
   GameState,
-  LogEntry,
   PendingAttack,
   PlayerId,
 } from '../models/game-state.model';
@@ -34,7 +33,6 @@ export interface GameView {
   valSums: Record<PlayerId, number> | null;
   pendingAttack: PendingAttack | null;
   winner: PlayerId | 'draw' | null;
-  log: LogEntry[];
 }
 
 /**
@@ -78,6 +76,5 @@ export function toGameView(state: GameState, viewerId: PlayerId): GameView {
     valSums: state.valSums ? { ...state.valSums } : null,
     pendingAttack: state.pendingAttack ? structuredClone(state.pendingAttack) : null,
     winner: state.winner,
-    log: structuredClone(state.log),
   };
 }

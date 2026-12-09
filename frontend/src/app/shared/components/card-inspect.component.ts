@@ -4,6 +4,7 @@ import {
   effect,
   ElementRef,
   HostListener,
+  inject,
   input,
   output,
   signal,
@@ -11,6 +12,8 @@ import {
 } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import { damageForCard } from '@shared/index';
+import { abilityName, abilityText, cardName as translateCardName } from '../../core/i18n/card-i18n';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { cardArtFor } from '../../core/card-art';
 import { themeFor } from '../../core/element-theme';
 import { ElementIconComponent } from './element-icon.component';
@@ -27,7 +30,7 @@ import { ElementIconComponent } from './element-icon.component';
             class="fixed inset-0 z-[96] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm"
             role="dialog"
             aria-modal="true"
-            [attr.aria-label]="'Información de ' + def.name"
+            [attr.aria-label]="i18n.t('inspect.aria', { name: displayName() })"
             (click)="close.emit()"
           >
             <div class="fade-in relative w-full max-w-[350px]" (click)="$event.stopPropagation()">
@@ -35,7 +38,7 @@ import { ElementIconComponent } from './element-icon.component';
                 #closeBtn
                 type="button"
                 class="fixed right-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-slate-950/90 text-lg font-bold text-slate-200 shadow-xl transition hover:bg-slate-800 sm:right-6 sm:top-6"
-                aria-label="Cerrar información de la carta"
+                [attr.aria-label]="i18n.t('inspect.closeAria')"
                 (click)="close.emit()"
               >
                 ×
@@ -54,7 +57,7 @@ import { ElementIconComponent } from './element-icon.component';
                       <div class="flex min-w-0 items-center gap-2">
                         <app-element-icon [element]="def.element" [size]="22" [style.color]="th.color" />
                         <span class="text-[11px] font-bold uppercase tracking-[0.18em]" [style.color]="th.color">
-                          {{ th.label }}
+                          {{ elementLabel() }}
                         </span>
                       </div>
                       <span
@@ -62,13 +65,13 @@ import { ElementIconComponent } from './element-icon.component';
                         [style.borderColor]="th.color"
                         [style.color]="th.color"
                         [style.background]="th.soft"
-                        title="Valoración"
+                        [title]="i18n.t('inspect.valueTitle')"
                       >
                         {{ def.val }}
                       </span>
                     </div>
 
-                    <h2 class="mt-4 text-3xl font-black leading-[0.95] text-white">{{ def.name }}</h2>
+                    <h2 class="mt-4 text-3xl font-black leading-[0.95] text-white">{{ displayName() }}</h2>
 
                     <div
                       class="inspect-art mx-auto mt-3 aspect-square w-full max-w-[240px] overflow-hidden rounded-2xl border border-white/10 bg-slate-950/40"
@@ -76,24 +79,24 @@ import { ElementIconComponent } from './element-icon.component';
                       <img
                         class="h-full w-full object-contain"
                         [src]="art()"
-                        [alt]="def.name"
+                        [alt]="displayName()"
                         draggable="false"
                       />
                     </div>
 
                     <div class="mt-3 grid grid-cols-3 gap-2">
                       <div class="rounded-2xl border border-white/10 bg-slate-950/45 px-3 py-2">
-                        <div class="text-[9px] font-bold uppercase tracking-widest text-slate-400">VID</div>
+                        <div class="text-[9px] font-bold uppercase tracking-widest text-slate-400">{{ i18n.t('inspect.hp') }}</div>
                         <div class="text-2xl font-black text-white">
                           {{ c.currentHp }}<span class="text-xs text-slate-400">/{{ c.maxHp }}</span>
                         </div>
                       </div>
                       <div class="rounded-2xl border border-white/10 bg-slate-950/45 px-3 py-2">
-                        <div class="text-[9px] font-bold uppercase tracking-widest text-slate-400">ATQ</div>
+                        <div class="text-[9px] font-bold uppercase tracking-widest text-slate-400">{{ i18n.t('inspect.atk') }}</div>
                         <div class="text-2xl font-black text-white">{{ effectiveAtk() }}</div>
                       </div>
                       <div class="rounded-2xl border border-white/10 bg-slate-950/45 px-3 py-2">
-                        <div class="text-[9px] font-bold uppercase tracking-widest text-slate-400">CA</div>
+                        <div class="text-[9px] font-bold uppercase tracking-widest text-slate-400">{{ i18n.t('inspect.ca') }}</div>
                         <div class="text-2xl font-black text-white">{{ effectiveCa() }}</div>
                       </div>
                     </div>
@@ -118,10 +121,10 @@ import { ElementIconComponent } from './element-icon.component';
                   >
                     <div class="flex items-start justify-between gap-3">
                       <div>
-                        <p class="text-[9px] font-bold uppercase tracking-[0.24em] text-slate-500">Ficha completa</p>
-                        <h2 class="mt-1 text-2xl font-black leading-tight text-white">{{ def.name }}</h2>
+                        <p class="text-[9px] font-bold uppercase tracking-[0.24em] text-slate-500">{{ i18n.t('inspect.fullSheet') }}</p>
+                        <h2 class="mt-1 text-2xl font-black leading-tight text-white">{{ displayName() }}</h2>
                         <div class="mt-1 text-[10px] font-semibold text-slate-400">
-                          {{ th.label }} · Val {{ def.val }} · {{ cdLabel() }}
+                          {{ i18n.t('inspect.summary', { element: elementLabel(), val: def.val, cd: cdLabel() }) }}
                         </div>
                       </div>
                       <app-element-icon [element]="def.element" [size]="28" [style.color]="th.color" />
@@ -129,11 +132,11 @@ import { ElementIconComponent } from './element-icon.component';
 
                     <div class="mt-4 grid grid-cols-2 gap-2 text-[11px]">
                       <div class="rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2">
-                        <div class="text-[8px] uppercase tracking-wider text-slate-500">Vida</div>
+                        <div class="text-[8px] uppercase tracking-wider text-slate-500">{{ i18n.t('inspect.life') }}</div>
                         <div class="text-lg font-black text-white">{{ c.currentHp }}/{{ c.maxHp }}</div>
                       </div>
                       <div class="rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2">
-                        <div class="text-[8px] uppercase tracking-wider text-slate-500">ATQ / CA</div>
+                        <div class="text-[8px] uppercase tracking-wider text-slate-500">{{ i18n.t('inspect.atkCa') }}</div>
                         <div class="text-lg font-black text-white">
                           {{ effectiveAtk() }} / {{ effectiveCa() }}
                         </div>
@@ -142,14 +145,14 @@ import { ElementIconComponent } from './element-icon.component';
 
                     <div class="mt-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
                       <div class="text-[9px] font-bold uppercase tracking-[0.2em] text-slate-500">
-                        Pasiva
+                        {{ i18n.t('inspect.passive') }}
                       </div>
                       @if (def.passive; as passive) {
-                        <div class="mt-0.5 text-[11px] font-bold text-white">{{ passive.name }}</div>
-                        <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ passive.text }}</p>
+                        <div class="mt-0.5 text-[11px] font-bold text-white">{{ abilityNameOf(passive) }}</div>
+                        <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ abilityTextOf(passive) }}</p>
                       } @else {
                         <p class="mt-1 text-[11px] leading-relaxed text-slate-400">
-                          Esta carta no tiene pasiva. Su fuerza está en sus estadísticas.
+                          {{ i18n.t('inspect.noPassive') }}
                         </p>
                       }
                     </div>
@@ -157,10 +160,10 @@ import { ElementIconComponent } from './element-icon.component';
                     @if (def.fusionPassive; as fusion) {
                       <div class="mt-2 rounded-xl border border-orange-300/25 bg-orange-400/5 p-3">
                         <div class="text-[9px] font-bold uppercase tracking-[0.2em] text-orange-300">
-                          Pasiva de fusión · Nv.2
+                          {{ i18n.t('inspect.fusionPassive') }}
                         </div>
-                        <div class="mt-0.5 text-[11px] font-bold text-white">{{ fusion.name }}</div>
-                        <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ fusion.text }}</p>
+                        <div class="mt-0.5 text-[11px] font-bold text-white">{{ abilityNameOf(fusion) }}</div>
+                        <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ abilityTextOf(fusion) }}</p>
                       </div>
                     }
 
@@ -168,19 +171,19 @@ import { ElementIconComponent } from './element-icon.component';
                       <div class="mt-2 rounded-xl border border-violet-300/20 bg-violet-400/5 p-3">
                         <div class="flex items-center justify-between">
                           <div class="text-[9px] font-bold uppercase tracking-[0.2em] text-violet-300">
-                            Activa · {{ active.timing === 'onDefend' ? 'Defensa' : 'Turno propio' }}
+                            {{ i18n.t('inspect.active', { timing: active.timing === 'onDefend' ? i18n.t('inspect.activeDefense') : i18n.t('inspect.activeOwnTurn') }) }}
                           </div>
                           <div class="text-[9px] font-semibold text-slate-500">CD {{ active.cooldown }}</div>
                         </div>
-                        <div class="mt-0.5 text-[11px] font-bold text-white">{{ active.name }}</div>
-                        <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ active.text }}</p>
+                        <div class="mt-0.5 text-[11px] font-bold text-white">{{ abilityNameOf(active) }}</div>
+                        <p class="mt-1 text-[11px] leading-relaxed text-slate-300">{{ abilityTextOf(active) }}</p>
                       </div>
                     }
 
                     <div class="mt-3">
                       <div class="flex items-center justify-between">
                         <div class="text-[9px] font-bold uppercase tracking-[0.2em] text-slate-500">
-                          Daño por d6
+                          {{ i18n.t('inspect.damageByD6') }}
                         </div>
                         <div class="text-[9px] font-semibold text-slate-500">CA {{ effectiveCa() }}</div>
                       </div>
@@ -195,14 +198,14 @@ import { ElementIconComponent } from './element-icon.component';
                         }
                       </div>
                       <p class="mt-1 text-[8px] leading-snug text-slate-500">
-                        1 = 50 %, 2 = 60 %, 3 = 75 %, 4 = 90 %, 5 = 100 %, 6 = 100 % + 1.
+                        {{ i18n.t('inspect.damageFormula') }}
                       </p>
                     </div>
 
                     <div class="mt-auto pt-3 text-center">
                       <div class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[10px] font-semibold text-slate-300">
                         <span class="text-sm">↻</span>
-                        Toca para volver al anverso
+                        {{ i18n.t('inspect.flipBack') }}
                       </div>
                     </div>
                   </div>
@@ -215,14 +218,14 @@ import { ElementIconComponent } from './element-icon.component';
                   class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-200 transition hover:bg-white/10"
                   (click)="toggle()"
                 >
-                  {{ flipped() ? 'Ver anverso' : 'Girar carta' }}
+                  {{ flipped() ? i18n.t('inspect.front') : i18n.t('inspect.flip') }}
                 </button>
                 <button
                   type="button"
                   class="flex-1 rounded-xl bg-white px-3 py-2.5 text-xs font-black text-slate-950 transition hover:bg-slate-200"
                   (click)="close.emit()"
                 >
-                  Cerrar
+                  {{ i18n.t('common.close') }}
                 </button>
               </div>
             </div>
@@ -233,6 +236,7 @@ import { ElementIconComponent } from './element-icon.component';
   `,
 })
 export class CardInspectComponent {
+  protected readonly i18n = inject(I18nService);
   readonly card = input<CardInstance | null>(null);
   readonly close = output<void>();
 
@@ -240,6 +244,24 @@ export class CardInspectComponent {
   private readonly closeBtn = viewChild<ElementRef<HTMLButtonElement>>('closeBtn');
 
   readonly definition = computed(() => this.card()?.definition ?? null);
+
+  readonly displayName = computed(() => {
+    const definition = this.definition();
+    return definition ? translateCardName(this.i18n, definition) : '';
+  });
+
+  readonly elementLabel = computed(() => {
+    const definition = this.definition();
+    return definition ? this.i18n.td(`element.${definition.element}`) : '';
+  });
+
+  protected abilityNameOf(ability: Parameters<typeof abilityName>[1]): string {
+    return abilityName(this.i18n, ability);
+  }
+
+  protected abilityTextOf(ability: Parameters<typeof abilityText>[1]): string {
+    return abilityText(this.i18n, ability);
+  }
 
   readonly theme = computed(() => {
     const definition = this.definition();
@@ -266,22 +288,25 @@ export class CardInspectComponent {
   });
 
   readonly abilityName = computed(
-    () => this.definition()?.active?.name ?? this.definition()?.passive?.name ?? 'Arcoíris',
+    () =>
+      abilityName(this.i18n, this.definition()?.active) ||
+      abilityName(this.i18n, this.definition()?.passive) ||
+      this.i18n.t('inspect.specialName'),
   );
 
   readonly abilityText = computed(
     () =>
-      this.definition()?.active?.text ??
-      this.definition()?.passive?.text ??
-      'Carta especial sin habilidad. Pura fuerza primordial.',
+      abilityText(this.i18n, this.definition()?.active) ||
+      abilityText(this.i18n, this.definition()?.passive) ||
+      this.i18n.t('inspect.specialText'),
   );
 
   readonly cdLabel = computed(() => {
     const card = this.card();
     const active = this.definition()?.active;
-    if (!card || !active) return 'Pasiva';
+    if (!card || !active) return this.i18n.t('inspect.passiveShort');
     if (card.cooldownRemaining > 0) return `CD ${card.cooldownRemaining}`;
-    return 'Lista';
+    return this.i18n.t('inspect.ready');
   });
 
   constructor() {

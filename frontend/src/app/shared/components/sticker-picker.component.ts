@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import {
   STICKER_CATEGORIES,
   STICKERS,
@@ -6,6 +6,7 @@ import {
   type StickerDef,
   type StickerId,
 } from '@shared/index';
+import { I18nService } from '../../core/i18n/i18n.service';
 
 type CatalogSticker = (typeof STICKERS)[number];
 
@@ -22,13 +23,13 @@ type CatalogSticker = (typeof STICKERS)[number];
           class="glass fade-in w-full max-w-md rounded-t-3xl p-4 sm:rounded-3xl"
           role="dialog"
           aria-modal="true"
-          aria-label="Enviar sticker"
+          aria-label="{{ i18n.t('sticker.send') }}"
           (click)="$event.stopPropagation()"
         >
           <div class="flex items-start justify-between gap-2">
             <div>
-              <p class="text-[10px] font-bold uppercase tracking-[0.26em] text-violet-300">Reacciones</p>
-              <h2 class="text-lg font-black text-white">Enviar sticker</h2>
+              <p class="text-[10px] font-bold uppercase tracking-[0.26em] text-violet-300">{{ i18n.t('sticker.title') }}</p>
+              <h2 class="text-lg font-black text-white">{{ i18n.t('sticker.send') }}</h2>
             </div>
             <div class="flex items-center gap-1.5">
               <button
@@ -43,12 +44,12 @@ type CatalogSticker = (typeof STICKERS)[number];
                 data-action="mute"
                 (click)="toggleMute.emit()"
               >
-                {{ muted() ? '🔇 Silenciados' : '🔔 Sonando' }}
+                {{ muted() ? i18n.t('sticker.muted') : i18n.t('sticker.sounding') }}
               </button>
               <button
                 type="button"
                 class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
-                aria-label="Cerrar"
+                [attr.aria-label]="i18n.t('sticker.closeAria')"
                 (click)="close.emit()"
               >
                 ✕
@@ -60,7 +61,7 @@ type CatalogSticker = (typeof STICKERS)[number];
             @for (category of categories; track category.id) {
               <div>
                 <p class="mb-1 text-[9px] font-bold uppercase tracking-[0.2em] text-slate-500">
-                  {{ category.label }}
+                  {{ i18n.td('sticker.category.' + category.id) }}
                 </p>
                 <div class="grid grid-cols-3 gap-2">
                   @for (sticker of byCategory(category.id); track sticker.id) {
@@ -78,14 +79,14 @@ type CatalogSticker = (typeof STICKERS)[number];
                       >
                         <img
                           [src]="assetUrl(sticker)"
-                          [alt]="sticker.text"
+                          [alt]="stickerText(sticker)"
                           class="absolute inset-0 h-full w-full object-cover"
                           (error)="hideImage($event)"
                         />
                         <span class="text-2xl" aria-hidden="true">{{ sticker.emoji }}</span>
                       </span>
                       <span class="text-center text-[10px] font-bold leading-tight text-slate-200">
-                        {{ sticker.text }}
+                        {{ stickerText(sticker) }}
                       </span>
                     </button>
                   }
@@ -96,9 +97,9 @@ type CatalogSticker = (typeof STICKERS)[number];
 
           <p class="mt-3 text-center text-[10px] text-slate-500">
             @if (cooldown()) {
-              Espera un momento antes de enviar otro…
+              {{ i18n.t('sticker.cooldown') }}
             } @else {
-              Solo lo verá tu rival. Puedes silenciarlos cuando quieras.
+              {{ i18n.t('sticker.hint') }}
             }
           </p>
         </section>
@@ -107,6 +108,7 @@ type CatalogSticker = (typeof STICKERS)[number];
   `,
 })
 export class StickerPickerComponent {
+  protected readonly i18n = inject(I18nService);
   readonly open = input(false);
   readonly muted = input(false);
   readonly cooldown = input(false);
@@ -122,6 +124,10 @@ export class StickerPickerComponent {
 
   protected assetUrl(sticker: StickerDef): string {
     return `/assets/${sticker.sprite}`;
+  }
+
+  protected stickerText(sticker: StickerDef): string {
+    return this.i18n.td(`sticker.${sticker.id}`);
   }
 
   protected pick(stickerId: StickerId): void {

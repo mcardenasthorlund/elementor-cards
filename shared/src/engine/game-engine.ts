@@ -1,8 +1,6 @@
 import { generateDeck } from '../data/card-factory';
 import type { CardInstance } from '../models/card.model';
 import {
-  DECK_SIZE,
-  MAX_PLAYER_HP,
   STARTING_FIELD_SIZE,
   STARTING_PLAYER_HP,
   type AbilityTarget,
@@ -13,7 +11,7 @@ import {
   type PlayerId,
   type PlayerState,
 } from '../models/game-state.model';
-import { getActiveAbility, hasEffect, healCard, isFrozen, markAbilityUsed } from './abilities';
+import { getActiveAbility, healCard, isFrozen, markAbilityUsed } from './abilities';
 import {
   drawOne,
   resetCardForField,
@@ -25,7 +23,6 @@ import {
 } from './deck-manager';
 import { rollD6 } from './rng';
 import {
-  appendLog,
   applyGameOverIfNeeded,
   assert,
   cloneState,
@@ -69,7 +66,7 @@ function initializePlayer(state: GameState, player: PlayerState): void {
 }
 
 export function createGame(config: NewGameConfig = {}): GameState {
-  const seed = config.seed ?? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
+  const seed = config.seed ?? (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   const state: GameState = {
     gameId: config.gameId ?? createId(),
     turnNumber: 1,
@@ -84,19 +81,10 @@ export function createGame(config: NewGameConfig = {}): GameState {
     pendingAttack: null,
     rngState: seed >>> 0,
     winner: null,
-    log: [],
-    nextLogId: 1,
   };
 
   initializePlayer(state, state.players.P1);
   initializePlayer(state, state.players.P2);
-
-  appendLog(state, 'system', `Comienza la partida: ${state.players.P1.name} vs ${state.players.P2.name}.`);
-  appendLog(
-    state,
-    'system',
-    `Cada jugador recibe ${DECK_SIZE} cartas: 3 en mesa y ${DECK_SIZE - STARTING_FIELD_SIZE} en el mazo. Vida inicial ${STARTING_PLAYER_HP}.`,
-  );
   return state;
 }
 
@@ -104,11 +92,7 @@ export function createGame(config: NewGameConfig = {}): GameState {
  * Prepara a un jugador: cambio opcional de 1-3 cartas y confirmación.
  * Cuando ambos confirman se revela la mesa y se resuelve la iniciativa.
  */
-export function prepare(
-  input: GameState,
-  playerId: PlayerId,
-  instanceIds: string[],
-): ActionResult {
+export function prepare(input: GameState, playerId: PlayerId, instanceIds: string[]): ActionResult {
   const state = cloneState(input);
   const events: GameEvent[] = [];
   assert(state.phase === 'PREPARE', 'Solo se puede preparar antes de empezar.');
@@ -135,16 +119,9 @@ export function prepare(
       player.field.push(replacement);
     }
     player.mulliganUsed = true;
-    appendLog(
-      state,
-      'swap',
-      `${player.name} cambia ${cards.length} carta${cards.length === 1 ? '' : 's'} antes de empezar.`,
-      { playerId },
-    );
   }
 
   player.ready = true;
-  appendLog(state, 'system', `${player.name} está listo.`, { playerId });
 
   if (state.players.P1.ready && state.players.P2.ready) {
     revealBoard(state, events);
@@ -170,36 +147,13 @@ function revealBoard(state: GameState, events: GameEvent[]): void {
   const p2Sum = state.players.P2.field.reduce((total, card) => total + card.definition.val, 0);
   state.valSums = { P1: p1Sum, P2: p2Sum };
 
-  const describe = (playerId: PlayerId): string =>
-    state.players[playerId].field
-      .map((card) => `${card.definition.name} (Val ${card.definition.val})`)
-      .join(' + ');
-
-  appendLog(
-    state,
-    'initiative',
-    `Revelación. ${state.players.P1.name}: ${describe('P1')} = ${p1Sum}. ` +
-      `${state.players.P2.name}: ${describe('P2')} = ${p2Sum}.`,
-  );
-
   if (p1Sum === p2Sum) {
     state.phase = 'INITIATIVE_TIE';
-    appendLog(
-      state,
-      'initiative',
-      `Empate de Valoración (${p1Sum}). Se lanza 1d6: par para ${state.players.P1.name}, impar para ${state.players.P2.name}.`,
-    );
     return;
   }
 
   const winner: PlayerId = p1Sum < p2Sum ? 'P1' : 'P2';
   startPlay(state, winner, events);
-  appendLog(
-    state,
-    'initiative',
-    `${state.players[winner].name} gana la iniciativa (menor Valoración: ${Math.min(p1Sum, p2Sum)}).`,
-    { playerId: winner },
-  );
 }
 
 function startPlay(state: GameState, winner: PlayerId, events: GameEvent[]): void {
@@ -220,9 +174,6 @@ function startPlay(state: GameState, winner: PlayerId, events: GameEvent[]): voi
   }
 
   events.push({ type: 'turn', turn: state.turnNumber, playerId: winner });
-  appendLog(state, 'turn', `Comienza el turno 1: ${state.players[winner].name}.`, {
-    playerId: winner,
-  });
 }
 
 export function rollInitiative(input: GameState, d6?: number): ActionResult {
@@ -237,12 +188,6 @@ export function rollInitiative(input: GameState, d6?: number): ActionResult {
   startPlay(state, winner, events);
 
   events.push({ type: 'dice', purpose: 'initiative', value });
-  appendLog(
-    state,
-    'dice',
-    `Desempate de iniciativa: d6 = ${value} (${value % 2 === 0 ? 'par' : 'impar'}). ${state.players[winner].name} empieza.`,
-    { playerId: winner, value },
-  );
 
   return { state, events };
 }
@@ -254,12 +199,13 @@ export function rollInitiative(input: GameState, d6?: number): ActionResult {
  * con la misma cantidad de vida perdida. Si la entrante muere por la
  * penalización, el jugador pierde 1 de vida y se roba otra carta sin penalización.
  */
-export type IncomingCardPicker = (
-  state: GameState,
-  player: PlayerState,
-) => CardInstance | null;
+export type IncomingCardPicker = (state: GameState, player: PlayerState) => CardInstance | null;
 
-export function swapCards(input: GameState, playerId: PlayerId, instanceIds: string[]): ActionResult {
+export function swapCards(
+  input: GameState,
+  playerId: PlayerId,
+  instanceIds: string[],
+): ActionResult {
   return swapCardsWith(input, playerId, instanceIds, (_state, player) => drawOne(player));
 }
 
@@ -295,7 +241,6 @@ export function swapCardsWith(
   });
   const penalties = outgoing.map((card) => ({
     card,
-    hpRemaining: card.currentHp,
     lostHp: Math.max(0, card.maxHp - card.currentHp),
   }));
   const incomingIds: string[] = [];
@@ -319,7 +264,7 @@ export function swapCardsWith(
   player.field = player.field.filter((card) => !ids.has(card.instanceId));
   returnCardsToDeck(state, player, outgoing, true);
 
-  for (const { card: outgoingCard, hpRemaining, lostHp } of penalties) {
+  for (const { card: outgoingCard, lostHp } of penalties) {
     const replacement = pickIncoming(state, player);
     assert(replacement, 'No quedan cartas en el mazo.');
     const hpBefore = Math.max(1, replacement.currentHp);
@@ -346,14 +291,6 @@ export function swapCardsWith(
       player.hp = Math.max(0, player.hp - 1);
       events.push({ type: 'life', playerId, amount: -1 });
       events.push(penalty);
-      appendLog(
-        state,
-        'swap',
-        `${outgoingCard.definition.name} vuelve al mazo con ${hpRemaining}/${outgoingCard.maxHp}. ` +
-          `${replacement.definition.name} entra con -${lostHp} y queda destruida. ` +
-          `${player.name} pierde 1 de vida (${player.hp}/${MAX_PLAYER_HP}).`,
-        { playerId, cardName: replacement.definition.name, value: -1 },
-      );
 
       if (applyGameOverIfNeeded(state, events)) {
         player.field = rebuildField();
@@ -366,14 +303,6 @@ export function swapCardsWith(
         slotCards.set(outgoingCard.instanceId, freeReplacement);
         incomingIds.push(freeReplacement.instanceId);
         penalty.replacementInstanceId = freeReplacement.instanceId;
-        appendLog(
-          state,
-          'swap',
-          `Entra ${freeReplacement.definition.name} sin penalización (${freeReplacement.currentHp}/${freeReplacement.maxHp}).`,
-          { playerId, cardName: freeReplacement.definition.name },
-        );
-      } else {
-        appendLog(state, 'swap', `${player.name} no tiene cartas para reemplazar.`, { playerId });
       }
       continue;
     }
@@ -385,21 +314,6 @@ export function swapCardsWith(
 
     if (lostHp > 0) {
       events.push(penalty);
-      appendLog(
-        state,
-        'swap',
-        `${outgoingCard.definition.name} vuelve al mazo con ${hpRemaining}/${outgoingCard.maxHp}. ` +
-          `${replacement.definition.name} entra con -${lostHp} (${hpAfter}/${replacement.maxHp}).`,
-        { playerId, cardName: replacement.definition.name, value: -lostHp },
-      );
-    } else {
-      appendLog(
-        state,
-        'swap',
-        `${outgoingCard.definition.name} vuelve al mazo con ${hpRemaining}/${outgoingCard.maxHp}. ` +
-          `Entra ${replacement.definition.name} (${replacement.currentHp}/${replacement.maxHp}).`,
-        { playerId, cardName: replacement.definition.name },
-      );
     }
   }
 
@@ -411,13 +325,6 @@ export function swapCardsWith(
     outgoingInstanceIds: outgoing.map((card) => card.instanceId),
     incomingInstanceIds: incomingIds,
   });
-
-  appendLog(
-    state,
-    'swap',
-    `${player.name} cambia ${penalties.length} carta${penalties.length === 1 ? '' : 's'} y pasa el turno.`,
-    { playerId, value: penalties.length },
-  );
 
   endTurn(state, events);
   return { state, events };
@@ -444,9 +351,6 @@ export function passTurn(input: GameState): ActionResult {
   }
 
   events.push({ type: 'timeout', playerId });
-  appendLog(state, 'timeout', `Se acabó el tiempo de ${state.players[playerId].name}.`, {
-    playerId,
-  });
   endTurn(state, events);
   return { state, events };
 }
@@ -472,26 +376,11 @@ export function handleCardDeath(
     cardName: card.definition.name,
   };
   events.push(deathEvent);
-  appendLog(state, 'death', `${card.definition.name} queda eliminada.`, {
-    playerId: ownerId,
-    cardName: card.definition.name,
-  });
 
   player.hp = Math.max(0, player.hp - 1);
   events.push({ type: 'life', playerId: ownerId, amount: -1 });
-  appendLog(
-    state,
-    'damage',
-    `${player.name} pierde 1 de vida por la carta eliminada (${player.hp}/${MAX_PLAYER_HP}).`,
-    { playerId: ownerId, value: -1 },
-  );
 
   if (applyGameOverIfNeeded(state, events)) return;
-
-  appendLog(state, 'system', `${card.definition.name} vuelve al mazo y se roba un reemplazo.`, {
-    playerId: ownerId,
-    cardName: card.definition.name,
-  });
   card.exhaustedUntilTurn = 0;
   resetCardForDeck(card, false);
   player.deck.push(card);
@@ -509,12 +398,6 @@ export function handleCardDeath(
       instanceId: replacement.instanceId,
       cardName: replacement.definition.name,
     });
-    appendLog(state, 'system', `Entra ${replacement.definition.name} en la mesa de ${player.name}.`, {
-      playerId: ownerId,
-      cardName: replacement.definition.name,
-    });
-  } else {
-    appendLog(state, 'system', `${player.name} no tiene cartas para reemplazar.`, { playerId: ownerId });
   }
 }
 
@@ -539,12 +422,6 @@ export function endTurn(state: GameState, events: GameEvent[]): void {
   if (state.players[next].skipNextTurn) {
     state.players[next].skipNextTurn = false;
     events.push({ type: 'skipTurn', playerId: next });
-    appendLog(
-      state,
-      'system',
-      `${state.players[next].name} pierde su turno por Castigo Divino.`,
-      { playerId: next },
-    );
     state.turnNumber += 1;
     next = current;
   }
@@ -568,18 +445,17 @@ function beginTurn(state: GameState, events: GameEvent[]): void {
       if (effect.type !== 'regen' || card.currentHp <= 0) continue;
       const healed = healCard(card, effect.amount);
       if (healed > 0) {
-        events.push({ type: 'heal', playerId: active, instanceId: card.instanceId, amount: healed });
-        appendLog(state, 'heal', `${card.definition.name} regenera ${healed} de VID.`, {
+        events.push({
+          type: 'heal',
           playerId: active,
-          cardName: card.definition.name,
-          value: healed,
+          instanceId: card.instanceId,
+          amount: healed,
         });
       }
     }
   }
 
   events.push({ type: 'turn', turn: state.turnNumber, playerId: active });
-  appendLog(state, 'turn', `Turno ${state.turnNumber}: ${player.name}.`, { playerId: active });
 }
 
 /** Habilidad activa de soporte: gratuita, una por turno, sujeta a CD 3. */
@@ -622,12 +498,6 @@ export function activateActiveAbility(
             instanceId: healTarget.instanceId,
             amount: healed,
           });
-          appendLog(
-            state,
-            'heal',
-            `${ability.name}: ${healTarget.definition.name} recupera ${healed} de VID.`,
-            { playerId, cardName: healTarget.definition.name, value: healed },
-          );
         }
         break;
       }
@@ -640,12 +510,6 @@ export function activateActiveAbility(
               : undefined;
         assert(atkTarget && atkTarget.currentHp > 0, 'El objetivo del modificador no es válido.');
         atkTarget.atkModifier += effect.amount;
-        appendLog(
-          state,
-          'ability',
-          `${ability.name}: ${atkTarget.definition.name} recibe ${effect.amount > 0 ? '+' : ''}${effect.amount} de ATQ hasta el final del turno.`,
-          { playerId, cardName: atkTarget.definition.name, value: effect.amount },
-        );
         break;
       }
       case 'directCardDamage': {
@@ -661,12 +525,6 @@ export function activateActiveAbility(
           amount: effect.amount,
           blocked: 0,
         });
-        appendLog(
-          state,
-          'damage',
-          `${ability.name} inflige ${effect.amount} de daño a ${victim.definition.name}.`,
-          { playerId, cardName: victim.definition.name, value: effect.amount },
-        );
         if (victim.currentHp <= 0) {
           handleCardDeath(state, events, opponent.id, victim);
           if ((state.phase as string) === 'GAME_OVER') {
@@ -680,12 +538,6 @@ export function activateActiveAbility(
       case 'skipOpponentTurn': {
         if (!opponent.skipNextTurn) {
           opponent.skipNextTurn = true;
-          appendLog(
-            state,
-            'ability',
-            `${ability.name}: ${opponent.name} perderá su próximo turno.`,
-            { playerId },
-          );
         }
         break;
       }
@@ -702,12 +554,6 @@ export function activateActiveAbility(
           untilTurn,
           cardName: victim.definition.name,
         });
-        appendLog(
-          state,
-          'ability',
-          `${ability.name}: ${victim.definition.name} queda congelada durante su próximo turno.`,
-          { playerId, cardName: victim.definition.name },
-        );
         break;
       }
       case 'teamHeal': {
@@ -721,23 +567,11 @@ export function activateActiveAbility(
             instanceId: ally.instanceId,
             amount: healed,
           });
-          appendLog(
-            state,
-            'heal',
-            `${ability.name}: ${ally.definition.name} recupera ${healed} de VID.`,
-            { playerId, cardName: ally.definition.name, value: healed },
-          );
         }
         break;
       }
       case 'chainAttack': {
         card.chainReady = true;
-        appendLog(
-          state,
-          'ability',
-          `${ability.name}: el próximo ataque de ${card.definition.name} encadenará a tres cartas.`,
-          { playerId, cardName: card.definition.name },
-        );
         break;
       }
       default:
@@ -747,10 +581,11 @@ export function activateActiveAbility(
 
   markAbilityUsed(card);
   player.activeUsedThisTurn = true;
-  events.push({ type: 'ability', playerId, instanceId: card.instanceId, abilityName: ability.name });
-  appendLog(state, 'ability', `${player.name} activa ${ability.name} con ${card.definition.name}.`, {
+  events.push({
+    type: 'ability',
     playerId,
-    cardName: card.definition.name,
+    instanceId: card.instanceId,
+    abilityName: ability.name,
   });
 
   if (ability.endsTurn) {

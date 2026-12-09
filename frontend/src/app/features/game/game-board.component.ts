@@ -4,18 +4,18 @@ import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, GameState, PlayerId } from '@shared/models/game-state.model';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
 import {
-  ELEMENT_LABELS,
-  difficultyLabel,
-  fusedCardName,
+  fusedCardNameKey,
   isFrozen,
   isFusionBase,
+  type BotDifficulty,
   type FusionElement,
 } from '@shared/index';
+import { abilityName, abilityText, cardName, translatedText } from '../../core/i18n/card-i18n';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalGameService } from '../../core/local-game.service';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
-import { CombatLogComponent } from '../../shared/components/combat-log.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { CurseFxComponent } from '../../shared/components/curse-fx.component';
 import { DeathFxComponent } from '../../shared/components/death-fx.component';
@@ -23,6 +23,7 @@ import { DebugMenuComponent, type DebugPlayer } from '../../shared/components/de
 import { DiceRollerComponent } from '../../shared/components/dice-roller.component';
 import { FusionConfirmComponent } from '../../shared/components/fusion-confirm.component';
 import { FusionFxComponent } from '../../shared/components/fusion-fx.component';
+import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { PrivacyScreenComponent } from '../../shared/components/privacy-screen.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 import { SelectionArrowComponent } from '../../shared/components/selection-arrow.component';
@@ -60,7 +61,6 @@ type BotIntentView =
     AttackConfirmComponent,
     BattleFxComponent,
     CardInspectComponent,
-    CombatLogComponent,
     ConfirmDialogComponent,
     CurseFxComponent,
     DeathFxComponent,
@@ -68,6 +68,7 @@ type BotIntentView =
     DiceRollerComponent,
     FusionConfirmComponent,
     FusionFxComponent,
+    LanguageToggleComponent,
     PrivacyScreenComponent,
     RulesModalComponent,
     SelectionArrowComponent,
@@ -80,6 +81,7 @@ type BotIntentView =
   templateUrl: './game-board.component.html',
 })
 export class GameBoardComponent {
+  protected readonly i18n = inject(I18nService);
   private readonly game = inject(LocalGameService);
   private readonly router = inject(Router);
 
@@ -112,7 +114,7 @@ export class GameBoardComponent {
   });
 
   readonly botMode = computed(() => this.mode() === 'bot');
-  readonly difficultyName = computed(() => difficultyLabel(this.difficulty()));
+  readonly difficultyName = computed(() => this.difficultyText(this.difficulty()));
   readonly botTurn = computed(() => {
     if (!this.botMode()) return false;
     const state = this.state();
@@ -237,21 +239,31 @@ export class GameBoardComponent {
 
     switch (view.type) {
       case 'attack': {
-        const names = view.targets
-          .map((card) => card.definition.name)
-          .join(' y ');
-        return `${view.attacker.definition.name} → ${names}`;
+        const names = this.i18n.list(
+          view.targets.map((card) => cardName(this.i18n, card.definition)),
+        );
+        return `${cardName(this.i18n, view.attacker.definition)} → ${names}`;
       }
       case 'swap': {
         const count = view.cards.length;
-        return `cambiará ${count} carta${count === 1 ? '' : 's'}`;
+        return this.i18n.t('game.botIntent.swap', {
+          count,
+          unit: count === 1 ? this.i18n.t('common.card') : this.i18n.t('common.cards'),
+        });
       }
       case 'fuse':
-        return `fusionará ${view.cards[0].definition.name} y ${view.cards[1].definition.name}`;
+        return this.i18n.t('game.botIntent.fuse', {
+          first: cardName(this.i18n, view.cards[0].definition),
+          second: cardName(this.i18n, view.cards[1].definition),
+        });
       case 'ability': {
-        const ability = view.card.definition.active?.name ?? 'su habilidad';
-        const target = view.target?.definition.name ?? view.card.definition.name;
-        return `usará ${ability} en ${target}`;
+        const ability =
+          abilityName(this.i18n, view.card.definition.active) ||
+          this.i18n.t('game.botIntent.abilityFallback');
+        const target = view.target
+          ? cardName(this.i18n, view.target.definition)
+          : cardName(this.i18n, view.card.definition);
+        return this.i18n.t('game.botIntent.ability', { ability, target });
       }
       default:
         return null;
@@ -289,9 +301,9 @@ export class GameBoardComponent {
     if (!view) return null;
     switch (view.type) {
       case 'attack':
-        return 'El Bot Sistema ha elegido atacante y objetivo.';
+        return this.i18n.t('game.botIntent.attackDetail');
       case 'swap':
-        return 'Estas cartas volverán al mazo; las entrantes reciben la penalización.';
+        return this.i18n.t('game.botIntent.swapDetail');
       case 'fuse': {
         const element = view.cards[0].definition.element;
         const fusionElement: FusionElement =
@@ -303,10 +315,16 @@ export class GameBoardComponent {
           element === 'oscuridad'
             ? element
             : 'fuego';
-        return `Las dos cartas de ${ELEMENT_LABELS[element]} se fusionarán en ${fusedCardName(fusionElement)}.`;
+        return this.i18n.t('game.botIntent.fuseDetail', {
+          element: this.i18n.td(`element.${element}`),
+          fusion: this.i18n.td(fusedCardNameKey(fusionElement)),
+        });
       }
       case 'ability':
-        return view.card.definition.active?.text ?? 'El Bot Sistema usará una habilidad.';
+        return (
+          abilityText(this.i18n, view.card.definition.active) ||
+          this.i18n.t('game.botIntent.abilityFallbackDetail')
+        );
       default:
         return null;
     }
@@ -323,7 +341,6 @@ export class GameBoardComponent {
   readonly selectedSwap = signal<ReadonlySet<string>>(new Set<string>());
   readonly swapMode = signal(false);
   readonly inspectCard = signal<CardInstance | null>(null);
-  readonly logOpen = signal(false);
   readonly rulesOpen = signal(false);
   readonly exitConfirm = signal(false);
   readonly debugOpen = signal(false);
@@ -362,111 +379,122 @@ export class GameBoardComponent {
     const state = this.state();
     if (!state) return '';
     if (this.animating()) {
-      return this.battleFx() ? 'Resolviendo acción…' : 'Lanzando dado…';
+      return this.battleFx() ? this.i18n.t('game.resolvingAction') : this.i18n.t('game.rollingDie');
     }
     const botIntent = this.botIntentText();
     if (this.botMode() && botIntent) {
-      return `Bot Sistema ${botIntent}`;
+      return `${this.i18n.t('game.botPrefix')} ${botIntent}`;
     }
     if (this.botMode() && this.botTurn()) {
-      return this.botThinking() ? 'Bot Sistema está pensando…' : 'Bot Sistema está jugando…';
+      return this.botThinking() ? this.i18n.t('game.botThinking') : this.i18n.t('game.botPlaying');
     }
-    if (state.pendingAttack && !this.prompt()) return 'Resolviendo ataque…';
-    if (state.phase === 'INITIATIVE_TIE') return 'Desempate';
+    if (state.pendingAttack && !this.prompt()) return this.i18n.t('game.resolvingAttack');
+    if (state.phase === 'INITIATIVE_TIE') return this.i18n.t('phase.tie');
     const prompt = this.prompt();
     if (prompt) {
       switch (prompt.kind) {
         case 'rollAttack':
-          return 'Ataque declarado';
+          return this.i18n.t('game.attackDeclared');
         case 'rollCounter':
-          return 'Contraataque';
+          return this.i18n.t('game.counterattack');
         case 'rollReroll':
-          return 'Torbellino';
+          return this.i18n.t('game.whirlwind');
         case 'curse':
-          return 'Aura de muerte';
+          return this.i18n.t('game.deathAura');
         default:
-          return 'Defensa';
+          return this.i18n.t('game.defense');
       }
     }
-    if (this.swapMode()) return `Cambio de cartas · ${this.selectedSwap().size}/3`;
+    if (this.swapMode()) {
+      return this.i18n.t('game.swapMode', { count: this.selectedSwap().size });
+    }
     if (this.selectedAttacker()?.chainReady) {
-      return 'Encadenación lista · ataca a 3';
+      return this.i18n.t('game.chainReady');
     }
     if (this.collapseMode()) {
-      return 'Colapso · sacrifica a Isla';
+      return this.i18n.t('game.collapseReady');
     }
     if (this.splitMode()) {
       const count = (this.selectedTarget() ? 1 : 0) + (this.selectedSecondaryTarget() ? 1 : 0);
-      return `Ataque dividido · ${count}/2`;
+      return this.i18n.t('game.splitMode', { count });
     }
     const attacker = this.selectedAttacker();
     if (attacker) {
       const target = this.selectedTarget();
       return target
-        ? `${attacker.definition.name} → ${target.definition.name}`
-        : `Atacante: ${attacker.definition.name}`;
+        ? `${cardName(this.i18n, attacker.definition)} → ${cardName(this.i18n, target.definition)}`
+        : this.i18n.t('game.attacker', { name: cardName(this.i18n, attacker.definition) });
     }
     if (state.phase === 'PLAY') {
-      return state.activePlayer ? `Turno de ${this.playerName(state.activePlayer)}` : 'Turno';
+      return state.activePlayer
+        ? this.i18n.t('game.turnOf', { name: this.playerName(state.activePlayer) })
+        : this.i18n.t('common.turn');
     }
-    return 'Resolviendo…';
+    return this.i18n.t('game.resolving');
   });
 
   /** Línea corta de ayuda debajo de la barra. */
   readonly barDetail = computed(() => {
     const state = this.state();
     if (!state) return '';
-    if (this.animating()) return 'La mesa se actualizará al terminar la animación.';
+    if (this.animating()) return this.i18n.t('game.tableUpdates');
     const botIntentDetail = this.botIntentDetail();
     if (this.botMode() && botIntentDetail) return botIntentDetail;
     if (this.botMode() && this.botTurn()) {
       return this.botThinking()
-        ? 'El Bot Sistema está calculando su jugada.'
-        : `Bot Sistema · dificultad ${this.difficultyName()}.`;
+        ? this.i18n.t('game.botCalculating')
+        : this.i18n.t('game.botDifficulty', { difficulty: this.difficultyName() });
     }
-    if (state.pendingAttack && !this.prompt()) return 'El ataque se está resolviendo.';
+    if (state.pendingAttack && !this.prompt()) return this.i18n.t('game.attackResolving');
     if (state.phase === 'INITIATIVE_TIE') {
       const p1 = state.valSums?.P1 ?? 0;
       const p2 = state.valSums?.P2 ?? 0;
-      return `Empate ${p1}-${p2}. Un d6 decide: par ${this.playerName('P1')}, impar ${this.playerName('P2')}.`;
+      return this.i18n.t('game.tieDetail', {
+        p1,
+        p2,
+        name1: this.playerName('P1'),
+        name2: this.playerName('P2'),
+      });
     }
     const prompt = this.prompt();
     if (prompt) {
       switch (prompt.kind) {
         case 'rollAttack':
-          return 'El dado de ataque se lanza automáticamente.';
+          return this.i18n.t('game.attackDieAuto');
         case 'rollCounter':
-          return 'El contraataque se lanza automáticamente.';
+          return this.i18n.t('game.counterDieAuto');
         case 'rollReroll':
-          return 'El dado se repetirá automáticamente.';
+          return this.i18n.t('game.rerollAuto');
         case 'curse':
-          return 'La Muerte aplica su daño tras el contraataque.';
+          return this.i18n.t('game.deathDamage');
         default:
           return `${this.promptAbilityName(prompt)} · ${this.promptAbilityText(prompt)}`;
       }
     }
     if (this.swapMode()) {
-      return 'Selecciona 1-3 cartas; conservan su daño y la entrante recibe la penalización.';
+      return this.i18n.t('game.swapHelp');
     }
     if (this.collapseMode()) {
-      return 'Colapso golpea al 100 % a todas las cartas rivales; Isla se sacrifica después.';
+      return this.i18n.t('game.collapseHelp');
     }
     if (this.splitMode()) {
       return this.selectedSecondaryTarget()
-        ? 'Confirma el ataque dividido: el daño se repartirá entre las dos cartas.'
-        : 'Elige dos cartas rivales: el daño del dado se repartirá entre ambas.';
+        ? this.i18n.t('game.splitConfirm')
+        : this.i18n.t('game.splitChoose');
     }
     if (this.selectedAttacker()) {
       if (this.sameTypeFusionAvailable()) {
         const element = this.selectedAttacker()?.definition.element;
-        return `Toca otra carta de ${element ? ELEMENT_LABELS[element] : 'Fuego'} para fusionarlas.`;
+        return this.i18n.t('game.fuseHint', {
+          element: this.i18n.td(`element.${element ?? 'fuego'}`),
+        });
       }
       return this.selectedTarget()
-        ? 'La flecha marca a quién vas a atacar.'
-        : 'Toca una carta rival para elegir el objetivo.';
+        ? this.i18n.t('game.arrowHint')
+        : this.i18n.t('game.chooseTarget');
     }
     if (state.phase === 'PLAY') {
-      return 'Elige una carta para atacar o cambia cartas de tu mesa. Una carta ataca una vez por turno.';
+      return this.i18n.t('game.playHelp');
     }
     return '';
   });
@@ -589,7 +617,11 @@ export class GameBoardComponent {
           if (effect.target === 'self') {
             if (card.currentHp < card.maxHp) {
               targets.push({
-                label: `Curar ${card.definition.name} · ${card.currentHp}/${card.maxHp}`,
+                label: this.i18n.t('picker.heal', {
+                  name: cardName(this.i18n, card.definition),
+                  hp: card.currentHp,
+                  max: card.maxHp,
+                }),
                 target: { kind: 'self' },
               });
             }
@@ -597,7 +629,11 @@ export class GameBoardComponent {
             for (const ally of owner.field) {
               if (ally.currentHp <= 0 || ally.currentHp >= ally.maxHp) continue;
               targets.push({
-                label: `Curar ${ally.definition.name} · ${ally.currentHp}/${ally.maxHp}`,
+                label: this.i18n.t('picker.heal', {
+                  name: cardName(this.i18n, ally.definition),
+                  hp: ally.currentHp,
+                  max: ally.maxHp,
+                }),
                 target: { kind: 'card', instanceId: ally.instanceId },
               });
             }
@@ -607,14 +643,20 @@ export class GameBoardComponent {
         case 'modifyAtk': {
           if (effect.target === 'self') {
             targets.push({
-              label: `+${effect.amount} ATQ a ${card.definition.name}`,
+              label: this.i18n.t('picker.buffSelf', {
+                amount: effect.amount,
+                name: cardName(this.i18n, card.definition),
+              }),
               target: { kind: 'self' },
             });
           } else {
             for (const victim of enemy.field) {
               if (victim.currentHp <= 0) continue;
               targets.push({
-                label: `${effect.amount > 0 ? '+' : ''}${effect.amount} ATQ a ${victim.definition.name}`,
+                label: this.i18n.t('picker.buffEnemy', {
+                  amount: `${effect.amount > 0 ? '+' : ''}${effect.amount}`,
+                  name: cardName(this.i18n, victim.definition),
+                }),
                 target: { kind: 'card', instanceId: victim.instanceId },
               });
             }
@@ -625,7 +667,12 @@ export class GameBoardComponent {
           for (const victim of enemy.field) {
             if (victim.currentHp <= 0) continue;
             targets.push({
-              label: `${effect.amount} de daño a ${victim.definition.name} · ${victim.currentHp}/${victim.maxHp}`,
+              label: this.i18n.t('picker.damage', {
+                amount: effect.amount,
+                name: cardName(this.i18n, victim.definition),
+                hp: victim.currentHp,
+                max: victim.maxHp,
+              }),
               target: { kind: 'card', instanceId: victim.instanceId },
             });
           }
@@ -635,7 +682,9 @@ export class GameBoardComponent {
           for (const victim of enemy.field) {
             if (victim.currentHp <= 0) continue;
             targets.push({
-              label: `Congelar a ${victim.definition.name}`,
+              label: this.i18n.t('picker.freeze', {
+                name: cardName(this.i18n, victim.definition),
+              }),
               target: { kind: 'card', instanceId: victim.instanceId },
             });
           }
@@ -643,21 +692,21 @@ export class GameBoardComponent {
         }
         case 'chainAttack': {
           targets.push({
-            label: 'Preparar Encadenación eléctrica',
+            label: this.i18n.t('picker.chain'),
             target: { kind: 'self' },
           });
           break;
         }
         case 'teamHeal': {
           targets.push({
-            label: `Curar ${effect.amount} a todo el equipo`,
+            label: this.i18n.t('picker.teamHeal', { amount: effect.amount }),
             target: { kind: 'self' },
           });
           break;
         }
         case 'skipOpponentTurn': {
           targets.push({
-            label: 'Quitar el próximo turno al rival',
+            label: this.i18n.t('picker.skipTurn'),
             target: { kind: 'self' },
           });
           break;
@@ -708,23 +757,67 @@ export class GameBoardComponent {
   }
 
   protected playerName(id: PlayerId): string {
-    return this.state()?.players[id].name ?? (id === 'P1' ? 'Jugador 1' : 'Jugador 2');
+    return (
+      this.state()?.players[id].name ??
+      (id === 'P1' ? this.i18n.t('common.player1') : this.i18n.t('common.player2'))
+    );
+  }
+
+  protected difficultyText(value: BotDifficulty): string {
+    switch (value) {
+      case 'easy':
+        return this.i18n.t('difficulty.easy');
+      case 'hard':
+        return this.i18n.t('difficulty.hard');
+      case 'expert':
+        return this.i18n.t('difficulty.expert');
+      default:
+        return this.i18n.t('difficulty.normal');
+    }
   }
 
   protected cardName(card: CardInstance): string {
-    return card.definition.name;
+    return cardName(this.i18n, card.definition);
   }
 
   protected promptCardName(prompt: AttackPrompt): string {
-    return 'cardName' in prompt ? prompt.cardName : '';
+    return 'cardNameKey' in prompt && prompt.cardNameKey
+      ? this.i18n.td(prompt.cardNameKey)
+      : 'cardName' in prompt
+        ? prompt.cardName
+        : '';
   }
 
   protected promptAbilityName(prompt: AttackPrompt): string {
-    return 'abilityName' in prompt ? prompt.abilityName : '';
+    return 'abilityNameKey' in prompt && prompt.abilityNameKey
+      ? this.i18n.td(prompt.abilityNameKey)
+      : 'abilityName' in prompt
+        ? prompt.abilityName
+        : '';
   }
 
   protected promptAbilityText(prompt: AttackPrompt): string {
+    if ('abilityTextKey' in prompt && prompt.abilityTextKey) {
+      return translatedText(
+        this.i18n,
+        prompt.abilityTextKey,
+        prompt.abilityTextParams,
+        'abilityText' in prompt ? prompt.abilityText : '',
+      );
+    }
     return 'abilityText' in prompt ? prompt.abilityText : '';
+  }
+
+  protected abilityNameOf(ability: CardInstance['definition']['active']): string {
+    return abilityName(this.i18n, ability);
+  }
+
+  protected abilityTextOf(ability: CardInstance['definition']['active']): string {
+    return abilityText(this.i18n, ability);
+  }
+
+  protected nameOf(card: CardInstance): string {
+    return cardName(this.i18n, card.definition);
   }
 
   protected opponent(id: PlayerId | null): PlayerId {
@@ -734,15 +827,15 @@ export class GameBoardComponent {
   protected phaseLabel(): string {
     switch (this.phase()) {
       case 'PREPARE':
-        return 'Preparación';
+        return this.i18n.t('phase.prepare');
       case 'REVEAL':
-        return 'Revelación';
+        return this.i18n.t('phase.reveal');
       case 'INITIATIVE_TIE':
-        return 'Desempate';
+        return this.i18n.t('phase.tie');
       case 'PLAY':
-        return 'Turno';
+        return this.i18n.t('phase.play');
       case 'GAME_OVER':
-        return 'Fin de partida';
+        return this.i18n.t('phase.gameOver');
       default:
         return '';
     }
@@ -751,7 +844,7 @@ export class GameBoardComponent {
   protected winnerName(): string {
     const state = this.state();
     if (!state || !state.winner) return '';
-    return state.winner === 'draw' ? 'Empate' : state.players[state.winner].name;
+    return state.winner === 'draw' ? this.i18n.t('game.draw') : state.players[state.winner].name;
   }
 
   protected onPrivacyContinue(): void {
@@ -1086,7 +1179,6 @@ export class GameBoardComponent {
   protected revancha(): void {
     const state = this.state();
     if (!state) return;
-    this.logOpen.set(false);
     this.rulesOpen.set(false);
     this.picker.set(null);
     this.game.restartGame();
@@ -1098,7 +1190,6 @@ export class GameBoardComponent {
   }
 
   protected exitGame(): void {
-    this.logOpen.set(false);
     this.rulesOpen.set(false);
     this.picker.set(null);
     this.clearAttackSelection();

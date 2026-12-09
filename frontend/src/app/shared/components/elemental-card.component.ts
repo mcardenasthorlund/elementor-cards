@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import { NgClass } from '@angular/common';
 import type { CardInstance } from '@shared/models/card.model';
+import { abilityName, abilityText, cardName as translateCardName } from '../../core/i18n/card-i18n';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { cardArtFor } from '../../core/card-art';
 import { themeFor } from '../../core/element-theme';
 import type { HpFx } from '../../core/animation';
@@ -46,14 +48,14 @@ export type CardSelectionState =
       [attr.data-card-id]="card().instanceId"
       [attr.role]="selectable() ? 'button' : null"
       [attr.tabindex]="selectable() ? 0 : null"
-      [attr.aria-label]="faceDown() ? 'Carta boca abajo' : definition().name"
+      [attr.aria-label]="faceDown() ? i18n.t('card.faceDown') : displayName()"
       (click)="cardClick.emit(card())"
       (keydown.enter)="cardClick.emit(card())"
     >
       @if (faceDown()) {
         <div class="card-back flex h-full w-full flex-col items-center justify-center gap-2 rounded-[18px] border border-slate-600/60 shadow-xl">
           <app-element-icon element="rayo" [size]="40" class="card-back-sigil text-cyan-200" />
-          <span class="text-[7px] font-bold tracking-[0.35em] text-slate-400">ELEMENTAL</span>
+          <span class="text-[7px] font-bold tracking-[0.35em] text-slate-400">{{ i18n.t('card.elemental') }}</span>
         </div>
       } @else {
         <div
@@ -66,24 +68,24 @@ export type CardSelectionState =
             <div class="flex min-w-0 items-center gap-1">
               <app-element-icon [element]="definition().element" [size]="14" [style.color]="theme().color" />
               <span class="line-clamp-2 text-[9px] font-bold leading-[1.05] text-slate-50 sm:text-[10px]">
-                {{ definition().name }}
+                {{ displayName() }}
               </span>
               @if (definition().tier === 2) {
                 <span class="shrink-0 rounded bg-orange-400/20 px-1 py-0.5 text-[7px] font-black text-orange-200">
-                  Nv.2
+                  {{ i18n.t('card.level2') }}
                 </span>
               }
               @if (card().chainReady) {
                 <span class="shrink-0 rounded bg-amber-400/20 px-1 py-0.5 text-[7px] font-black text-amber-200">
-                  Cadena
+                  {{ i18n.t('card.chain') }}
                 </span>
               }
             </div>
             <button
               type="button"
               class="detail-btn shrink-0"
-              [attr.aria-label]="'Ver detalle de ' + definition().name"
-              title="Ver detalle"
+              [attr.aria-label]="i18n.t('card.inspectAria', { name: displayName() })"
+              [title]="i18n.t('card.inspectTitle')"
               (click)="openInspect($event)"
               (keydown.enter)="openInspect($event)"
             >
@@ -97,7 +99,7 @@ export type CardSelectionState =
             <img
               class="h-full w-full object-contain"
               [src]="art()"
-              [alt]="definition().name"
+              [alt]="displayName()"
               draggable="false"
               loading="lazy"
             />
@@ -108,8 +110,8 @@ export type CardSelectionState =
               <span
                 class="stat-circle stat-circle--atk"
                 role="img"
-                [title]="'Ataque ' + atk()"
-                [attr.aria-label]="'Ataque ' + atk()"
+                [title]="i18n.t('card.attackAria', { atk: atk() })"
+                [attr.aria-label]="i18n.t('card.attackAria', { atk: atk() })"
               >
                 <svg
                   class="stat-circle__icon"
@@ -130,8 +132,8 @@ export type CardSelectionState =
               <span
                 class="stat-circle stat-circle--ca"
                 role="img"
-                [title]="'CA ' + ca()"
-                [attr.aria-label]="'CA ' + ca()"
+                [title]="i18n.t('card.caAria', { ca: ca() })"
+                [attr.aria-label]="i18n.t('card.caAria', { ca: ca() })"
               >
                 <svg
                   class="stat-circle__icon"
@@ -151,8 +153,8 @@ export type CardSelectionState =
               <span
                 class="stat-circle stat-circle--val"
                 role="img"
-                [title]="'Valoración ' + definition().val"
-                [attr.aria-label]="'Valoración ' + definition().val"
+                [title]="i18n.t('card.valueAria', { val: definition().val })"
+                [attr.aria-label]="i18n.t('card.valueAria', { val: definition().val })"
               >
                 <svg
                   class="stat-circle__icon"
@@ -171,7 +173,7 @@ export type CardSelectionState =
                 class="flex items-baseline gap-0.5 transition-colors"
                 [class.hp-dropping]="hpFx()"
               >
-                <span class="text-[7px] font-semibold uppercase tracking-[0.14em] text-slate-400">VID</span>
+                <span class="text-[7px] font-semibold uppercase tracking-[0.14em] text-slate-400">{{ i18n.t('common.hp') }}</span>
                 <span class="text-sm font-black leading-none text-white sm:text-base">{{ displayHp() }}</span>
                 <span class="text-[8px] font-medium text-slate-400">/{{ card().maxHp }}</span>
               </div>
@@ -181,8 +183,8 @@ export type CardSelectionState =
                   <span
                     class="ability-icon ability-icon--passive"
                     role="img"
-                    [title]="'Pasiva · ' + passive.name + ' · ' + passive.text"
-                    [attr.aria-label]="'Pasiva: ' + passive.name"
+                    [title]="passiveTitle()"
+                    [attr.aria-label]="passiveAria()"
                   >
                     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                       <path
@@ -198,12 +200,8 @@ export type CardSelectionState =
                   <span
                     class="ability-icon ability-icon--active"
                     role="img"
-                    [title]="
-                      card().cooldownRemaining > 0
-                        ? 'Activa · ' + active.name + ' (CD ' + card().cooldownRemaining + ')'
-                        : 'Activa · ' + active.name
-                    "
-                    [attr.aria-label]="'Activa: ' + active.name"
+                    [title]="activeTitle()"
+                    [attr.aria-label]="activeAria()"
                   >
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />
@@ -220,7 +218,7 @@ export type CardSelectionState =
           @if (card().actedThisTurn) {
             <div class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[16px] bg-slate-950/35 p-1.5">
               <span class="-rotate-6 rounded-full bg-amber-300 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950 shadow-lg">
-                Agotada
+                {{ i18n.t('card.exhausted') }}
               </span>
             </div>
           }
@@ -245,7 +243,7 @@ export type CardSelectionState =
                   [style.animation-delay.ms]="spike * 35"
                 ></span>
               }
-              <span class="freeze-badge">Congelada</span>
+              <span class="freeze-badge">{{ i18n.t('card.frozen') }}</span>
             </div>
           }
         </div>
@@ -254,6 +252,7 @@ export type CardSelectionState =
   `,
 })
 export class ElementalCardComponent {
+  protected readonly i18n = inject(I18nService);
   readonly card = input.required<CardInstance>();
   readonly compact = input(true);
   readonly faceDown = input(false);
@@ -277,6 +276,31 @@ export class ElementalCardComponent {
   );
 
   readonly definition = computed(() => this.card().definition);
+  readonly displayName = computed(() => translateCardName(this.i18n, this.definition()));
+  readonly passiveTitle = computed(() => {
+    const passive = this.definition().passive;
+    if (!passive) return '';
+    return this.i18n.t('card.passiveTitle', {
+      name: abilityName(this.i18n, passive),
+      text: abilityText(this.i18n, passive),
+    });
+  });
+  readonly passiveAria = computed(() =>
+    this.i18n.t('card.passiveAria', { name: abilityName(this.i18n, this.definition().passive) }),
+  );
+  readonly activeTitle = computed(() => {
+    const active = this.definition().active;
+    if (!active) return '';
+    return this.card().cooldownRemaining > 0
+      ? this.i18n.t('card.activeTitleCd', {
+          name: abilityName(this.i18n, active),
+          cd: this.card().cooldownRemaining,
+        })
+      : this.i18n.t('card.activeTitle', { name: abilityName(this.i18n, active) });
+  });
+  readonly activeAria = computed(() =>
+    this.i18n.t('card.activeAria', { name: abilityName(this.i18n, this.definition().active) }),
+  );
   readonly theme = computed(() => themeFor(this.definition().element));
   readonly isDead = computed(() => this.card().currentHp <= 0);
   readonly isFrozen = computed(
@@ -335,21 +359,21 @@ export class ElementalCardComponent {
   readonly selectionBadge = computed<string | null>(() => {
     switch (this.selection()) {
       case 'attacker':
-        return 'Atacante';
+        return this.i18n.t('card.selection.attacker');
       case 'target':
-        return 'Objetivo';
+        return this.i18n.t('card.selection.target');
       case 'swap':
-        return 'Cambio';
+        return this.i18n.t('card.selection.swap');
       case 'ability':
-        return 'Habilidad';
+        return this.i18n.t('card.selection.ability');
       case 'rival-attacker':
-        return 'Rival ataca';
+        return this.i18n.t('card.selection.rivalAttacker');
       case 'rival-target':
-        return 'Objetivo rival';
+        return this.i18n.t('card.selection.rivalTarget');
       case 'rival-swap':
-        return 'Rival cambia';
+        return this.i18n.t('card.selection.rivalSwap');
       case 'rival-ability':
-        return 'Habilidad rival';
+        return this.i18n.t('card.selection.rivalAbility');
       default:
         return null;
     }

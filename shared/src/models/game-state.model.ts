@@ -58,31 +58,6 @@ export interface PlayerState {
   skipNextTurn: boolean;
 }
 
-export type LogKind =
-  | 'system'
-  | 'initiative'
-  | 'attack'
-  | 'dice'
-  | 'damage'
-  | 'counter'
-  | 'heal'
-  | 'ability'
-  | 'death'
-  | 'turn'
-  | 'swap'
-  | 'timeout'
-  | 'game';
-
-export interface LogEntry {
-  id: string;
-  turn: number;
-  kind: LogKind;
-  text: string;
-  playerId?: PlayerId;
-  cardName?: string;
-  value?: number;
-}
-
 export interface GameState {
   gameId: string;
   turnNumber: number;
@@ -94,8 +69,6 @@ export interface GameState {
   pendingAttack: PendingAttack | null;
   rngState: number;
   winner: PlayerId | 'draw' | null;
-  log: LogEntry[];
-  nextLogId: number;
 }
 
 export type GameEvent =
@@ -187,6 +160,11 @@ export type AttackPrompt =
       cardName: string;
       abilityName: string;
       abilityText: string;
+      /** Claves i18n opcionales para que cada cliente pinte en su idioma. */
+      cardNameKey?: string;
+      abilityNameKey?: string;
+      abilityTextKey?: string;
+      abilityTextParams?: import('./card.model').AbilityTextParams;
     }
   | {
       kind: 'rollAttack' | 'rollCounter' | 'rollReroll';

@@ -1,4 +1,4 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { io, type Socket } from 'socket.io-client';
 import type {
   AttackPrompt,
@@ -21,6 +21,7 @@ import type { BattleFx } from '@shared/engine/battle-fx';
 import type { GameView } from '@shared/online/view';
 import { TURN_MS } from '@shared/index';
 import { diceSettleMs } from '../shared/components/dice-timing';
+import { I18nService } from './i18n/i18n.service';
 import type { DiceState } from './local-game.service';
 import {
   buildCurseFx,
@@ -69,6 +70,7 @@ export interface ActiveSticker {
 
 @Injectable({ providedIn: 'root' })
 export class OnlineGameService {
+  private readonly i18n = inject(I18nService);
   readonly connection = signal<ConnectionState>('offline');
   readonly room = signal<RoomView | null>(null);
   readonly view = signal<GameView | null>(null);
@@ -297,7 +299,7 @@ export class OnlineGameService {
   sendSticker(stickerId: StickerId): void {
     const socket = this.socket;
     if (!socket?.connected) {
-      this.showError('Sin conexión con el servidor.');
+      this.showError(this.i18n.t('error.noConnection'));
       return;
     }
     if (this.stickerCooldown()) return;
@@ -419,7 +421,7 @@ export class OnlineGameService {
   private action(action: GameAction): void {
     const socket = this.socket;
     if (!socket?.connected) {
-      this.showError('Sin conexión con el servidor.');
+      this.showError(this.i18n.t('error.noConnection'));
       return;
     }
     void this.ack<GameActionAck>((callback) =>
@@ -867,7 +869,7 @@ export class OnlineGameService {
   }
 
   private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : 'No se pudo conectar con el servidor.';
+    return error instanceof Error ? error.message : this.i18n.t('error.connectFailed');
   }
 
   private readSession(): StoredSession | null {
@@ -897,7 +899,10 @@ export class OnlineGameService {
 
   private ack<T>(register: (callback: (response: T) => void) => void): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('El servidor no respondió.')), 6000);
+      const timer = setTimeout(
+      () => reject(new Error(this.i18n.t('error.serverNoResponse'))),
+      6000,
+    );
       register((response) => {
         clearTimeout(timer);
         resolve(response);

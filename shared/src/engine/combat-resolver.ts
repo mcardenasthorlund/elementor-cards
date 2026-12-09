@@ -22,8 +22,6 @@ import {
 import { drawOne, resetCardForField } from './deck-manager';
 import { randomInt, rollD6, rollWeightedD6 } from './rng';
 import {
-  appendLog,
-  applyGameOverIfNeeded,
   assert,
   cloneState,
   findCardInField,
@@ -65,16 +63,6 @@ function isDeathFusion(card: CardInstance): boolean {
 
 function defenderIdOf(state: GameState, pending: PendingAttack): PlayerId {
   return opponentOf(attackerCard(state, pending).playerId);
-}
-
-function logDice(state: GameState, purpose: 'attack' | 'counter' | 'reroll', value: number): void {
-  const label =
-    purpose === 'attack'
-      ? 'Dado de ataque'
-      : purpose === 'counter'
-        ? 'Dado de contraataque'
-        : 'Dado repetido';
-  appendLog(state, 'dice', `${label}: ${value}.`, { value });
 }
 
 function clampRoll(value: number): number {
@@ -195,19 +183,6 @@ export function declareAttack(
     collapse: mode === 'collapse',
   };
 
-  appendLog(
-    state,
-    'attack',
-    mode === 'collapse'
-      ? `${attacker.card.definition.name} desata Colapso contra ${target.definition.name} y todo el equipo rival.`
-      : chain
-        ? `${attacker.card.definition.name} prepara una cadena eléctrica contra ${target.definition.name}.`
-        : secondTarget
-          ? `${attacker.card.definition.name} (${attacker.player.name}) reparte su ataque entre ${target.definition.name} y ${secondTarget.definition.name}.`
-          : `${attacker.card.definition.name} (${attacker.player.name}) ataca a ${target.definition.name} (${defender.name}).`,
-    { playerId: attacker.playerId, cardName: attacker.card.definition.name },
-  );
-
   return { state, events: [] };
 }
 
@@ -221,28 +196,15 @@ export function rollAttack(input: GameState, d6?: number): ActionResult {
 
   let roll = d6 ?? rollD6(state);
   assert(roll >= 1 && roll <= 6, 'El dado debe estar entre 1 y 6.');
-  const originalRoll = roll;
 
   if (attacker.card.nextRollModifier !== 0) {
     roll = clampRoll(roll + attacker.card.nextRollModifier);
-    appendLog(
-      state,
-      'ability',
-      `Ola envolvente altera el dado de ${attacker.card.definition.name}: ${originalRoll} pasa a ${roll}.`,
-      { playerId: attacker.playerId, cardName: attacker.card.definition.name },
-    );
     attacker.card.nextRollModifier = 0;
   }
 
   for (const effect of effectsOf(attacker.card, 'minRollVsElement')) {
     if (effect.type !== 'minRollVsElement') continue;
     if (effect.element === target.card.definition.element && roll < effect.min) {
-      appendLog(
-        state,
-        'ability',
-        `${attacker.card.definition.name} eleva su dado de ${roll} a ${effect.min} contra ${target.card.definition.name}.`,
-        { playerId: attacker.playerId, cardName: attacker.card.definition.name },
-      );
       roll = effect.min;
     }
   }
@@ -254,13 +216,6 @@ export function rollAttack(input: GameState, d6?: number): ActionResult {
   state.pendingAttack = pending;
 
   events.push({ type: 'dice', purpose: 'attack', value: roll });
-  logDice(state, 'attack', roll);
-  appendLog(
-    state,
-    'attack',
-    `${attacker.card.definition.name} saca ${roll}: ${damage} de daño a ${target.card.definition.name}.`,
-    { playerId: attacker.playerId, cardName: attacker.card.definition.name, value: damage },
-  );
 
   if (pending.collapse) {
     const targets = target.player.field
@@ -363,25 +318,10 @@ export function respondDefense(input: GameState, accept: boolean): ActionResult 
       instanceId: target.card.instanceId,
       abilityName: ability.name,
     });
-    appendLog(
-      state,
-      'ability',
-      `${target.player.name} activa ${ability.name} con ${target.card.definition.name}.`,
-      { playerId: target.playerId, cardName: target.card.definition.name },
-    );
 
     if (rerollRequested) {
       pending.stage = 'REROLL';
       return { state, events };
-    }
-
-    if (pending.blocked > 0) {
-      appendLog(
-        state,
-        'damage',
-        `${ability.name} bloquea ${Math.min(pending.blocked, pending.damage)} de daño.`,
-        { playerId: target.playerId, cardName: target.card.definition.name },
-      );
     }
 
     if (ability.effects.some((effect) => effect.type === 'reflectDamage')) {
@@ -423,12 +363,6 @@ function reflectAttackDamage(
     amount: effective,
     blocked: 0,
   });
-  appendLog(
-    state,
-    'ability',
-    `${target.card.definition.name} refleja ${effective} de daño a ${attacker.card.definition.name}.`,
-    { playerId: target.playerId, cardName: target.card.definition.name, value: effective },
-  );
 
   if (attacker.card.currentHp <= 0) {
     handleCardDeath(state, events, attacker.playerId, attacker.card);
@@ -464,13 +398,6 @@ export function resolveReroll(input: GameState, d6?: number): ActionResult {
   pending.rerolled = true;
 
   events.push({ type: 'dice', purpose: 'reroll', value: roll });
-  logDice(state, 'reroll', roll);
-  appendLog(
-    state,
-    'attack',
-    `Torbellino obliga a repetir: ${attacker.card.definition.name} saca ${roll} y causa ${damage} de daño.`,
-    { playerId: attacker.playerId, cardName: attacker.card.definition.name, value: damage },
-  );
 
   applyDamageAndContinue(state, events);
   return { state, events };
@@ -491,7 +418,6 @@ export function rollCounter(input: GameState, d6?: number): ActionResult {
   pending.counterRoll = value;
 
   events.push({ type: 'dice', purpose: 'counter', value });
-  logDice(state, 'counter', value);
 
   if (value >= 4) {
     let damage = effectiveCa(defender.card);
@@ -522,12 +448,6 @@ export function rollCounter(input: GameState, d6?: number): ActionResult {
       amount: damage,
       blocked: 0,
     });
-    appendLog(
-      state,
-      'counter',
-      `Contraataque de ${defender.card.definition.name}: ${damage} de daño a ${attacker.card.definition.name}.`,
-      { playerId: defender.playerId, cardName: defender.card.definition.name, value: damage },
-    );
 
     if (overflowDeath) {
       handleCardDeath(state, events, attacker.playerId, attacker.card);
@@ -536,22 +456,9 @@ export function rollCounter(input: GameState, d6?: number): ActionResult {
       for (const effect of effectsOf(defender.card, 'modifyNextRoll')) {
         if (effect.type === 'modifyNextRoll') {
           attacker.card.nextRollModifier += effect.amount;
-          appendLog(
-            state,
-            'ability',
-            `${defender.card.definition.name} aplica ${effect.amount} al próximo dado de ${attacker.card.definition.name}.`,
-            { playerId: defender.playerId, cardName: defender.card.definition.name },
-          );
         }
       }
     }
-  } else {
-    appendLog(
-      state,
-      'counter',
-      `${defender.card.definition.name} falla el contraataque (d6 = ${value}; necesita 4, 5 o 6).`,
-      { playerId: defender.playerId, cardName: defender.card.definition.name },
-    );
   }
 
   finishAttack(state, events);
@@ -599,13 +506,6 @@ function applyAreaDamage(
       amount: effective,
       blocked: 0,
     });
-    appendLog(
-      state,
-      'damage',
-      `${attacker.card.definition.name} golpea a ${owner.card.definition.name} con ${effective} de daño` +
-        (reduction > 0 ? ` (${reduction} reducido).` : '.'),
-      { playerId: owner.playerId, cardName: owner.card.definition.name, value: effective },
-    );
 
     if (effective > 0) {
       for (const effect of effectsOf(attacker.card, 'lifesteal')) {
@@ -617,11 +517,6 @@ function applyAreaDamage(
             playerId: attacker.playerId,
             instanceId: attacker.card.instanceId,
             amount: healed,
-          });
-          appendLog(state, 'heal', `${attacker.card.definition.name} absorbe ${healed} de VID.`, {
-            playerId: attacker.playerId,
-            cardName: attacker.card.definition.name,
-            value: healed,
           });
         }
       }
@@ -639,25 +534,43 @@ function applyAreaDamage(
   if (finishAfter) finishAttack(state, events);
 }
 
-/** Orden de la cadena: objetivo elegido, siguiente aliado vivo y el restante. */
+/** Orden de la cadena: objetivo elegido y después el recorrido hacia el centro. */
 function chainTargets(defender: PlayerState, primary: CardOwner): CardOwner[] {
   const field = defender.field;
   const start = field.findIndex((card) => card.instanceId === primary.card.instanceId);
+  if (start < 0) return [primary];
+
   const ordered: CardOwner[] = [primary];
-  for (let offset = 1; offset < field.length && ordered.length < 3; offset += 1) {
-    const card = field[(start + offset) % field.length];
-    if (!card || !isAlive(card) || card.instanceId === primary.card.instanceId) continue;
+  const push = (card: CardInstance | undefined): void => {
+    if (!card || ordered.length >= 3) return;
+    if (!isAlive(card) || card.instanceId === primary.card.instanceId) return;
+    if (ordered.some((entry) => entry.card.instanceId === card.instanceId)) return;
     ordered.push({ playerId: defender.id, player: defender, card });
+  };
+
+  if (start === 1 && field.length >= 3) {
+    // Desde el centro se mantiene el orden actual: un lado y después el otro.
+    push(field[2]);
+    push(field[0]);
+  } else {
+    // Desde una esquina, la cadena salta primero a la anexa y sigue hacia el otro extremo.
+    const direction = start === 0 ? 1 : -1;
+    for (let offset = 1; offset < field.length && ordered.length < 3; offset += 1) {
+      const index = start + direction * offset;
+      if (index < 0 || index >= field.length) break;
+      push(field[index]);
+    }
   }
+
+  // Rellena huecos si alguna carta está muerta o el campo tiene otro tamaño.
+  for (const card of field) push(card);
   return ordered;
 }
 
 /** Colapso: Isla se retira sin coste de vida y deja una sustituta al 50 %. */
 function sacrificeIsla(state: GameState, events: GameEvent[], attacker: CardOwner): void {
   const player = attacker.player;
-  const index = player.field.findIndex(
-    (card) => card.instanceId === attacker.card.instanceId,
-  );
+  const index = player.field.findIndex((card) => card.instanceId === attacker.card.instanceId);
   if (index < 0) return;
 
   player.field.splice(index, 1);
@@ -681,18 +594,8 @@ function sacrificeIsla(state: GameState, events: GameEvent[], attacker: CardOwne
       instanceId: replacement.instanceId,
       cardName: replacement.definition.name,
     });
-    appendLog(
-      state,
-      'system',
-      `${attacker.card.definition.name} se sacrifica sin coste de vida. Entra ${replacement.definition.name} al 50 % de VID.`,
-      { playerId: attacker.playerId, cardName: replacement.definition.name },
-    );
   } else {
     events.push(death);
-    appendLog(state, 'system', `${attacker.card.definition.name} se sacrifica sin coste de vida.`, {
-      playerId: attacker.playerId,
-      cardName: attacker.card.definition.name,
-    });
   }
 }
 
@@ -724,14 +627,6 @@ function applyDamageAndContinue(state: GameState, events: GameEvent[]): void {
     amount: effectiveDamage,
     blocked: pending.blocked,
   });
-  appendLog(
-    state,
-    'damage',
-    `${attacker.card.definition.name} inflige ${effectiveDamage} de daño a ${target.card.definition.name}` +
-      (pending.blocked > 0 ? ` (${pending.blocked} bloqueado).` : '.') +
-      (reduction > 0 ? ` (${reduction} reducido).` : ''),
-    { playerId: target.playerId, cardName: target.card.definition.name, value: effectiveDamage },
-  );
 
   if (effectiveDamage > 0) {
     for (const effect of effectsOf(attacker.card, 'lifesteal')) {
@@ -743,11 +638,6 @@ function applyDamageAndContinue(state: GameState, events: GameEvent[]): void {
           playerId: attacker.playerId,
           instanceId: attacker.card.instanceId,
           amount: healed,
-        });
-        appendLog(state, 'heal', `${attacker.card.definition.name} absorbe ${healed} de VID.`, {
-          playerId: attacker.playerId,
-          cardName: attacker.card.definition.name,
-          value: healed,
         });
       }
     }
@@ -806,8 +696,7 @@ function attackerCurse(state: GameState): CurseInfo | null {
     (total, curse) =>
       total +
       effectsOf(curse, 'punishRivalAttackers').reduce(
-        (sum, effect) =>
-          effect.type === 'punishRivalAttackers' ? sum + effect.amount : sum,
+        (sum, effect) => (effect.type === 'punishRivalAttackers' ? sum + effect.amount : sum),
         0,
       ),
     0,
@@ -851,16 +740,6 @@ export function resolveAttackCurse(input: GameState): ActionResult {
       amount,
       sourceName: pending.curseSourceName ?? 'La Muerte',
     });
-    appendLog(
-      state,
-      'ability',
-      `${pending.curseSourceName ?? 'La Muerte'} drena ${amount} de VID de ${attacker.card.definition.name}.`,
-      {
-        playerId: pending.curseSourcePlayerId ?? opponentOf(attacker.playerId),
-        cardName: pending.curseSourceName ?? 'La Muerte',
-        value: amount,
-      },
-    );
 
     if (attacker.card.currentHp <= 0) {
       handleCardDeath(state, events, attacker.playerId, attacker.card);
@@ -944,6 +823,10 @@ export function getAttackPrompt(state: GameState): AttackPrompt | null {
       cardName: target.card.definition.name,
       abilityName: ability.name,
       abilityText: ability.text,
+      cardNameKey: target.card.definition.nameKey,
+      abilityNameKey: ability.nameKey,
+      abilityTextKey: ability.textKey,
+      abilityTextParams: ability.textParams,
     };
   }
   if (pending.stage === 'COUNTER') {

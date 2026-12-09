@@ -16,8 +16,8 @@
             <button
               type="button"
               class="rounded-full border border-white/10 bg-white/5 p-1.5 text-slate-300 transition hover:bg-white/10"
-              aria-label="Salir de la partida"
-              title="Salir de la partida"
+              [attr.aria-label]="i18n.t('game.exitAria')"
+              [attr.title]="i18n.t('game.exitAria')"
               (click)="exitConfirm.set(true)"
             >
               <svg
@@ -42,16 +42,17 @@
               appTripleClick
               (tripleClick)="openDebug()"
             >
-              Turno {{ s.turnNumber }}
+              {{ i18n.t('game.turnNumber', { turn: s.turnNumber }) }}
             </div>
             <div class="text-sm font-black leading-tight text-white">{{ phaseLabel() }}</div>
           </div>
           <div class="flex items-center justify-end gap-1.5">
+            <app-language-toggle />
             <button
               type="button"
               class="rounded-full border border-white/10 bg-white/5 p-1.5 text-slate-300 transition hover:bg-white/10"
-              aria-label="Reglas"
-              title="Reglas"
+              [attr.aria-label]="i18n.t('common.rules')"
+              [attr.title]="i18n.t('common.rules')"
               (click)="rulesOpen.set(true)"
             >
               <svg
@@ -72,13 +73,13 @@
         </div>
         <div class="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
           @if (s.initiativeWinner) {
-            <span>Iniciativa: <b class="text-slate-200">{{ playerName(s.initiativeWinner) }}</b></span>
+            <span>{{ i18n.t('game.initiativeLine', { name: playerName(s.initiativeWinner) }) }}</span>
           }
           @if (s.activePlayer) {
-            <span class="text-cyan-300">Turno de <b>{{ playerName(s.activePlayer) }}</b></span>
+            <span class="text-cyan-300">{{ i18n.t('game.turnOf', { name: playerName(s.activePlayer) }) }}</span>
           }
           @if (botMode()) {
-            <span class="text-violet-300">Bot · {{ difficultyName() }}</span>
+            <span class="text-violet-300">{{ i18n.t('game.botLine', { difficulty: difficultyName() }) }}</span>
           }
         </div>
       </header>
@@ -139,24 +140,24 @@
               @if (!animating()) {
                 @if (botTurn()) {
                   <span class="max-w-[10rem] truncate text-[9px] font-bold uppercase tracking-[0.16em] text-violet-300">
-                    {{ botIntent() ? 'Bot selecciona…' : (botThinking() ? 'Bot pensando…' : 'Bot jugando…') }}
+                    {{ botIntent() ? i18n.t('game.botSelectingShort') : (botThinking() ? i18n.t('game.botThinkingShort') : i18n.t('game.botPlayingShort')) }}
                   </span>
                 } @else if (s.phase === 'INITIATIVE_TIE') {
                   <button type="button" class="bar-action bar-action--amber" (click)="rollInitiative()">
-                    <span class="hidden sm:inline">Lanzar iniciativa</span>
-                    <span class="sm:hidden">Iniciativa</span>
+                    <span class="hidden sm:inline">{{ i18n.t('game.launchInitiative') }}</span>
+                    <span class="sm:hidden">{{ i18n.t('game.initiativeShort') }}</span>
                   </button>
                 } @else if (prompt(); as p) {
                   @if (p.kind === 'defense') {
                     <button type="button" class="bar-action bar-action--emerald" (click)="respond(true)">
-                      <span class="hidden sm:inline">Activar defensa</span>
-                      <span class="sm:hidden">Defensa</span>
+                      <span class="hidden sm:inline">{{ i18n.t('game.activateDefense') }}</span>
+                      <span class="sm:hidden">{{ i18n.t('game.defenseShort') }}</span>
                     </button>
-                    <button type="button" class="bar-action" (click)="respond(false)">No usar</button>
+                    <button type="button" class="bar-action" (click)="respond(false)">{{ i18n.t('game.noUse') }}</button>
                   }
                 } @else if (s.pendingAttack) {
                   <span class="max-w-[10rem] truncate text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                    Resolviendo ataque…
+                    {{ i18n.t('game.resolvingAttack') }}
                   </span>
                 } @else if (swapMode()) {
                   <button
@@ -165,25 +166,25 @@
                     [disabled]="selectedSwap().size === 0 || selectedSwap().size > 3"
                     (click)="confirmSwap()"
                   >
-                    <span class="hidden sm:inline">Confirmar cambio</span>
-                    <span class="sm:hidden">Confirmar</span>
+                    <span class="hidden sm:inline">{{ i18n.t('game.confirmSwap') }}</span>
+                    <span class="sm:hidden">{{ i18n.t('game.confirm') }}</span>
                   </button>
-                  <button type="button" class="bar-action" (click)="cancelSwap()">Cancelar</button>
+                  <button type="button" class="bar-action" (click)="cancelSwap()">{{ i18n.t('common.cancel') }}</button>
                 } @else if (selectedAttacker()) {
                   @if (isSplitAttacker()) {
                     <button type="button" class="bar-action bar-action--violet" (click)="toggleSplitMode()">
                       <span class="hidden sm:inline">
-                        {{ splitMode() ? 'Ataque normal' : 'Ataque dividido' }}
+                        {{ splitMode() ? i18n.t('game.normalAttack') : i18n.t('game.splitAttack') }}
                       </span>
-                      <span class="sm:hidden">{{ splitMode() ? 'Normal' : 'Dividir' }}</span>
+                      <span class="sm:hidden">{{ splitMode() ? i18n.t('game.normalShort') : i18n.t('game.splitShort') }}</span>
                     </button>
                   }
                   @if (isCollapseAttacker()) {
                     <button type="button" class="bar-action bar-action--amber" (click)="toggleCollapseMode()">
                       <span class="hidden sm:inline">
-                        {{ collapseMode() ? 'Cancelar Colapso' : 'Colapso' }}
+                        {{ collapseMode() ? i18n.t('game.cancelCollapse') : i18n.t('game.collapse') }}
                       </span>
-                      <span class="sm:hidden">{{ collapseMode() ? 'No' : 'Colapso' }}</span>
+                      <span class="sm:hidden">{{ collapseMode() ? i18n.t('common.no') : i18n.t('game.collapse') }}</span>
                     </button>
                   }
                   @if (selectedTarget()) {
@@ -193,15 +194,15 @@
                       [disabled]="splitMode() && !selectedSecondaryTarget()"
                       (click)="confirmAttack()"
                     >
-                      <span class="hidden sm:inline">Confirmar ataque</span>
-                      <span class="sm:hidden">Confirmar</span>
+                      <span class="hidden sm:inline">{{ i18n.t('game.confirmAttack') }}</span>
+                      <span class="sm:hidden">{{ i18n.t('game.confirm') }}</span>
                     </button>
                   }
-                  <button type="button" class="bar-action" (click)="cancelAttack()">Cancelar</button>
+                  <button type="button" class="bar-action" (click)="cancelAttack()">{{ i18n.t('common.cancel') }}</button>
                 } @else if (s.phase === 'PLAY') {
                   <button type="button" class="bar-action bar-action--amber" (click)="toggleSwapMode()">
-                    <span class="hidden sm:inline">Cambiar cartas</span>
-                    <span class="sm:hidden">Cambiar</span>
+                    <span class="hidden sm:inline">{{ i18n.t('game.changeCards') }}</span>
+                    <span class="sm:hidden">{{ i18n.t('game.changeShort') }}</span>
                   </button>
                 }
               }
@@ -245,13 +246,13 @@
     @if (s.phase === 'GAME_OVER') {
       <div class="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
         <div class="glass fade-in w-full max-w-md rounded-3xl p-6 text-center">
-          <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-300">Partida finalizada</p>
+          <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-300">{{ i18n.t('game.gameOver') }}</p>
           @if (s.winner === 'draw') {
-            <h2 class="mt-2 text-4xl font-black text-white">Empate</h2>
-            <p class="mt-2 text-sm text-slate-400">Ambos invocadores han caído al mismo tiempo.</p>
+            <h2 class="mt-2 text-4xl font-black text-white">{{ i18n.t('game.draw') }}</h2>
+            <p class="mt-2 text-sm text-slate-400">{{ i18n.t('game.drawDesc') }}</p>
           } @else {
             <h2 class="mt-2 text-4xl font-black text-white">{{ winnerName() }}</h2>
-            <p class="mt-2 text-sm text-slate-400">ha dejado al rival sin vida.</p>
+            <p class="mt-2 text-sm text-slate-400">{{ i18n.t('game.winnerDesc') }}</p>
           }
           <div class="mt-4 grid grid-cols-2 gap-2">
             <div class="glass-soft rounded-2xl p-3">
@@ -269,24 +270,15 @@
               class="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 transition hover:bg-cyan-200"
               (click)="revancha()"
             >
-              Revancha
+              {{ i18n.t('game.rematch') }}
             </button>
-            <div class="flex gap-2">
-              <button
-                type="button"
-                class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300"
-                (click)="logOpen.set(true)"
-              >
-                Ver registro
-              </button>
-              <button
-                type="button"
-                class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300"
-                (click)="exitConfirm.set(true)"
-              >
-                Inicio
-              </button>
-            </div>
+            <button
+              type="button"
+              class="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300"
+              (click)="exitConfirm.set(true)"
+            >
+              {{ i18n.t('common.home') }}
+            </button>
           </div>
         </div>
       </div>
@@ -294,7 +286,7 @@
   }
 } @else {
   <main class="app-shell flex min-h-[100dvh] items-center justify-center">
-    <p class="text-sm text-slate-500">Cargando partida...</p>
+    <p class="text-sm text-slate-500">{{ i18n.t('app.loadingGame') }}</p>
   </main>
 }
 
@@ -315,24 +307,13 @@
 <app-battle-fx [battle]="battleFx()" />
 <app-curse-fx [fx]="curseFx()" />
 
-@if (logOpen()) {
-  <div class="fixed inset-0 z-[95] bg-black/65 backdrop-blur-sm" (click)="logOpen.set(false)">
-    <aside
-      class="absolute inset-y-0 right-0 w-full max-w-md border-l border-white/10 bg-slate-950/98 shadow-2xl"
-      (click)="$event.stopPropagation()"
-    >
-      <app-combat-log [entries]="state()?.log ?? []" (close)="logOpen.set(false)" />
-    </aside>
-  </div>
-}
-
 @if (pickerData(); as data) {
   <div class="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" (click)="closePicker()">
     <div class="glass fade-in w-full max-w-sm rounded-3xl p-5" (click)="$event.stopPropagation()">
-      <p class="text-[10px] font-bold uppercase tracking-[0.26em] text-emerald-300">Habilidad activa</p>
-      <h2 class="mt-1 text-lg font-black text-white">{{ data.ability.name }}</h2>
-      <p class="text-xs text-slate-400">{{ data.card.definition.name }} · CD {{ data.ability.cooldown }}</p>
-      <p class="mt-2 text-[11px] leading-snug text-slate-400">{{ data.ability.text }}</p>
+      <p class="text-[10px] font-bold uppercase tracking-[0.26em] text-emerald-300">{{ i18n.t('game.activeAbility') }}</p>
+      <h2 class="mt-1 text-lg font-black text-white">{{ abilityNameOf(data.ability) }}</h2>
+      <p class="text-xs text-slate-400">{{ i18n.t('game.abilityLine', { name: nameOf(data.card), cd: data.ability.cooldown }) }}</p>
+      <p class="mt-2 text-[11px] leading-snug text-slate-400">{{ abilityTextOf(data.ability) }}</p>
 
       <div class="mt-4 space-y-2">
         @for (option of data.targets; track option.label) {
@@ -345,7 +326,7 @@
           </button>
         } @empty {
           <p class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-center text-[11px] text-slate-500">
-            No hay objetivos válidos para esta habilidad.
+            {{ i18n.t('game.noValidTargets') }}
           </p>
         }
       </div>
@@ -355,7 +336,7 @@
         class="mt-4 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300"
         (click)="closePicker()"
       >
-        Cancelar
+        {{ i18n.t('common.cancel') }}
       </button>
     </div>
   </div>
@@ -386,10 +367,10 @@
 
 <app-confirm-dialog
   [open]="exitConfirm()"
-  title="Salir de la partida"
-  message="Se perderá el progreso de esta partida."
-  confirmLabel="Salir"
-  cancelLabel="Cancelar"
+  [title]="i18n.t('game.leaveTitle')"
+  [message]="i18n.t('game.leaveMessage')"
+  [confirmLabel]="i18n.t('common.exit')"
+  [cancelLabel]="i18n.t('common.cancel')"
   (confirm)="confirmExit()"
   (cancel)="exitConfirm.set(false)"
 />

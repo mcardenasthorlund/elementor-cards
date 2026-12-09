@@ -2,12 +2,13 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   BOT_DIFFICULTIES,
-  difficultyLabel,
   isBotDifficulty,
   type BotDifficulty,
 } from '@shared/index';
 import { LocalGameService } from '../../core/local-game.service';
 import { OnlineGameService } from '../../core/online-game.service';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 import { AmbientBackdropComponent } from './ambient-backdrop.component';
@@ -19,6 +20,7 @@ import { AmbientDuelComponent } from './ambient-duel.component';
   imports: [
     AmbientBackdropComponent,
     AmbientDuelComponent,
+    LanguageToggleComponent,
     ManiacCreditComponent,
     RulesModalComponent,
   ],
@@ -26,6 +28,9 @@ import { AmbientDuelComponent } from './ambient-duel.component';
     <app-ambient-backdrop />
     <app-ambient-duel />
     <main class="app-shell relative z-10 flex min-h-[100dvh] flex-col">
+      <div class="absolute right-3 top-3 z-20">
+        <app-language-toggle />
+      </div>
       <section class="fade-in flex flex-1 flex-col items-center justify-center py-6 text-center">
         <div class="relative w-[210px] sm:w-[280px]">
           <div class="absolute inset-0 -z-10 rounded-full bg-cyan-400/20 blur-3xl"></div>
@@ -35,10 +40,9 @@ import { AmbientDuelComponent } from './ambient-duel.component';
             class="h-auto w-full object-contain drop-shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
           />
         </div>
-        <p class="mt-3 text-[10px] font-bold uppercase tracking-[0.38em] text-cyan-300">Duelos primordiales</p>
+        <p class="mt-3 text-[10px] font-bold uppercase tracking-[0.38em] text-cyan-300">{{ i18n.t('home.tagline') }}</p>
         <p class="mt-2 max-w-md text-sm leading-relaxed text-slate-400">
-          Tres cartas, diez puntos de vida y un tablero que no se detiene. Juega contra el Bot
-          Sistema, reta a un amigo en Modo DEV o comparte una sala online.
+          {{ i18n.t('home.intro') }}
         </p>
 
         <div class="glass relative mt-6 w-full max-w-md overflow-hidden rounded-3xl border-violet-300/20 p-4 text-left sm:p-5">
@@ -46,27 +50,26 @@ import { AmbientDuelComponent } from './ambient-duel.component';
           <div class="relative">
             <div class="flex items-center justify-between gap-2">
               <div>
-                <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-violet-300">Modo principal</p>
-                <h2 class="text-2xl font-black text-white">Jugar online</h2>
+                <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-violet-300">{{ i18n.t('home.mainMode') }}</p>
+                <h2 class="text-2xl font-black text-white">{{ i18n.t('home.playOnline') }}</h2>
               </div>
               <span class="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold text-emerald-200">
-                Salas ELM
+                {{ i18n.t('home.roomsBadge') }}
               </span>
             </div>
             <p class="mt-1 text-[11px] leading-relaxed text-slate-400">
-              Crea una sala y comparte el código, o entra con el código de tu rival. Cada uno desde su
-              dispositivo.
+              {{ i18n.t('home.onlineHelp') }}
             </p>
 
             <label class="mt-4 block">
-              <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Tu nombre</span>
+              <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{{ i18n.t('home.yourName') }}</span>
               <input
                 type="text"
                 maxlength="16"
                 [value]="onlineName()"
                 (input)="updateOnlineName($event)"
                 class="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm font-semibold text-white outline-none transition placeholder:text-slate-500 focus:border-violet-300/60 focus:bg-white/10"
-                placeholder="Jugador"
+                [attr.placeholder]="i18n.t('home.playerPlaceholder')"
               />
             </label>
 
@@ -76,7 +79,7 @@ import { AmbientDuelComponent } from './ambient-duel.component';
               [disabled]="busy()"
               (click)="createOnline()"
             >
-              {{ busy() ? 'Creando…' : 'Crear sala' }}
+              {{ busy() ? i18n.t('home.creating') : i18n.t('home.createRoom') }}
             </button>
 
             @if (game.hasSession()) {
@@ -85,13 +88,13 @@ import { AmbientDuelComponent } from './ambient-duel.component';
                 class="mt-2 w-full rounded-xl border border-emerald-300/30 bg-emerald-400/10 px-3 py-2 text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-400/20"
                 (click)="continueSession()"
               >
-                Continuar partida anterior
+                {{ i18n.t('home.continueSession') }}
               </button>
             }
 
             <div class="my-4 flex items-center gap-3">
               <span class="h-px flex-1 bg-white/10"></span>
-              <span class="text-[9px] font-bold uppercase tracking-widest text-slate-500">o únete</span>
+              <span class="text-[9px] font-bold uppercase tracking-widest text-slate-500">{{ i18n.t('home.orJoin') }}</span>
               <span class="h-px flex-1 bg-white/10"></span>
             </div>
 
@@ -111,7 +114,7 @@ import { AmbientDuelComponent } from './ambient-duel.component';
                 [disabled]="busy() || joinCode().trim().length < 3"
                 (click)="joinOnline()"
               >
-                Unirse
+                {{ i18n.t('home.join') }}
               </button>
             </div>
 
@@ -130,17 +133,17 @@ import { AmbientDuelComponent } from './ambient-duel.component';
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-violet-300">
-                    Modo un jugador
+                    {{ i18n.t('home.singlePlayerMode') }}
                   </p>
-                  <h3 class="text-sm font-black text-white">Modo Bot</h3>
+                  <h3 class="text-sm font-black text-white">{{ i18n.t('home.botMode') }}</h3>
                 </div>
                 <span class="text-lg">🤖</span>
               </div>
               <p class="mt-1 text-[10px] leading-snug text-slate-500">
-                Jugador 1 contra Bot Sistema. Elige dificultad y empieza.
+                {{ i18n.t('home.botIntro') }}
               </p>
 
-              <div class="mt-2 grid grid-cols-2 gap-1.5" role="group" aria-label="Dificultad del bot">
+              <div class="mt-2 grid grid-cols-2 gap-1.5" role="group" [attr.aria-label]="i18n.t('home.difficultyGroup')">
                 @for (option of difficulties; track option.value) {
                   <button
                     type="button"
@@ -152,7 +155,7 @@ import { AmbientDuelComponent } from './ambient-duel.component';
                     "
                     (click)="setDifficulty(option.value)"
                   >
-                    {{ option.label }}
+                    {{ difficultyOptionLabel(option.value) }}
                   </button>
                 }
               </div>
@@ -162,7 +165,7 @@ import { AmbientDuelComponent } from './ambient-duel.component';
                 class="mt-2 w-full rounded-xl border border-violet-300/30 bg-violet-400/10 px-4 py-2.5 text-xs font-black text-violet-100 transition hover:bg-violet-400/20"
                 (click)="startBot()"
               >
-                Jugar contra el Bot
+                {{ i18n.t('home.playBot') }}
               </button>
             </div>
           </div>
@@ -173,24 +176,24 @@ import { AmbientDuelComponent } from './ambient-duel.component';
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-500">
-                    Modo de pruebas
+                    {{ i18n.t('home.testMode') }}
                   </p>
-                  <h3 class="text-sm font-black text-white">Modo DEV</h3>
+                  <h3 class="text-sm font-black text-white">{{ i18n.t('home.devMode') }}</h3>
                 </div>
                 <span class="text-lg">🛠️</span>
               </div>
               <p class="mt-1 text-[10px] leading-snug text-slate-500">
-                Pass-and-play: Jugador 1 contra Jugador 2 en el mismo dispositivo.
+                {{ i18n.t('home.devIntro') }}
               </p>
               <div class="mt-2 rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-2 text-[9px] leading-snug text-slate-500">
-                Incluye el menú Superadmin con triple clic sobre “Turno”.
+                {{ i18n.t('home.devHint') }}
               </div>
               <button
                 type="button"
                 class="mt-2 w-full rounded-xl border border-cyan-300/30 bg-cyan-400/10 px-4 py-2.5 text-xs font-black text-cyan-100 transition hover:bg-cyan-400/20"
                 (click)="startDev()"
               >
-                Abrir modo DEV
+                {{ i18n.t('home.openDev') }}
               </button>
             </div>
           </div>
@@ -199,7 +202,7 @@ import { AmbientDuelComponent } from './ambient-duel.component';
         <button
           type="button"
           class="glass-soft mt-3 flex w-full max-w-2xl items-center gap-3 rounded-2xl p-4 text-left transition hover:bg-white/10"
-          aria-label="Abrir instrucciones del juego"
+          [attr.aria-label]="i18n.t('home.rulesAria')"
           (click)="rulesOpen.set(true)"
         >
           <span
@@ -222,11 +225,11 @@ import { AmbientDuelComponent } from './ambient-duel.component';
           </span>
           <span class="min-w-0 flex-1">
             <span class="block text-[9px] font-bold uppercase tracking-[0.2em] text-cyan-300">
-              Aprende a jugar
+              {{ i18n.t('home.learn') }}
             </span>
-            <span class="block text-sm font-black text-white">Instrucciones del juego</span>
+            <span class="block text-sm font-black text-white">{{ i18n.t('home.instructions') }}</span>
             <span class="mt-0.5 block text-[10px] leading-snug text-slate-500">
-              Reglas, dados, fusiones de cartas y habilidades.
+              {{ i18n.t('home.instructionsHelp') }}
             </span>
           </span>
           <span class="text-lg text-slate-500" aria-hidden="true">›</span>
@@ -234,7 +237,7 @@ import { AmbientDuelComponent } from './ambient-duel.component';
       </section>
 
       <footer class="pb-2 text-center text-[10px] text-slate-600">
-        Element Fights · v0.3.0 · Modos Bot y DEV
+        {{ i18n.t('home.footer') }}
       </footer>
     </main>
 
@@ -250,16 +253,16 @@ import { AmbientDuelComponent } from './ambient-duel.component';
           (click)="$event.stopPropagation()"
         >
           <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-cyan-300">
-            Confirmar partida
+            {{ i18n.t('home.confirmMatch') }}
           </p>
           <h2 class="mt-1 text-xl font-black text-white">
-            {{ mode === 'bot' ? 'Modo Bot' : 'Modo DEV' }}
+            {{ mode === 'bot' ? i18n.t('home.botMode') : i18n.t('home.devMode') }}
           </h2>
           <p class="mt-2 text-xs leading-relaxed text-slate-400">
             @if (mode === 'bot') {
-              Jugador 1 contra Bot Sistema · dificultad {{ difficultyLabel() }}.
+              {{ i18n.t('home.confirmBotLine', { difficulty: difficultyLabel() }) }}
             } @else {
-              Jugador 1 contra Jugador 2 en el mismo dispositivo.
+              {{ i18n.t('home.confirmDevLine') }}
             }
           </p>
           <div class="mt-4 flex flex-col gap-2">
@@ -268,14 +271,14 @@ import { AmbientDuelComponent } from './ambient-duel.component';
               class="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 transition hover:bg-cyan-200"
               (click)="confirmStart(mode)"
             >
-              Sí, empezar
+              {{ i18n.t('home.startYes') }}
             </button>
             <button
               type="button"
               class="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300 transition hover:bg-white/10"
               (click)="pendingMode.set(null)"
             >
-              Cancelar
+              {{ i18n.t('common.cancel') }}
             </button>
           </div>
         </div>
@@ -287,9 +290,17 @@ import { AmbientDuelComponent } from './ambient-duel.component';
   `,
 })
 export class HomeComponent {
+  protected readonly i18n = inject(I18nService);
   protected readonly game = inject(OnlineGameService);
   private readonly local = inject(LocalGameService);
   private readonly router = inject(Router);
+
+  private readonly difficultyKeys: Record<BotDifficulty, 'difficulty.easy' | 'difficulty.normal' | 'difficulty.hard' | 'difficulty.expert'> = {
+    easy: 'difficulty.easy',
+    normal: 'difficulty.normal',
+    hard: 'difficulty.hard',
+    expert: 'difficulty.expert',
+  };
 
   protected readonly onlineName = signal(this.readName());
   protected readonly joinCode = signal('');
@@ -297,8 +308,14 @@ export class HomeComponent {
   protected readonly rulesOpen = signal(false);
   protected readonly difficulties = BOT_DIFFICULTIES;
   protected readonly difficulty = signal<BotDifficulty>(this.readDifficulty());
-  protected readonly difficultyLabel = computed(() => difficultyLabel(this.difficulty()));
+  protected readonly difficultyLabel = computed(() =>
+    this.i18n.t(this.difficultyKeys[this.difficulty()]),
+  );
   protected readonly pendingMode = signal<'bot' | 'dev' | null>(null);
+
+  protected difficultyOptionLabel(value: BotDifficulty): string {
+    return this.i18n.t(this.difficultyKeys[value]);
+  }
 
   protected setDifficulty(value: BotDifficulty): void {
     this.difficulty.set(value);
@@ -320,7 +337,7 @@ export class HomeComponent {
   protected async createOnline(): Promise<void> {
     this.busy.set(true);
     this.game.connect();
-    const ok = await this.game.createRoom(this.onlineName().trim() || 'Jugador');
+    const ok = await this.game.createRoom(this.onlineName().trim() || this.i18n.t('common.player'));
     this.busy.set(false);
     if (ok) void this.router.navigate(['/online']);
   }
@@ -330,7 +347,7 @@ export class HomeComponent {
     if (code.length < 3) return;
     this.busy.set(true);
     this.game.connect();
-    const ok = await this.game.joinRoom(code, this.onlineName().trim() || 'Jugador');
+    const ok = await this.game.joinRoom(code, this.onlineName().trim() || this.i18n.t('common.player'));
     this.busy.set(false);
     if (ok) void this.router.navigate(['/online']);
   }
@@ -364,7 +381,7 @@ export class HomeComponent {
   }
 
   private readName(): string {
-    if (typeof localStorage === 'undefined') return 'Jugador';
-    return localStorage.getItem('elemental.online.name') ?? 'Jugador';
+    if (typeof localStorage === 'undefined') return this.i18n.t('common.player');
+    return localStorage.getItem('elemental.online.name') ?? this.i18n.t('common.player');
   }
 }

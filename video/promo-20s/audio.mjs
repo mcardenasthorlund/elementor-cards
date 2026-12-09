@@ -305,8 +305,7 @@ const voLines = [
   { id: 'line1b', t: 2.85 },
   { id: 'line3', t: 5.90 },
   { id: 'line4', t: 8.35 },
-  { id: 'line5a', t: 13.30 },
-  { id: 'line5b', t: 15.62 },
+  { id: 'line5', t: 13.20 },
   { id: 'line6', t: 18.02, tempo: 1.16 },
 ];
 const vo = new Float32Array(N);

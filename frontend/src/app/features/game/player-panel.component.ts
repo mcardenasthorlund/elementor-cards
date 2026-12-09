@@ -14,6 +14,8 @@ import type { CardInstance } from '@shared/models/card.model';
 import type { GamePhase, PlayerId } from '@shared/models/game-state.model';
 import { computeCardSize } from '../../core/card-fit';
 import type { HpFx } from '../../core/animation';
+import { abilityName, cardName } from '../../core/i18n/card-i18n';
+import { I18nService } from '../../core/i18n/i18n.service';
 import {
   ElementalCardComponent,
   type CardSelectionState,
@@ -55,25 +57,25 @@ export interface PlayerPanelData {
           <div class="min-w-0">
             <h2 class="truncate text-sm font-black text-white">{{ player().name }}</h2>
             <div class="flex flex-wrap items-center gap-1 text-[9px] font-semibold text-slate-400">
-              <span>Mazo {{ deckCount() }}</span>
+              <span>{{ i18n.t('player.deck', { count: deckCount() }) }}</span>
               <span class="text-slate-600">·</span>
-              <span>Campo {{ player().field.length }}/3</span>
+              <span>{{ i18n.t('player.field', { count: player().field.length }) }}</span>
             </div>
           </div>
         </div>
         <div class="flex items-center gap-2">
           @if (hasInitiative()) {
             <span class="hidden rounded-full border border-cyan-300/30 bg-cyan-400/10 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-cyan-200 sm:inline">
-              Iniciativa
+              {{ i18n.t('common.initiative') }}
             </span>
           }
           @if (isCurrent() && phase() === 'PLAY') {
             <span class="animate-pulse rounded-full bg-cyan-300 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950">
-              Turno
+              {{ i18n.t('common.turn') }}
             </span>
           }
           <div class="text-right" [attr.data-player-hp]="player().id">
-            <div class="text-[8px] uppercase tracking-widest text-slate-500">Vida</div>
+            <div class="text-[8px] uppercase tracking-widest text-slate-500">{{ i18n.t('player.hp') }}</div>
             <div class="text-lg font-black leading-none" [style.color]="hpColor()">
               {{ player().hp }}<span class="text-[9px] text-slate-500">/{{ maxHp() }}</span>
             </div>
@@ -117,7 +119,7 @@ export interface PlayerPanelData {
           <div
             class="flex h-full min-h-[80px] w-full items-center justify-center rounded-2xl border border-dashed border-white/10 text-[11px] text-slate-600"
           >
-            Sin cartas en el campo
+            {{ i18n.t('player.noCards') }}
           </div>
         }
       </div>
@@ -130,7 +132,7 @@ export interface PlayerPanelData {
               class="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold text-emerald-200 transition hover:bg-emerald-400/20"
               (click)="useAbility.emit(card)"
             >
-              {{ abilityName(card) }} · {{ card.definition.name }}
+              {{ abilityNameOf(card) }} · {{ nameOf(card) }}
             </button>
           }
         </div>
@@ -139,6 +141,7 @@ export interface PlayerPanelData {
   `,
 })
 export class PlayerPanelComponent {
+  protected readonly i18n = inject(I18nService);
   readonly player = input.required<PlayerPanelData>();
   readonly isCurrent = input(false);
   readonly hasInitiative = input(false);
@@ -299,7 +302,11 @@ export class PlayerPanelComponent {
     return null;
   }
 
-  protected abilityName(card: CardInstance): string {
-    return card.definition.active?.name ?? '';
+  protected abilityNameOf(card: CardInstance): string {
+    return abilityName(this.i18n, card.definition.active);
+  }
+
+  protected nameOf(card: CardInstance): string {
+    return cardName(this.i18n, card.definition);
   }
 }

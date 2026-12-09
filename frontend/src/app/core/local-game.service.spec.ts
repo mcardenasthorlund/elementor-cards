@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import type { GameState } from '@shared/models/game-state.model';
 import { createGame } from '@shared/index';
 import { diceSettleMs } from '../shared/components/dice-timing';
 import { CURSE_FX_MS } from './curse-fx';
 import { deathDuration, deathHitDelay } from './death-timing';
 import { LocalGameService } from './local-game.service';
+
+function createService(): LocalGameService {
+  return TestBed.runInInjectionContext(() => new LocalGameService());
+}
 
 function playableState(): { state: GameState; attackerId: string; targetId: string } {
   const state = createGame({ seed: 1 });
@@ -50,7 +55,7 @@ describe('LocalGameService: animación de impacto', () => {
   });
 
   it('retrasa la actualización del estado hasta que termina el impacto', () => {
-    const service = new LocalGameService();
+    const service = createService();
     const { state, attackerId, targetId } = playableState();
     service.state.set(state);
     service.attack(attackerId, targetId);
@@ -74,7 +79,7 @@ describe('LocalGameService: animación de impacto', () => {
   });
 
   it('no resuelve el ataque hasta que el dado muestra la puntuación', () => {
-    const service = new LocalGameService();
+    const service = createService();
     const { state, attackerId, targetId } = playableState();
     service.state.set(state);
     service.attack(attackerId, targetId);
@@ -93,7 +98,7 @@ describe('LocalGameService: animación de impacto', () => {
   });
 
   it('anima la vida de la carta que entra con penalización', () => {
-    const service = new LocalGameService();
+    const service = createService();
     const { state, outgoingId } = swapState(4, 10, 10);
     service.state.set(state);
 
@@ -113,7 +118,7 @@ describe('LocalGameService: animación de impacto', () => {
   });
 
   it('muestra la explosión y retrasa el reemplazo hasta que el rayo golpea la vida', () => {
-    const service = new LocalGameService();
+    const service = createService();
     const { state, outgoingId } = swapState(1, 4, 4);
     service.state.set(state);
     const hpBefore = state.players.P1.hp;
@@ -148,7 +153,7 @@ describe('LocalGameService: animación de impacto', () => {
   });
 
   it('aplica el aura de La Muerte después de su animación', () => {
-    const service = new LocalGameService();
+    const service = createService();
     const { state, attackerId, targetId } = playableState();
     const attacker = state.players.P1.field[0]!;
     const hpBefore = attacker.currentHp;
@@ -183,7 +188,7 @@ describe('LocalGameService: animación de impacto', () => {
   });
 
   it('cancela la animación al reiniciar', () => {
-    const service = new LocalGameService();
+    const service = createService();
     const { state, attackerId, targetId } = playableState();
     service.state.set(state);
     service.attack(attackerId, targetId);
@@ -208,7 +213,7 @@ describe('LocalGameService: modo bot', () => {
   });
 
   it('inicia con Jugador 1 y Bot Sistema y guarda la dificultad', () => {
-    const service = new LocalGameService();
+    const service = createService();
     service.startBotGame('hard');
     const state = service.state()!;
 
@@ -220,7 +225,7 @@ describe('LocalGameService: modo bot', () => {
   });
 
   it('prepara al bot automáticamente tras confirmar el humano', () => {
-    const service = new LocalGameService();
+    const service = createService();
     service.startBotGame('normal');
     service.prepare('P1', []);
     expect(service.state()?.players.P2.ready).toBe(false);
@@ -233,7 +238,7 @@ describe('LocalGameService: modo bot', () => {
   });
 
   it('el bot usa su defensa cuando el humano le ataca', () => {
-    const service = new LocalGameService();
+    const service = createService();
     service.startBotGame('easy');
     service.prepare('P1', []);
     service.prepare('P2', []);
@@ -273,7 +278,7 @@ describe('LocalGameService: modo bot', () => {
   });
 
   it('el bot juega su turno sin intervención humana', () => {
-    const service = new LocalGameService();
+    const service = createService();
     service.startBotGame('easy');
     service.prepare('P1', []);
     service.prepare('P2', []);
@@ -310,7 +315,7 @@ describe('LocalGameService: modo bot', () => {
   });
 
   it('inicia Modo DEV con Jugador 1 y Jugador 2', () => {
-    const service = new LocalGameService();
+    const service = createService();
     service.startDevGame();
     const state = service.state()!;
 
@@ -321,7 +326,7 @@ describe('LocalGameService: modo bot', () => {
   });
 
   it('muestra la selección del bot antes de ejecutar la acción', () => {
-    const service = new LocalGameService();
+    const service = createService();
     service.startGame('Jugador 1', 'Bot Sistema');
     service.mode.set('bot');
     service.difficulty.set('easy');
@@ -355,7 +360,7 @@ describe('LocalGameService: modo bot', () => {
   });
 
   it('mantiene modo y dificultad en la revancha', () => {
-    const service = new LocalGameService();
+    const service = createService();
     service.startBotGame('expert');
     service.restartGame();
 
@@ -387,7 +392,7 @@ describe('LocalGameService: temporizador de turno', () => {
   }
 
   it('cierra el turno a los 30 segundos', () => {
-    const service = new LocalGameService();
+    const service = createService();
     startPlay(service);
     const active = service.state()?.activePlayer;
 
@@ -401,7 +406,7 @@ describe('LocalGameService: temporizador de turno', () => {
   });
 
   it('lanza el ataque y el contraataque automáticamente y pausa el reloj', () => {
-    const service = new LocalGameService();
+    const service = createService();
     startPlay(service);
     const state = service.state()!;
     const active = state.activePlayer!;
@@ -438,7 +443,7 @@ describe('LocalGameService: temporizador de turno', () => {
   });
 
   it('reduce a 15 segundos cuando ambos están a 5 o menos', () => {
-    const service = new LocalGameService();
+    const service = createService();
     startPlay(service);
     const state = service.state()!;
     const active = state.activePlayer!;

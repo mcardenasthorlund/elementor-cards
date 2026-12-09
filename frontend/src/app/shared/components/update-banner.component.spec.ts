@@ -38,7 +38,7 @@ describe('UpdateBannerComponent', () => {
     updates.updateAvailable.set(true);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Nueva version disponible');
+    expect(fixture.nativeElement.textContent).toContain('Nueva versión disponible');
 
     const buttons = Array.from(
       fixture.nativeElement.querySelectorAll('button'),

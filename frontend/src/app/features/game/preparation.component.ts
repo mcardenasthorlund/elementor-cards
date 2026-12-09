@@ -1,8 +1,10 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import type { PlayerId } from '@shared/models/game-state.model';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { ElementalCardComponent } from '../../shared/components/elemental-card.component';
+import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 
 /** Datos comunes del modo local (PlayerState) y online (PlayerView). */
 export interface PreparationPlayerData {
@@ -19,35 +21,36 @@ export interface PreparationPlayerData {
 @Component({
   selector: 'app-preparation',
   standalone: true,
-  imports: [CardInspectComponent, ElementalCardComponent],
+  imports: [CardInspectComponent, ElementalCardComponent, LanguageToggleComponent],
   template: `
     <section class="fade-in flex min-h-[calc(100dvh-24px)] flex-col">
       <header class="glass rounded-2xl px-4 py-3">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <div class="text-[10px] font-bold uppercase tracking-[0.24em] text-cyan-300">Preparación</div>
+            <div class="text-[10px] font-bold uppercase tracking-[0.24em] text-cyan-300">{{ i18n.t('prep.eyebrow') }}</div>
             <h1 class="truncate text-xl font-black text-white sm:text-2xl">{{ player().name }}</h1>
           </div>
-          <div class="flex items-center gap-4 text-right">
+          <div class="flex items-center gap-3 text-right">
+            <app-language-toggle />
             <div>
-              <div class="text-[9px] uppercase tracking-widest text-slate-400">Vida</div>
+              <div class="text-[9px] uppercase tracking-widest text-slate-400">{{ i18n.t('prep.life') }}</div>
               <div class="text-xl font-black text-emerald-300">{{ player().hp }}<span class="text-[10px] text-slate-500">/10</span></div>
             </div>
             <div class="text-[10px] leading-tight text-slate-400">
-              <div>Mazo {{ deckCount() }}</div>
-              <div>Campo 3</div>
+              <div>{{ i18n.t('prep.deck', { count: deckCount() }) }}</div>
+              <div>{{ i18n.t('prep.field') }}</div>
             </div>
           </div>
         </div>
         @if (roomCode(); as code) {
           <div class="mt-2 flex items-center justify-between border-t border-white/5 pt-2">
-            <span class="font-mono text-[10px] font-bold tracking-[0.18em] text-violet-300">Sala {{ code }}</span>
+            <span class="font-mono text-[10px] font-bold tracking-[0.18em] text-violet-300">{{ i18n.t('prep.room', { code }) }}</span>
             <button
               type="button"
               class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[9px] font-bold text-slate-300 transition hover:bg-white/10"
               (click)="leaveRoom.emit()"
             >
-              Salir de la sala
+              {{ i18n.t('prep.leaveRoom') }}
             </button>
           </div>
         }
@@ -57,11 +60,10 @@ export interface PreparationPlayerData {
         <div class="mb-2 flex items-center justify-between gap-3">
           <div>
             <div class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
-              Tus 3 cartas iniciales
+              {{ i18n.t('prep.initialCards') }}
             </div>
             <p class="mt-0.5 max-w-md text-xs leading-snug text-slate-400">
-              Puedes cambiar entre 1 y 3 cartas una sola vez. Las cartas nuevas salen del mazo y el resto
-              queda barajado.
+              {{ i18n.t('prep.mulliganHelp') }}
             </p>
           </div>
           <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold text-slate-300">
@@ -80,14 +82,14 @@ export interface PreparationPlayerData {
                 (inspect)="inspectCard.set($event)"
               />
             } @empty {
-              <p class="col-span-3 py-10 text-center text-sm text-slate-500">No hay cartas en la mesa.</p>
+              <p class="col-span-3 py-10 text-center text-sm text-slate-500">{{ i18n.t('prep.noCards') }}</p>
             }
           </div>
         </div>
 
         <div class="glass-soft mt-3 rounded-2xl px-3 py-3">
           @if (player().ready) {
-            <p class="text-center text-sm font-bold text-emerald-300">Preparación confirmada. Esperando al rival…</p>
+            <p class="text-center text-sm font-bold text-emerald-300">{{ i18n.t('prep.confirmed') }}</p>
           } @else {
             <div class="flex flex-col gap-2 sm:flex-row">
               <button
@@ -96,18 +98,18 @@ export interface PreparationPlayerData {
                 [disabled]="selected().size === 0"
                 (click)="confirm()"
               >
-                Cambiar {{ selected().size }} y confirmar
+                {{ i18n.t('prep.changeConfirm', { count: selected().size }) }}
               </button>
               <button
                 type="button"
                 class="flex-1 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-bold text-slate-200 transition hover:bg-white/10"
                 (click)="confirmWithoutChanges()"
               >
-                Confirmar sin cambios
+                {{ i18n.t('prep.confirmNoChanges') }}
               </button>
             </div>
             <p class="mt-2 text-center text-[10px] text-slate-500">
-              Toca una carta para seleccionarla. Al confirmar se revela la mesa.
+              {{ i18n.t('prep.tapHint') }}
             </p>
           }
         </div>
@@ -118,6 +120,7 @@ export interface PreparationPlayerData {
   `,
 })
 export class PreparationComponent {
+  protected readonly i18n = inject(I18nService);
   readonly player = input.required<PreparationPlayerData>();
   readonly roomCode = input<string | null>(null);
   readonly prepare = output<string[]>();

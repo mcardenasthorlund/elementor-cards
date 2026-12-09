@@ -1,4 +1,5 @@
-import { Component, ElementRef, effect, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-maniac-credit',
@@ -11,7 +12,7 @@ import { Component, ElementRef, effect, signal, viewChild } from '@angular/core'
         aria-haspopup="dialog"
         (click)="openModal()"
       >
-        Realizado por <span class="font-black text-slate-300">ManIAcStudio</span>
+        {{ i18n.t('maniac.madeBy') }} <span class="font-black text-slate-300">ManIAcStudio</span>
       </button>
     </div>
 
@@ -32,7 +33,7 @@ import { Component, ElementRef, effect, signal, viewChild } from '@angular/core'
             #closeButton
             type="button"
             class="absolute right-3 top-3 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-300 transition hover:bg-white/10"
-            aria-label="Cerrar"
+            [attr.aria-label]="i18n.t('common.close')"
             (click)="closeModal()"
           >
             ✕
@@ -44,19 +45,19 @@ import { Component, ElementRef, effect, signal, viewChild } from '@angular/core'
           <div class="relative">
             <img
               src="assets/logo-maniac.png"
-              alt="Logo de ManIAcStudio"
+              [alt]="i18n.t('maniac.logoAlt')"
               class="mx-auto h-40 w-40 rounded-2xl object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.6)] sm:h-48 sm:w-48"
             />
-            <p class="mt-4 text-[10px] font-bold uppercase tracking-[0.3em] text-violet-300">Estudio creador</p>
+            <p class="mt-4 text-[10px] font-bold uppercase tracking-[0.3em] text-violet-300">{{ i18n.t('maniac.studio') }}</p>
             <h2 id="maniac-title" class="mt-1 text-3xl font-black text-white">ManIAcStudio</h2>
-            <p class="mt-2 text-sm leading-relaxed text-slate-400">Creadores de Element Fights.</p>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">{{ i18n.t('maniac.creators') }}</p>
 
             <button
               type="button"
               class="mt-6 w-full rounded-2xl bg-white px-5 py-3 text-sm font-black text-slate-950 transition hover:bg-slate-200 active:scale-[0.99]"
               (click)="closeModal()"
             >
-              Cerrar
+              {{ i18n.t('common.close') }}
             </button>
           </div>
         </div>
@@ -65,6 +66,7 @@ import { Component, ElementRef, effect, signal, viewChild } from '@angular/core'
   `,
 })
 export class ManiacCreditComponent {
+  protected readonly i18n = inject(I18nService);
   protected readonly open = signal(false);
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
 

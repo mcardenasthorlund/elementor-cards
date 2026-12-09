@@ -1145,7 +1145,7 @@ const s5Eyebrow = addEyebrow(scene5, {
   id: 's5-eyebrow',
   text: 'TACTICAL ELEMENTAL CARD DUEL',
   x: 540,
-  y: 628,
+  y: 450,
   size: 22,
   letter: 0.32,
 });
@@ -1173,7 +1173,7 @@ const s5Phrase = addText(scene5, {
   id: 's5-phrase',
   text: 'THE BATTLE BEGINS',
   x: 540,
-  y: 1092,
+  y: 1160,
   size: 62,
   width: 1040,
   letter: 0.06,
@@ -1182,9 +1182,17 @@ const s5Phrase = addText(scene5, {
 });
 const s5Knot = document.createElement('div');
 s5Knot.className = 'knot';
-s5Knot.style.top = '1170px';
+s5Knot.style.top = '1230px';
 s5Knot.innerHTML = knotSVG();
 scene5.appendChild(s5Knot);
+
+const s5Logo = document.createElement('img');
+s5Logo.src = 'assets/logo-definitivo.png';
+s5Logo.alt = 'Elemental Fights';
+s5Logo.style.cssText = 'position:absolute;left:50%;top:500px;width:860px;height:auto;transform:translate(-50%,0) scale(1.35);opacity:0;z-index:6;filter:drop-shadow(0 26px 40px rgba(0,0,0,.72)) drop-shadow(0 0 34px rgba(255,190,70,.28));will-change:transform,opacity;';
+scene5.appendChild(s5Logo);
+s5Title1.style.display = 'none';
+s5Title2.style.display = 'none';
 
 const endcard = document.createElement('div');
 endcard.className = 'endcard';
@@ -1215,6 +1223,7 @@ const qrLayer = document.createElement('div');
 qrLayer.className = 'qr-card';
 qrLayer.style.opacity = '0';
 qrLayer.innerHTML = '<img src="assets/qr.png" alt="QR"><span>SCAN &amp; PLAY</span>';
+qrLayer.style.top = '1280px';
 document.getElementById('stage').appendChild(qrLayer);
 
 // ---------------------------------------------------------------------------
@@ -1589,12 +1598,11 @@ function renderAt(t) {
     const titleOut = inv(17.15, 17.45, t);
     const titleOpacity = clamp(inv(land, land + 0.18, t) * (1 - titleOut));
     const shimmer = (t - land) * 0.22;
-    [s5Eyebrow, s5Title1, s5Title2, s5Phrase, s5Knot].forEach((el) => {
+    [s5Eyebrow, s5Logo, s5Phrase, s5Knot].forEach((el) => {
       el.style.opacity = String(titleOpacity);
     });
     s5Eyebrow.style.transform = `translate(-50%,-50%) translateY(${(1 - easeOut(inv(land, land + 0.35, t))) * 24}px)`;
-    s5Title1.style.transform = `translate(-50%,-50%) scale(${lerp(1.28, 1, titleIn)}) translateY(${(1 - titleIn) * -20}px)`;
-    s5Title2.style.transform = `translate(-50%,-50%) scale(${lerp(1.45, 1, titleIn)}) translateY(${(1 - titleIn) * 18}px)`;
+    s5Logo.style.transform = `translate(-50%,0) scale(${lerp(1.35, 1, titleIn)}) rotate(${lerp(-4, 0, titleIn)}deg)`;
     s5Phrase.style.transform = `translate(-50%,-50%) scale(${lerp(0.84, 1, easeOut(inv(land + 0.32, land + 0.62, t)))})`;
     s5Knot.style.transform = `translateX(-50%) scaleX(${lerp(0.2, 1, easeOut(inv(land + 0.4, land + 0.75, t)))})`;
 

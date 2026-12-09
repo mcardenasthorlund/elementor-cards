@@ -1,5 +1,7 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
+import { cardName } from '../../core/i18n/card-i18n';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { cardArtFor } from '../../core/card-art';
 import type { FusionFxData } from '../../core/fusion-fx';
 import { fusionPalette } from '../../core/fusion-palette';
@@ -23,7 +25,7 @@ import { fusionPalette } from '../../core/fusion-palette';
         [style.--fusion-flash2]="palette().flash2"
         [style.--fusion-flash3]="palette().flash3"
       >
-        <p class="fusion-fx__title">Fusión</p>
+        <p class="fusion-fx__title">{{ i18n.t('fusion.title') }}</p>
 
         <div class="fusion-fx__orbit">
           @for (card of fx.sources; track card.instanceId; let index = $index) {
@@ -32,8 +34,8 @@ import { fusionPalette } from '../../core/fusion-palette';
               [class.fusion-mini--left]="index === 0"
               [class.fusion-mini--right]="index === 1"
             >
-              <img [src]="art(card)" [alt]="card.definition.name" draggable="false" />
-              <span class="fusion-mini__name">{{ card.definition.name }}</span>
+              <img [src]="art(card)" [alt]="nameOf(card)" draggable="false" />
+              <span class="fusion-mini__name">{{ nameOf(card) }}</span>
             </div>
           }
         </div>
@@ -41,21 +43,22 @@ import { fusionPalette } from '../../core/fusion-palette';
         <span class="fusion-fx__flash"></span>
 
         <div class="fusion-mini fusion-mini--result">
-          <img [src]="art(fx.fused)" [alt]="fx.fused.definition.name" draggable="false" />
-          <span class="fusion-mini__name">{{ fx.fused.definition.name }}</span>
+          <img [src]="art(fx.fused)" [alt]="nameOf(fx.fused)" draggable="false" />
+          <span class="fusion-mini__name">{{ nameOf(fx.fused) }}</span>
           <span class="fusion-mini__stats">
-            VID {{ fx.fused.maxHp }} · ATQ {{ fx.fused.definition.atk }}
+            {{ i18n.t('fusion.stats', { hp: fx.fused.maxHp, atk: fx.fused.definition.atk }) }}
           </span>
         </div>
 
         <span class="fusion-fx__sr">
-          Las cartas se fusionan en {{ fx.fused.definition.name }}.
+          {{ i18n.t('fusion.aria', { name: nameOf(fx.fused) }) }}
         </span>
       </div>
     }
   `,
 })
 export class FusionFxComponent {
+  protected readonly i18n = inject(I18nService);
   readonly data = input<FusionFxData | null>(null);
 
   protected readonly palette = computed(() =>
@@ -64,5 +67,9 @@ export class FusionFxComponent {
 
   protected art(card: CardInstance): string {
     return cardArtFor(card.definition);
+  }
+
+  protected nameOf(card: CardInstance): string {
+    return cardName(this.i18n, card.definition);
   }
 }

@@ -23,6 +23,11 @@ export const ELEMENT_LABELS: Record<Element, string> = {
   arcoiris: 'Arcoíris',
 };
 
+/** Clave de traducción estable para el nombre de un elemento. */
+export function elementLabelKey(element: Element): string {
+  return `element.${element}`;
+}
+
 /**
  * Momento en el que se puede activar una habilidad.
  *
@@ -68,9 +73,17 @@ export type AbilityEffect =
   | { type: 'chainAttack' }
   | { type: 'teamHeal'; amount: number };
 
+export type AbilityTextParams = Record<string, string | number | readonly (string | number)[]>;
+
 export interface CardAbility {
   name: string;
   text: string;
+  /** Clave i18n estable del nombre. `name` queda como fallback en español. */
+  nameKey?: string;
+  /** Clave i18n estable del texto. `text` queda como fallback en español. */
+  textKey?: string;
+  /** Parámetros dinámicos para `textKey` (elemento, dados, cantidad...). */
+  textParams?: AbilityTextParams;
   timing: AbilityTiming;
   /** 0 = pasiva / sin enfriamiento. 3 o 4 = cooldown de esa cantidad. */
   cooldown: 0 | 3 | 4;
@@ -82,6 +95,8 @@ export interface CardAbility {
 export interface CardDefinition {
   id: string;
   name: string;
+  /** Clave i18n estable del nombre. `name` queda como fallback en español. */
+  nameKey?: string;
   element: Element;
   /** Valoración 1-5 para la iniciativa. */
   val: number;

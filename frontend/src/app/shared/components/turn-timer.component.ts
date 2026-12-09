@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-turn-timer',
@@ -11,10 +12,10 @@ import { Component, computed, DestroyRef, effect, inject, input, signal } from '
         [class.turn-timer--urgent]="urgent()"
         [class.turn-timer--paused]="deadline() === null"
         role="timer"
-        [attr.aria-label]="'Tiempo restante: ' + seconds() + ' segundos'"
+        [attr.aria-label]="i18n.t('timer.aria', { seconds: seconds() })"
       >
         <div class="turn-timer__label">
-          {{ deadline() === null ? 'Pausa' : 'Tiempo' }}
+          {{ deadline() === null ? i18n.t('timer.paused') : i18n.t('timer.label') }}
         </div>
         <div class="turn-timer__row">
           <span class="turn-timer__value">
@@ -29,6 +30,7 @@ import { Component, computed, DestroyRef, effect, inject, input, signal } from '
   `,
 })
 export class TurnTimerComponent {
+  protected readonly i18n = inject(I18nService);
   readonly deadline = input<number | null>(null);
   readonly durationMs = input(30_000);
   readonly suddenDeath = input(false);

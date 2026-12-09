@@ -1,5 +1,6 @@
 import {
   ELEMENT_LABELS,
+  elementLabelKey,
   type AbilityEffect,
   type CardAbility,
   type CardDefinition,
@@ -34,7 +35,10 @@ const PASSIVE_FACTORIES: PassiveFactory[] = [
     const rolls = randomChance(state, 0.5) ? [5, 6] : [4, 5, 6];
     return {
       name: 'Descarga rápida',
+      nameKey: 'ability.fast-strike',
       text: `Pasiva: si saca ${rolls.join(' o ')} en el dado de ataque, inflige +1 de daño.`,
+      textKey: 'ability.fast-strike.text',
+      textParams: { rolls },
       timing: 'passive',
       cooldown: 0,
       effects: [{ type: 'bonusDamageIfRoll', rolls, amount: 1 }],
@@ -44,7 +48,10 @@ const PASSIVE_FACTORIES: PassiveFactory[] = [
     const target = otherElement(state, element);
     return {
       name: 'Ventaja elemental',
+      nameKey: 'ability.elemental-advantage',
       text: `Pasiva: +2 de daño contra cartas de ${ELEMENT_LABELS[target]}.`,
+      textKey: 'ability.elemental-advantage.text',
+      textParams: { element: target },
       timing: 'passive',
       cooldown: 0,
       effects: [{ type: 'bonusDamageVsElement', element: target, amount: 2 }],
@@ -54,7 +61,10 @@ const PASSIVE_FACTORIES: PassiveFactory[] = [
     const target = otherElement(state, element);
     return {
       name: 'Afinidad elemental',
+      nameKey: 'ability.elemental-affinity',
       text: `Pasiva: contra cartas de ${ELEMENT_LABELS[target]}, su dado nunca baja de 3.`,
+      textKey: 'ability.elemental-affinity.text',
+      textParams: { element: target },
       timing: 'passive',
       cooldown: 0,
       effects: [{ type: 'minRollVsElement', element: target, min: 3 }],
@@ -62,56 +72,72 @@ const PASSIVE_FACTORIES: PassiveFactory[] = [
   },
   () => ({
     name: 'Ola envolvente',
+    nameKey: 'ability.engulfing-wave',
     text: 'Pasiva: si contraataca con éxito, resta 1 al próximo dado del atacante.',
+    textKey: 'ability.engulfing-wave.text',
     timing: 'passive',
     cooldown: 0,
     effects: [{ type: 'modifyNextRoll', amount: -1 }],
   }),
   () => ({
     name: 'Contragolpe',
+    nameKey: 'ability.counterblow',
     text: 'Pasiva: su contraataque inflige +1 de daño.',
+    textKey: 'ability.counterblow.text',
     timing: 'passive',
     cooldown: 0,
     effects: [{ type: 'bonusCounterDamage', amount: 1 }],
   }),
   () => ({
     name: 'Cimientos sólidos',
+    nameKey: 'ability.solid-foundation',
     text: 'Pasiva: +1 de daño en su contraataque si sobrevive al ataque.',
+    textKey: 'ability.solid-foundation.text',
     timing: 'passive',
     cooldown: 0,
     effects: [{ type: 'bonusCounterIfSurvived', amount: 1 }],
   }),
   () => ({
     name: 'Ascua viva',
+    nameKey: 'ability.live-ember',
     text: 'Pasiva: su contraataque inflige +2 de daño.',
+    textKey: 'ability.live-ember.text',
     timing: 'passive',
     cooldown: 0,
     effects: [{ type: 'bonusCounterDamage', amount: 2 }],
   }),
   () => ({
     name: 'Piel pétrea',
+    nameKey: 'ability.stone-skin',
     text: 'Pasiva: reduce 1 el daño de cada ataque recibido.',
+    textKey: 'ability.stone-skin.text',
     timing: 'passive',
     cooldown: 0,
     effects: [{ type: 'damageReduction', amount: 1 }],
   }),
   () => ({
     name: 'Regeneración',
+    nameKey: 'ability.regeneration',
     text: 'Pasiva: recupera 1 de VID al inicio de tu turno.',
+    textKey: 'ability.regeneration.text',
     timing: 'passive',
     cooldown: 0,
     effects: [{ type: 'regen', amount: 1 }],
   }),
   () => ({
     name: 'Furia herida',
+    nameKey: 'ability.wounded-fury',
     text: 'Pasiva: +2 de daño mientras esté por debajo de la mitad de su vida.',
+    textKey: 'ability.wounded-fury.text',
     timing: 'passive',
     cooldown: 0,
     effects: [{ type: 'bonusDamageIfLowHp', amount: 2 }],
   }),
   () => ({
     name: 'Sed de batalla',
+    nameKey: 'ability.bloodlust',
     text: 'Pasiva: recupera 1 de VID cuando inflige daño con un ataque.',
+    textKey: 'ability.bloodlust.text',
     timing: 'passive',
     cooldown: 0,
     effects: [{ type: 'lifesteal', amount: 1 }],
@@ -123,63 +149,82 @@ type ActiveFactory = (state: GameState) => CardAbility;
 const ACTIVE_FACTORIES: ActiveFactory[] = [
   () => ({
     name: 'Remanso curativo',
+    nameKey: 'ability.healing-pool',
     text: 'CD 3: cura 2 de VID a una carta aliada.',
+    textKey: 'ability.healing-pool.text',
     timing: 'active',
     cooldown: 3,
     effects: [{ type: 'heal', amount: 2, target: 'ally' }],
   }),
   () => ({
     name: 'Bendición',
+    nameKey: 'ability.blessing',
     text: 'CD 3: cura 2 de VID a esta carta.',
+    textKey: 'ability.blessing.text',
     timing: 'active',
     cooldown: 3,
     effects: [{ type: 'heal', amount: 2, target: 'self' }],
   }),
   () => ({
     name: 'Ímpetu',
+    nameKey: 'ability.momentum',
     text: 'CD 3: +2 de ATQ a esta carta hasta el final del turno.',
+    textKey: 'ability.momentum.text',
     timing: 'active',
     cooldown: 3,
     effects: [{ type: 'modifyAtk', amount: 2, target: 'self' }],
   }),
   () => ({
     name: 'Entumecer',
+    nameKey: 'ability.numb',
     text: 'CD 3: -2 de ATQ a una carta rival hasta el final del turno.',
+    textKey: 'ability.numb.text',
     timing: 'active',
     cooldown: 3,
     effects: [{ type: 'modifyAtk', amount: -2, target: 'defender' }],
   }),
   () => ({
     name: 'Descarga',
+    nameKey: 'ability.discharge',
     text: 'CD 3: inflige 2 de daño a una carta rival.',
+    textKey: 'ability.discharge.text',
     timing: 'active',
     cooldown: 3,
     effects: [{ type: 'directCardDamage', amount: 2 }],
   }),
   () => ({
     name: 'Bloqueo firme',
+    nameKey: 'ability.firm-block',
     text: 'CD 3: bloquea 2 de daño cuando esta carta es atacada.',
+    textKey: 'ability.firm-block.text',
     timing: 'onDefend',
     cooldown: 3,
     effects: [{ type: 'blockDamage', amount: 2 }],
   }),
   () => ({
     name: 'Presión abisal',
+    nameKey: 'ability.abyssal-pressure',
     text: 'CD 3: bloquea 3 de daño cuando esta carta es atacada.',
+    textKey: 'ability.abyssal-pressure.text',
     timing: 'onDefend',
     cooldown: 3,
     effects: [{ type: 'blockDamage', amount: 3 }],
   }),
   () => ({
     name: 'Corriente esquiva',
+    nameKey: 'ability.evasive-current',
     text: 'CD 3: bloquea por completo el ataque que recibe.',
+    textKey: 'ability.evasive-current.text',
     timing: 'onDefend',
     cooldown: 3,
     effects: [{ type: 'blockAllDamage' }],
   }),
   () => ({
     name: 'Torbellino',
+    nameKey: 'ability.whirlwind',
     text: 'CD 3: si el atacante saca 5 o 6, le obliga a repetir el dado.',
+    textKey: 'ability.whirlwind.text',
+    textParams: { rolls: [5, 6] },
     timing: 'onDefend',
     cooldown: 3,
     effects: [{ type: 'forceRerollIfRoll', rolls: [5, 6] }],
@@ -207,10 +252,12 @@ function buildDefinition(
   val: number,
   passive: CardAbility | null,
   active: CardAbility | null,
+  nameKey?: string,
 ): CardDefinition {
   return {
     id: `${playerId}-${slot}-${element}`,
     name,
+    nameKey,
     element,
     val,
     hp,
@@ -256,6 +303,7 @@ export function createSpecialCard(playerId: PlayerId, slot = 0): CardInstance {
     5,
     null,
     null,
+    SPECIAL_CARD_NAME_KEY,
   );
   return createInstance(playerId, slot, definition);
 }
@@ -308,6 +356,13 @@ const FUSED_SUFFIX: Record<FusionElement, string> = {
   luz: 'arcangel',
   tierra: 'isla',
 };
+
+/** Clave i18n estable del nombre de la carta fusionada. */
+export function fusedCardNameKey(element: FusionElement): string {
+  return `card.name.fusion.${element}`;
+}
+
+export const SPECIAL_CARD_NAME_KEY = 'card.name.prisma';
 
 const FUSED_PASSIVE_NAME: Record<FusionElement, string> = {
   fuego: 'Fusión ígnea',
@@ -367,7 +422,9 @@ function createFusionActive(element: FusionElement): CardAbility | null {
     case 'luz':
       return {
         name: 'Castigo Divino',
+        nameKey: 'ability.divine-punishment',
         text: 'CD 4: quita el próximo turno al rival.',
+        textKey: 'ability.divine-punishment.text',
         timing: 'active',
         cooldown: 4,
         effects: [{ type: 'skipOpponentTurn' }],
@@ -375,7 +432,9 @@ function createFusionActive(element: FusionElement): CardAbility | null {
     case 'hielo':
       return {
         name: 'Congelación ártica',
+        nameKey: 'ability.arctic-freeze',
         text: 'CD 3: congela una carta rival durante su próximo turno.',
+        textKey: 'ability.arctic-freeze.text',
         timing: 'active',
         cooldown: 3,
         effects: [{ type: 'freezeCard', durationTurns: 1 }],
@@ -383,7 +442,9 @@ function createFusionActive(element: FusionElement): CardAbility | null {
     case 'viento':
       return {
         name: 'Reflectación ventosa',
+        nameKey: 'ability.windy-reflection',
         text: 'CD 3 (defensa): refleja el daño del ataque a la carta atacante.',
+        textKey: 'ability.windy-reflection.text',
         timing: 'onDefend',
         cooldown: 3,
         effects: [{ type: 'reflectDamage' }],
@@ -391,7 +452,9 @@ function createFusionActive(element: FusionElement): CardAbility | null {
     case 'rayo':
       return {
         name: 'Encadenación eléctrica',
+        nameKey: 'ability.electric-chain',
         text: 'CD 3: el próximo ataque de Tormenta encadena 100 % / 75 % / 50 % a tres cartas.',
+        textKey: 'ability.electric-chain.text',
         timing: 'active',
         cooldown: 3,
         effects: [{ type: 'chainAttack' }],
@@ -399,7 +462,9 @@ function createFusionActive(element: FusionElement): CardAbility | null {
     case 'agua':
       return {
         name: 'Regeneración acuática',
+        nameKey: 'ability.aquatic-regeneration',
         text: 'CD 3: cura 3 de VID a todo el equipo y gasta el turno.',
+        textKey: 'ability.aquatic-regeneration.text',
         timing: 'active',
         cooldown: 3,
         endsTurn: true,
@@ -418,6 +483,7 @@ function createFusionPassive(element: FusionElement): CardAbility {
 
   return {
     name: FUSED_PASSIVE_NAME[element],
+    nameKey: `ability.fusion.${element}.name`,
     text: gravity
       ? 'Recibe un 50 % menos de daño de los ataques, pero los contraataques que recibe hacen un 50 % más de daño y su dado favorece los valores altos. Además, al atacar puede repartir el daño entre dos cartas rivales.'
       : death
@@ -427,6 +493,7 @@ function createFusionPassive(element: FusionElement): CardAbility {
           : island
             ? 'Ataque dividido común. Además puede usar Colapso una vez: golpea al 100 % a todas las cartas rivales, se sacrifica sin quitarte vida y deja una sustituta al 50 % de VID.'
             : 'Al atacar puede repartir el daño entre dos cartas rivales.',
+    textKey: `ability.fusion.${element}.text`,
     timing: 'passive',
     cooldown: 0,
     effects: gravity
@@ -467,6 +534,7 @@ export function createFusedCard(
     5,
     inheritedPassive,
     createFusionActive(element),
+    fusedCardNameKey(element),
   );
   const card = createInstance(playerId, slot, definition);
   const suffix = FUSED_SUFFIX[element];
@@ -512,6 +580,7 @@ function generateNormalCard(
     val,
     passive,
     active,
+    elementLabelKey(element),
   );
   return createInstance(playerId, slot, definition);
 }

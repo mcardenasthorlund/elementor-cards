@@ -1,10 +1,12 @@
-import { Component, HostListener, computed, input, output } from '@angular/core';
+import { Component, HostListener, computed, inject, input, output } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import {
-  fusedCardName,
+  fusedCardNameKey,
   isFusionElement,
   type FusionElement,
 } from '@shared/index';
+import { cardName } from '../../core/i18n/card-i18n';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { cardArtFor, fusedCardArt } from '../../core/card-art';
 import { themeFor } from '../../core/element-theme';
 import { fusionPalette } from '../../core/fusion-palette';
@@ -17,7 +19,7 @@ import { fusionPalette } from '../../core/fusion-palette';
       class="fixed inset-0 z-[118] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Confirmar fusión"
+      [attr.aria-label]="i18n.t('fusionConfirm.title')"
       (click)="cancel.emit()"
     >
       <div
@@ -29,7 +31,7 @@ import { fusionPalette } from '../../core/fusion-palette';
           class="text-center text-[10px] font-bold uppercase tracking-[0.24em]"
           [style.color]="palette().accent"
         >
-          Confirmar fusión
+          {{ i18n.t('fusionConfirm.title') }}
         </p>
 
         <div class="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
@@ -43,15 +45,15 @@ import { fusionPalette } from '../../core/fusion-palette';
                 <img
                   class="h-full w-full object-contain"
                   [src]="artOf(card)"
-                  [alt]="card.definition.name"
+                  [alt]="nameOf(card)"
                   draggable="false"
                 />
               </div>
               <div class="mt-1 line-clamp-2 text-[10px] font-black text-white">
-                {{ card.definition.name }}
+                {{ nameOf(card) }}
               </div>
               <div class="text-[9px] text-slate-400">
-                VID {{ card.currentHp }}/{{ card.maxHp }}
+                {{ i18n.t('common.hp') }} {{ card.currentHp }}/{{ card.maxHp }}
               </div>
             </div>
             @if (index === 0) {
@@ -81,12 +83,11 @@ import { fusionPalette } from '../../core/fusion-palette';
           <span class="text-[11px] font-black" [style.color]="palette().accent">
             {{ resultName() }}
           </span>
-          <span class="text-[8px] font-bold text-slate-400">11 VID · Nv.2</span>
+          <span class="text-[8px] font-bold text-slate-400">{{ i18n.t('fusionConfirm.resultHp') }}</span>
         </div>
 
         <p class="mt-3 text-center text-[11px] leading-snug text-slate-400">
-          Las dos cartas se consumen, {{ resultName() }} entra en la mesa y pierdes el turno. Se
-          robará una carta nueva para completar las 3.
+          {{ i18n.t('fusionConfirm.desc', { name: resultName() }) }}
         </p>
 
         <div class="mt-4 flex gap-2">
@@ -95,7 +96,7 @@ import { fusionPalette } from '../../core/fusion-palette';
             class="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300 transition hover:bg-white/10"
             (click)="cancel.emit()"
           >
-            Cancelar
+            {{ i18n.t('common.cancel') }}
           </button>
           <button
             type="button"
@@ -103,7 +104,7 @@ import { fusionPalette } from '../../core/fusion-palette';
             [style.background]="palette().accent"
             (click)="confirm.emit()"
           >
-            Fusionar
+            {{ i18n.t('fusionConfirm.confirm') }}
           </button>
         </div>
       </div>
@@ -111,6 +112,7 @@ import { fusionPalette } from '../../core/fusion-palette';
   `,
 })
 export class FusionConfirmComponent {
+  protected readonly i18n = inject(I18nService);
   readonly first = input.required<CardInstance>();
   readonly second = input.required<CardInstance>();
   readonly confirm = output<void>();
@@ -121,7 +123,9 @@ export class FusionConfirmComponent {
     const element = this.first().definition.element;
     return isFusionElement(element) ? element : 'fuego';
   });
-  protected readonly resultName = computed(() => fusedCardName(this.element()));
+  protected readonly resultName = computed(() =>
+    this.i18n.td(fusedCardNameKey(this.element())),
+  );
   protected readonly resultArt = computed(() => fusedCardArt(this.element()));
   protected readonly palette = computed(() => fusionPalette(this.element()));
 
@@ -131,6 +135,10 @@ export class FusionConfirmComponent {
 
   protected artOf(card: CardInstance): string {
     return cardArtFor(card.definition);
+  }
+
+  protected nameOf(card: CardInstance): string {
+    return cardName(this.i18n, card.definition);
   }
 
   @HostListener('document:keydown.escape')

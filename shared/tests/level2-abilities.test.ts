@@ -161,6 +161,36 @@ describe('habilidades fijas de nivel 2', () => {
     expect(result.state.activePlayer).toBe('P2');
   });
 
+  it('Tormenta encadena desde la esquina derecha hacia el centro y la izquierda', () => {
+    const state = startedGame();
+    const tormenta = fusion(state, 'P1', 'rayo');
+    tormenta.definition.atk = 4;
+    tormenta.definition.damage = [4, 4, 4, 4, 4, 4];
+    state.players.P1.field[0] = tormenta;
+    for (const card of state.players.P2.field) clearCard(card);
+
+    const activated = activateActiveAbility(state, 'P1', tormenta.instanceId, {
+      kind: 'self',
+    });
+    const ready = activated.state.players.P1.field[0]!;
+    const fieldIds = activated.state.players.P2.field.map((card) => card.instanceId);
+
+    const declared = declareAttack(activated.state, ready.instanceId, fieldIds[2]!);
+    expect(declared.state.pendingAttack?.chain).toBe(true);
+
+    const result = rollAttack(declared.state, 1);
+    const damageEvents = result.events.flatMap((event) =>
+      event.type === 'damage' ? [event] : [],
+    );
+
+    expect(damageEvents.map((event) => event.instanceId)).toEqual([
+      fieldIds[2],
+      fieldIds[1],
+      fieldIds[0],
+    ]);
+    expect(damageEvents.map((event) => event.amount)).toEqual([4, 3, 2]);
+  });
+
   it('Tsunami cura 3 a todo el equipo y gasta el turno', () => {
     const state = startedGame();
     const tsunami = fusion(state, 'P1', 'agua');

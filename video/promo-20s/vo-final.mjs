@@ -1,13 +1,13 @@
 ﻿import fs from 'node:fs';
 import path from 'node:path';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+
 const lines = [
   { id: 'line1a', text: 'Ocho elementos.' },
   { id: 'line1b', text: 'Un solo campeón.' },
   { id: 'line3', text: 'Fusiona tu poder.' },
   { id: 'line4', text: 'Solo uno dominará.' },
-  { id: 'line5a', text: 'Element Fights.' },
-  { id: 'line5b', text: 'Comienza la batalla.' },
+  { id: 'line5', text: 'Elemental Fights. Comienza la batalla.' },
   { id: 'line6', text: 'Maniac Studio.' },
 ];
 const voices = [

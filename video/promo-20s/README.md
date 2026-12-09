@@ -72,11 +72,10 @@ Script:
 | 2.85 | Un solo campe?n. |
 | 5.90 | Fusiona tu poder. |
 | 8.35 | Solo uno dominar?. |
-| 13.30 | Element Fights. |
-| 15.62 | Comienza la batalla. |
+| 13.20 | Elemental Fights. Comienza la batalla. |
 | 18.02 | Maniac Studio. |
 
-Regenerate the clips with `node video/promo-20s/vo-final.mjs`.
+Regenerate the clips with `node video/promo-20s/vo-final.mjs`. The Spanish final title uses the official `assets/logo-definitivo.png` logo.
 A voice-only QC file is at `audio/vo-jorge-preview.wav`.
 
 
@@ -88,17 +87,20 @@ A voice-only QC file is at `audio/vo-jorge-preview.wav`.
 - Same option B ducking (music at 11% while the voice speaks).
 - No burned-in subtitles.
 
-English script:
+English script (full narration):
 
 | Time | Line |
 | --- | --- |
-| 0.55 | Eight elements. |
-| 2.85 | One true champion. |
+| 0.55 | Eight elements. One true champion. |
+| 3.70 | Deploy. Risk it. |
 | 5.90 | Fuse your power. |
-| 8.35 | Only one will rule. |
-| 13.30 | Element Fights. |
-| 15.62 | The battle begins. |
-| 18.02 | Maniac Studio. |
+| 8.00 | Only one will rule. |
+| 13.30 | Elemental Fights. |
+| 15.30 | The battle begins. |
+| 18.00 | Maniac Studio. |
+
+The final title uses the official `assets/logo-definitivo.png` game logo.
+A voice-only QC file is at `audio/vo-en-preview.wav`.
 
 Render and encode:
 

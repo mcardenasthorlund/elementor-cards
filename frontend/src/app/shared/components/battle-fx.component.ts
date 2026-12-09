@@ -1,18 +1,23 @@
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import type { Element } from '@shared/models/card.model';
 import type { BattleFx } from '../../core/battle-fx';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { themeFor } from '../../core/element-theme';
 
 interface FxExtraImpact {
   key: string;
   targetInstanceId: string;
+  sourceInstanceId?: string;
   x: number;
   y: number;
   damage: number;
+  delayMs?: number;
 }
 
 interface FxLane {
   key: string;
+  x1: number;
+  y1: number;
   distance: number;
   angle: number;
   delayMs: number;
@@ -107,8 +112,8 @@ function viscousPath(distance: number, seedValue: number): string {
           @if (visibleLanes().has(lane.key)) {
         <div
           class="fx-lane"
-          [style.left.px]="g.x1"
-          [style.top.px]="g.y1"
+          [style.left.px]="lane.x1"
+          [style.top.px]="lane.y1"
           [style.transform]="'rotate(' + lane.angle + 'deg)'"
           [style.--fx-distance]="lane.distance + 'px'"
           [style.--fx-ring-scale]="lane.distance / 90 + 0.4"
@@ -285,6 +290,7 @@ function viscousPath(distance: number, seedValue: number): string {
   `,
 })
 export class BattleFxComponent {
+  protected readonly i18n = inject(I18nService);
   readonly battle = input<BattleFx | null>(null);
 
   protected readonly particles = IMPACT_PARTICLES;
@@ -311,15 +317,15 @@ export class BattleFxComponent {
     if (!battle) return '';
     switch (battle.outcome) {
       case 'miss':
-        return '¡Fallo!';
+        return this.i18n.t('fx.miss');
       case 'blocked':
-        return battle.damage > 0 ? '¡Acierto!' : '¡Bloqueado!';
+        return battle.damage > 0 ? this.i18n.t('fx.hit') : this.i18n.t('fx.blocked');
       case 'counter-hit':
-        return '¡Contraataque!';
+        return this.i18n.t('fx.counterHit');
       case 'counter-miss':
-        return 'Contraataque fallido';
+        return this.i18n.t('fx.counterMiss');
       default:
-        return '¡Acierto!';
+        return this.i18n.t('fx.hit');
     }
   });
 
@@ -341,7 +347,7 @@ export class BattleFxComponent {
     const battle = this.battle();
     if (!battle) return [];
     const lines: string[] = [];
-    if (battle.blocked > 0) lines.push(`Bloqueado ${battle.blocked}`);
+    if (battle.blocked > 0) lines.push(this.i18n.t('fx.blockedAmount', { amount: battle.blocked }));
     return lines;
   });
 
@@ -449,15 +455,19 @@ export class BattleFxComponent {
       return {
         key: `extra:${extra.targetInstanceId}:${index}`,
         targetInstanceId: extra.targetInstanceId,
+        sourceInstanceId: extra.sourceInstanceId,
         x: rect ? rect.left + rect.width / 2 : width / 2,
         y: rect ? rect.top + rect.height / 2 : height / 2,
         damage: extra.damage,
+        delayMs: extra.delayMs,
       };
     });
 
     const lanes: FxLane[] = [
       {
         key: 'primary',
+        x1,
+        y1,
         distance,
         angle,
         delayMs: 0,
@@ -467,16 +477,25 @@ export class BattleFxComponent {
     ];
 
     extras.forEach((extra, index) => {
-      const extraDx = extra.x - x1;
-      const extraDy = extra.y - y1;
+      const sourceId = extra.sourceInstanceId ?? battle.sourceInstanceId;
+      const sourceElement = document.querySelector<HTMLElement>(
+        `[data-card-id="${escapeAttribute(sourceId)}"]`,
+      );
+      const sourceRect = sourceElement?.getBoundingClientRect();
+      const sx = sourceRect ? sourceRect.left + sourceRect.width / 2 : x1;
+      const sy = sourceRect ? sourceRect.top + sourceRect.height / 2 : y1;
+      const extraDx = extra.x - sx;
+      const extraDy = extra.y - sy;
       const extraDistance = Math.max(1, Math.hypot(extraDx, extraDy));
       const extraAngle = (Math.atan2(extraDy, extraDx) * 180) / Math.PI;
       const seed = battle.id * 97 + index + 1;
       lanes.push({
         key: extra.key,
+        x1: sx,
+        y1: sy,
         distance: extraDistance,
         angle: extraAngle,
-        delayMs: LANE_STAGGER_MS * (index + 1),
+        delayMs: extra.delayMs ?? LANE_STAGGER_MS * (index + 1),
         zigzag: zigzagPath(extraDistance, seed),
         viscous: viscousPath(extraDistance, seed),
       });

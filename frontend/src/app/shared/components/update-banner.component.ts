@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { AppUpdateService } from '../../core/app-update.service';
 
 @Component({
@@ -13,22 +14,22 @@ import { AppUpdateService } from '../../core/app-update.service';
           aria-live="polite"
         >
           <div class="min-w-0 flex-1">
-            <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">Actualizacion</p>
-            <p class="text-xs font-bold text-white">Nueva version disponible</p>
+            <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">{{ i18n.t('update.title') }}</p>
+            <p class="text-xs font-bold text-white">{{ i18n.t('update.newVersion') }}</p>
           </div>
           <button
             type="button"
             class="rounded-xl bg-white px-3 py-1.5 text-[11px] font-black text-slate-950 transition hover:bg-slate-200 active:scale-[0.98]"
             (click)="updates.acceptUpdate()"
           >
-            Actualizar
+            {{ i18n.t('update.update') }}
           </button>
           <button
             type="button"
             class="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
             (click)="updates.dismissUpdate()"
           >
-            Ahora no
+            {{ i18n.t('update.later') }}
           </button>
         </div>
       </div>
@@ -36,5 +37,6 @@ import { AppUpdateService } from '../../core/app-update.service';
   `,
 })
 export class UpdateBannerComponent {
+  protected readonly i18n = inject(I18nService);
   protected readonly updates = inject(AppUpdateService);
 }

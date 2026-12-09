@@ -1,11 +1,12 @@
-import { Component, HostListener, input, output, signal } from '@angular/core';
+import { Component, HostListener, inject, input, output, signal } from '@angular/core';
 import type { CardInstance, Element } from '@shared/models/card.model';
-import { ELEMENT_LABELS } from '@shared/models/card.model';
 import type { PlayerId } from '@shared/models/game-state.model';
+import { cardName } from '../../core/i18n/card-i18n';
+import { I18nService } from '../../core/i18n/i18n.service';
 
-const DEBUG_ELEMENTS: ReadonlyArray<{ value: Element; label: string }> = (
+const DEBUG_ELEMENTS: ReadonlyArray<{ value: Element }> = (
   ['agua', 'fuego', 'luz', 'oscuridad', 'hielo', 'viento', 'tierra', 'gravedad', 'rayo'] as const
-).map((value) => ({ value, label: ELEMENT_LABELS[value] }));
+).map((value) => ({ value }));
 
 export interface DebugPlayer {
   id: PlayerId;
@@ -30,16 +31,16 @@ export interface DebugPlayer {
           <div class="flex items-start justify-between gap-3">
             <div>
               <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-fuchsia-300">
-                Superadmin
+                {{ i18n.t('debug.eyebrow') }}
               </p>
-              <h2 class="text-lg font-black text-white">Herramientas de prueba</h2>
+              <h2 class="text-lg font-black text-white">{{ i18n.t('debug.title') }}</h2>
             </div>
             <button
               type="button"
               class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/10"
               (click)="close.emit()"
             >
-              Cerrar
+              {{ i18n.t('common.close') }}
             </button>
           </div>
 
@@ -48,15 +49,15 @@ export interface DebugPlayer {
             class="mt-4 w-full rounded-xl border border-rose-300/25 bg-rose-400/10 px-3 py-2.5 text-xs font-bold text-rose-200 transition hover:bg-rose-400/20"
             (click)="setLife.emit()"
           >
-            Poner a ambos a 4 de vida
+            {{ i18n.t('debug.setLife') }}
           </button>
 
           <div class="mt-3 rounded-2xl border border-fuchsia-300/20 bg-fuchsia-400/[0.06] p-3">
             <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-fuchsia-300">
-              Cambio por elemento
+              {{ i18n.t('debug.swapByElement') }}
             </p>
             <p class="mt-1 text-[9px] leading-snug text-slate-500">
-              Elegí qué carta entra al pulsar “Cambiar” en una carta de la mesa.
+              {{ i18n.t('debug.swapHelp') }}
             </p>
             <div class="mt-2 grid grid-cols-3 gap-1.5">
               @for (element of elements; track element.value) {
@@ -69,14 +70,13 @@ export interface DebugPlayer {
                   "
                   (click)="selectedElement.set(element.value)"
                 >
-                  {{ element.label }}
+                  {{ elementLabelOf(element.value) }}
                 </button>
               }
             </div>
 
             <p class="mt-2 text-[9px] leading-snug text-slate-500">
-              O prepara una fusión: pone dos cartas de {{ selectedLabel() }} en la mesa sin gastar el
-              turno.
+              {{ i18n.t('debug.twoOfElement', { element: selectedLabel() }) }}
             </p>
             <div class="mt-1.5 grid grid-cols-2 gap-1.5">
               @for (player of players(); track player.id) {
@@ -85,7 +85,7 @@ export interface DebugPlayer {
                   class="rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-2 py-1.5 text-[9px] font-bold text-cyan-200 transition hover:bg-cyan-400/20"
                   (click)="twoOfElement.emit({ playerId: player.id, element: selectedElement() })"
                 >
-                  Poner 2 en {{ player.name }}
+                  {{ i18n.t('debug.putTwo', { name: player.name }) }}
                 </button>
               }
             </div>
@@ -96,7 +96,7 @@ export interface DebugPlayer {
               <section class="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
                 <div class="flex items-center justify-between">
                   <div class="text-xs font-bold text-white">{{ player.name }}</div>
-                  <div class="text-[10px] font-bold text-rose-300">{{ player.hp }} VID</div>
+                  <div class="text-[10px] font-bold text-rose-300">{{ i18n.t('debug.hp', { hp: player.hp }) }}</div>
                 </div>
                 <div class="mt-2 space-y-1.5">
                   @for (card of player.field; track card.instanceId) {
@@ -104,10 +104,10 @@ export interface DebugPlayer {
                       <div class="flex items-center justify-between gap-2">
                         <div class="min-w-0">
                           <div class="truncate text-[11px] font-bold text-slate-100">
-                            {{ card.definition.name }}
+                            {{ nameOf(card) }}
                           </div>
                           <div class="text-[9px] uppercase tracking-wider text-slate-500">
-                            {{ elementLabel(card) }} · {{ card.currentHp }}/{{ card.maxHp }} VID
+                            {{ i18n.t('debug.cardLine', { element: elementLabel(card), hp: card.currentHp, max: card.maxHp }) }}
                           </div>
                         </div>
                         <div class="flex shrink-0 flex-wrap justify-end gap-1">
@@ -123,27 +123,27 @@ export interface DebugPlayer {
                               })
                             "
                           >
-                            Cambiar
+                            {{ i18n.t('debug.change') }}
                           </button>
                           <button
                             type="button"
                             class="rounded-lg border border-rose-300/25 bg-rose-400/10 px-2 py-1 text-[9px] font-bold text-rose-200 hover:bg-rose-400/20"
                             (click)="killCard.emit({ playerId: player.id, instanceId: card.instanceId })"
                           >
-                            Eliminar
+                            {{ i18n.t('debug.remove') }}
                           </button>
                           <button
                             type="button"
                             class="rounded-lg border border-fuchsia-300/25 bg-fuchsia-400/10 px-2 py-1 text-[9px] font-bold text-fuchsia-200 hover:bg-fuchsia-400/20"
                             (click)="forceSpecial.emit({ playerId: player.id, instanceId: card.instanceId })"
                           >
-                            Arcoíris
+                            {{ i18n.t('debug.rainbow') }}
                           </button>
                         </div>
                       </div>
                     </div>
                   } @empty {
-                    <p class="text-[10px] text-slate-500">Sin cartas en la mesa.</p>
+                    <p class="text-[10px] text-slate-500">{{ i18n.t('debug.noCards') }}</p>
                   }
                 </div>
               </section>
@@ -152,7 +152,7 @@ export interface DebugPlayer {
 
           <div class="mt-4">
             <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">
-              Hacer perder
+              {{ i18n.t('debug.lose') }}
             </p>
             <div class="mt-2 grid grid-cols-2 gap-2">
               @for (player of players(); track player.id) {
@@ -161,14 +161,14 @@ export interface DebugPlayer {
                   class="rounded-xl border border-amber-300/25 bg-amber-400/10 px-3 py-2 text-[10px] font-bold text-amber-200 transition hover:bg-amber-400/20"
                   (click)="lose.emit(player.id)"
                 >
-                  {{ player.name }} pierde
+                  {{ i18n.t('debug.playerLoses', { name: player.name }) }}
                 </button>
               }
             </div>
           </div>
 
           <p class="mt-3 text-center text-[9px] text-slate-600">
-            Solo para pruebas. Los cambios se aplican a la partida real.
+            {{ i18n.t('debug.footer') }}
           </p>
         </div>
       </div>
@@ -176,6 +176,7 @@ export interface DebugPlayer {
   `,
 })
 export class DebugMenuComponent {
+  protected readonly i18n = inject(I18nService);
   readonly open = input(false);
   readonly players = input<DebugPlayer[]>([]);
   readonly activePlayer = input<PlayerId | null>(null);
@@ -201,10 +202,18 @@ export class DebugMenuComponent {
   }
 
   protected elementLabel(card: CardInstance): string {
-    return ELEMENT_LABELS[card.definition.element];
+    return this.elementLabelOf(card.definition.element);
+  }
+
+  protected elementLabelOf(element: Element): string {
+    return this.i18n.td(`element.${element}`);
+  }
+
+  protected nameOf(card: CardInstance): string {
+    return cardName(this.i18n, card.definition);
   }
 
   protected selectedLabel(): string {
-    return ELEMENT_LABELS[this.selectedElement()];
+    return this.elementLabelOf(this.selectedElement());
   }
 }

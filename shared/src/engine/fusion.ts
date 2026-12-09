@@ -1,18 +1,9 @@
-import {
-  createFusedCard,
-  isFusionBase,
-  type FusionElement,
-} from '../data/card-factory';
+import { createFusedCard, isFusionBase, type FusionElement } from '../data/card-factory';
 import type { CardInstance } from '../models/card.model';
-import type {
-  ActionResult,
-  GameEvent,
-  GameState,
-  PlayerId,
-} from '../models/game-state.model';
+import type { ActionResult, GameEvent, GameState, PlayerId } from '../models/game-state.model';
 import { drawOne, resetCardForField } from './deck-manager';
 import { endTurn } from './game-engine';
-import { appendLog, assert, cloneState } from './state-utils';
+import { assert, cloneState } from './state-utils';
 
 function slotOf(instanceId: string): number {
   const slot = Number(instanceId.split('-')[1]);
@@ -93,17 +84,6 @@ export function fuseCards(
     type: 'replace',
     playerId,
     instanceId: drawn.instanceId,
-    cardName: drawn.definition.name,
-  });
-
-  appendLog(
-    state,
-    'ability',
-    `${first.definition.name} y ${second.definition.name} se fusionan en ${fused.definition.name}.`,
-    { playerId, cardName: fused.definition.name },
-  );
-  appendLog(state, 'system', `Entra ${drawn.definition.name} para completar la mesa.`, {
-    playerId,
     cardName: drawn.definition.name,
   });
 

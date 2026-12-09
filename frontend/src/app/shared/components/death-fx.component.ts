@@ -7,6 +7,8 @@ import {
   signal,
 } from '@angular/core';
 import type { DeathFx, DeathFxCard } from '../../core/animation';
+import { cardName } from '../../core/i18n/card-i18n';
+import { I18nService } from '../../core/i18n/i18n.service';
 import {
   deathDuration,
   deathHitDelay,
@@ -123,9 +125,9 @@ function lightningPath(
                     [size]="16"
                     [style.color]="ghost.color"
                   />
-                  <span>{{ ghost.card.definition.name }}</span>
+                  <span>{{ nameOf(ghost.card) }}</span>
                 </div>
-                <div class="death-ghost__hp">VID 0/{{ ghost.card.maxHp }}</div>
+                <div class="death-ghost__hp">{{ i18n.t('common.hp') }} 0/{{ ghost.card.maxHp }}</div>
               </div>
             </div>
 
@@ -141,9 +143,9 @@ function lightningPath(
                     [size]="16"
                     [style.color]="ghost.color"
                   />
-                  <span>{{ ghost.card.definition.name }}</span>
+                  <span>{{ nameOf(ghost.card) }}</span>
                 </div>
-                <div class="death-ghost__hp">VID 0/{{ ghost.card.maxHp }}</div>
+                <div class="death-ghost__hp">{{ i18n.t('common.hp') }} 0/{{ ghost.card.maxHp }}</div>
               </div>
             </div>
 
@@ -168,7 +170,7 @@ function lightningPath(
 
             <div class="death-ghost__label">
               <span class="death-ghost__title">
-                {{ ghost.mode === 'penalty' ? '¡Destruida!' : '¡Eliminada!' }}
+                {{ ghost.mode === 'penalty' ? i18n.t('death.destroyed') : i18n.t('death.eliminated') }}
               </span>
               @if (ghost.amount > 0) {
                 <span class="death-ghost__amount">-{{ ghost.amount }}</span>
@@ -221,10 +223,15 @@ function lightningPath(
   `,
 })
 export class DeathFxComponent {
+  protected readonly i18n = inject(I18nService);
   readonly death = input<DeathFx | null>(null);
   readonly geometry = signal<DeathGeometry | null>(null);
 
   protected readonly shards = SHARDS;
+
+  protected nameOf(card: DeathGhost['card']): string {
+    return cardName(this.i18n, card.definition);
+  }
 
   private readonly destroyRef = inject(DestroyRef);
   private timer: ReturnType<typeof setTimeout> | null = null;

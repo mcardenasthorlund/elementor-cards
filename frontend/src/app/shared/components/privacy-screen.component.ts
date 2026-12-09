@@ -1,4 +1,5 @@
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-privacy-screen',
@@ -12,24 +13,24 @@ import { Component, input, output } from '@angular/core';
           <circle cx="12" cy="15" r="1.2" fill="currentColor" />
         </svg>
       </div>
-      <p class="text-[11px] font-bold uppercase tracking-[0.35em] text-slate-500">Pantalla privada</p>
+      <p class="text-[11px] font-bold uppercase tracking-[0.35em] text-slate-500">{{ i18n.t('privacy.title') }}</p>
       <h1 class="mt-3 text-3xl font-black text-white">{{ playerName() }}</h1>
       <p class="mt-3 max-w-xs text-sm leading-relaxed text-slate-400">
-        Pasa el dispositivo a <span class="font-semibold text-slate-200">{{ playerName() }}</span> y pulsa el botón
-        cuando esté listo. La mano del rival permanece oculta.
+        {{ i18n.t('privacy.message', { name: playerName() }) }}
       </p>
       <button
         type="button"
         class="mt-10 w-full max-w-xs rounded-2xl bg-white px-6 py-4 text-base font-black text-slate-950 transition hover:bg-slate-200 active:scale-[0.98]"
         (click)="continue.emit()"
       >
-        Soy {{ playerName() }}, continuar
+        {{ i18n.t('privacy.continue', { name: playerName() }) }}
       </button>
-      <p class="mt-6 text-[11px] text-slate-600">Element Fights · modo local</p>
+      <p class="mt-6 text-[11px] text-slate-600">{{ i18n.t('privacy.footer') }}</p>
     </div>
   `,
 })
 export class PrivacyScreenComponent {
+  protected readonly i18n = inject(I18nService);
   readonly playerName = input.required<string>();
   readonly continue = output<void>();
 }

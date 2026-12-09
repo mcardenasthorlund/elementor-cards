@@ -1,4 +1,5 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-confirm-dialog',
@@ -9,14 +10,14 @@ import { Component, input, output } from '@angular/core';
         class="fixed inset-0 z-[118] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         role="dialog"
         aria-modal="true"
-        [attr.aria-label]="title()"
+        [attr.aria-label]="titleText()"
         (click)="cancel.emit()"
       >
         <div
           class="glass fade-in w-full max-w-sm rounded-3xl p-5"
           (click)="$event.stopPropagation()"
         >
-          <h2 class="text-lg font-black text-white">{{ title() }}</h2>
+          <h2 class="text-lg font-black text-white">{{ titleText() }}</h2>
           <p class="mt-2 text-sm leading-relaxed text-slate-400">{{ message() }}</p>
           <div class="mt-4 grid grid-cols-2 gap-2">
             <button
@@ -25,7 +26,7 @@ import { Component, input, output } from '@angular/core';
               data-action="cancel"
               (click)="cancel.emit()"
             >
-              {{ cancelLabel() }}
+              {{ cancelText() }}
             </button>
             <button
               type="button"
@@ -33,7 +34,7 @@ import { Component, input, output } from '@angular/core';
               data-action="confirm"
               (click)="confirm.emit()"
             >
-              {{ confirmLabel() }}
+              {{ confirmText() }}
             </button>
           </div>
         </div>
@@ -42,11 +43,16 @@ import { Component, input, output } from '@angular/core';
   `,
 })
 export class ConfirmDialogComponent {
+  protected readonly i18n = inject(I18nService);
   readonly open = input(false);
-  readonly title = input('¿Continuar?');
+  readonly title = input('');
   readonly message = input('');
-  readonly confirmLabel = input('Confirmar');
-  readonly cancelLabel = input('Cancelar');
+  readonly confirmLabel = input('');
+  readonly cancelLabel = input('');
   readonly confirm = output<void>();
   readonly cancel = output<void>();
+
+  readonly titleText = computed(() => this.title() || this.i18n.t('confirm.title'));
+  readonly confirmText = computed(() => this.confirmLabel() || this.i18n.t('confirm.confirm'));
+  readonly cancelText = computed(() => this.cancelLabel() || this.i18n.t('confirm.cancel'));
 }
