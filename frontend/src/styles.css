@@ -101,7 +101,7 @@ button {
 
 .game-board--royale {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1.2fr) auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1.35fr) auto minmax(0, 1.15fr);
   grid-template-areas:
     'rivals rivals'
     'battle battle'
@@ -152,6 +152,42 @@ button {
   .game-board--royale .battle-bar > :last-child {
     flex-wrap: wrap;
     white-space: normal;
+  }
+}
+
+/* Royale en móvil vertical: tiempo y dado comparten fila, acciones debajo. */
+@media (max-width: 1023px) and (orientation: portrait) {
+  .game-board--royale .battle-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'timer center'
+      'actions actions';
+    align-items: center;
+    gap: 3px 10px;
+  }
+
+  .game-board--royale .battle-bar__timer {
+    grid-area: timer;
+    width: auto;
+    justify-self: start;
+  }
+
+  .game-board--royale .battle-bar__center {
+    grid-area: center;
+    width: auto;
+    justify-self: center;
+  }
+
+  .game-board--royale .battle-bar__actions {
+    grid-area: actions;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .game-board--royale .turn-timer {
+    transform: scale(0.74);
+    transform-origin: center;
   }
 }
 
@@ -1406,6 +1442,18 @@ button {
   flex: 0 0 auto;
 }
 
+/* Móvil vertical de baja resolución: los pictogramas de ATQ/CA/Val no se
+   leen en cartas estrechas; se dejan solo los números. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .game-board .stat-circle__icon {
+    display: none;
+  }
+
+  .game-board .stat-circle {
+    gap: 0;
+  }
+}
+
 .stat-circle--atk {
   border-color: rgba(251, 113, 133, 0.55);
   background: rgba(251, 113, 133, 0.14);
@@ -1812,6 +1860,22 @@ button {
   animation: dice-value-pending 620ms ease-in-out infinite;
 }
 
+/* ---------- Dado compacto del Royale móvil ---------- */
+
+.dice-roller--compact {
+  gap: 0;
+  padding: 1px 4px;
+  border-radius: 10px;
+}
+
+.dice-roller--compact .dice-stage {
+  --die-size: 40px;
+}
+
+.dice-roller--compact .dice-roller__readout {
+  display: none;
+}
+
 /* ---------- Fondo de tablero ---------- */
 
 .battlefield {
@@ -1825,13 +1889,74 @@ button {
   min-height: 0;
 }
 
+.field-abilities {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.field-abilities--side {
+  flex-direction: row;
+  gap: 6px;
+}
+
+.field-abilities--side .field-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.ability-row {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.ability-row--side {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  width: 46px;
+  margin-top: 0;
+  padding-top: 2px;
+  overflow-y: auto;
+}
+
+.ability-action {
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.1);
+  padding: 4px 10px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #a7f3d0;
+  transition: background-color 160ms ease;
+}
+
+.ability-action:hover {
+  background: rgba(52, 211, 153, 0.2);
+}
+
+.ability-action--side {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
 /* ---------- Royale: abanico triangular ---------- */
 
 .player-panel--triangle {
-  padding: 5px 6px;
+  padding: 4px 5px;
 }
 
-.player-panel--triangle .player-panel__meta,
 .player-panel--triangle .player-panel__badge {
   display: none;
 }
@@ -1861,14 +1986,9 @@ button {
 }
 
 .triangle-card__inner {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) rotate(60deg);
-}
-
-.field-row--right .triangle-card__inner {
-  transform: translate(-50%, -50%) rotate(-60deg);
+  position: static;
+  width: 100%;
+  height: 100%;
 }
 
 .triangle-card__inner app-elemental-card {

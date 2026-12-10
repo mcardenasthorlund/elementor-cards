@@ -62,7 +62,10 @@ const FACES: DieFace[] = [1, 2, 3, 4, 5, 6].map((value) => ({
   standalone: true,
   template: `
     @if (value() !== null) {
-      <div class="dice-roller flex items-center gap-5 rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-2">
+      <div
+        class="dice-roller flex items-center gap-5 rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-2"
+        [class.dice-roller--compact]="compact()"
+      >
         <div
           class="dice-stage"
           role="img"
@@ -111,6 +114,7 @@ export class DiceRollerComponent {
   readonly value = input<number | null>(null);
   readonly purpose = input<DicePurpose>('attack');
   readonly seq = input(0);
+  readonly compact = input(false);
 
   protected readonly faces = FACES;
   protected readonly cells = [1, 2, 3, 4, 5, 6, 7, 8, 9];

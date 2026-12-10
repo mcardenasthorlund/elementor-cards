@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import type { GamePhase, PlayerId } from '@shared/models/game-state.model';
-import { computeCardSize, CARD_CHROME_HEIGHT } from '../../core/card-fit';
+import { computeCardSize, CARD_CHROME_HEIGHT, MAX_CARD_WIDTH } from '../../core/card-fit';
 import type { HpFx } from '../../core/animation';
 import { abilityName, cardName } from '../../core/i18n/card-i18n';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -67,11 +67,6 @@ interface TriangleCardLayout {
           </div>
           <div class="min-w-0">
             <h2 class="truncate text-sm font-black text-white">{{ player().name }}</h2>
-            <div class="player-panel__meta flex flex-wrap items-center gap-1 text-[9px] font-semibold text-slate-400">
-              <span>{{ i18n.t('player.deck', { count: deckCount() }) }}</span>
-              <span class="text-slate-600">·</span>
-              <span>{{ i18n.t('player.field', { count: player().field.length }) }}</span>
-            </div>
           </div>
         </div>
         <div class="player-panel__status flex items-center gap-2">
@@ -102,12 +97,13 @@ interface TriangleCardLayout {
         ></div>
       </div>
 
-      <div
-        #fieldRow
-        class="field-row mt-2 flex min-h-0 flex-1 flex-nowrap items-center justify-center gap-2"
-        [class.field-row--triangle]="layout() === 'triangle'"
-        [class.field-row--right]="layout() === 'triangle' && triangleSide() === 'right'"
-      >
+      <div class="field-abilities" [class.field-abilities--side]="abilityLayout() === 'side'">
+        <div
+          #fieldRow
+          class="field-row mt-2 flex min-h-0 flex-1 flex-nowrap items-center justify-center gap-2"
+          [class.field-row--triangle]="layout() === 'triangle'"
+          [class.field-row--right]="layout() === 'triangle' && triangleSide() === 'right'"
+        >
         @for (card of player().field; track card.instanceId; let index = $index) {
           <div
             [class]="layout() === 'triangle' ? 'triangle-card' : 'flip-in'"
@@ -152,21 +148,29 @@ interface TriangleCardLayout {
             {{ i18n.t('player.noCards') }}
           </div>
         }
-      </div>
-
-      @if (showAbilities() && phase() === 'PLAY' && !pending() && activeCards().length > 0) {
-        <div class="mt-1.5 flex shrink-0 flex-wrap justify-center gap-1.5">
-          @for (card of activeCards(); track card.instanceId) {
-            <button
-              type="button"
-              class="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold text-emerald-200 transition hover:bg-emerald-400/20"
-              (click)="useAbility.emit(card)"
-            >
-              {{ abilityNameOf(card) }} · {{ nameOf(card) }}
-            </button>
-          }
         </div>
-      }
+
+        @if (showAbilities() && phase() === 'PLAY' && !pending() && activeCards().length > 0) {
+          <div class="ability-row" [class.ability-row--side]="abilityLayout() === 'side'">
+            @for (card of activeCards(); track card.instanceId) {
+              <button
+                type="button"
+                class="ability-action"
+                [class.ability-action--side]="abilityLayout() === 'side'"
+                [attr.title]="abilityNameOf(card) + ' · ' + nameOf(card)"
+                [attr.aria-label]="abilityNameOf(card) + ' · ' + nameOf(card)"
+                (click)="useAbility.emit(card)"
+              >
+                @if (abilityLayout() === 'side') {
+                  <span class="text-base leading-none" aria-hidden="true">⚡</span>
+                } @else {
+                  {{ abilityNameOf(card) }} · {{ nameOf(card) }}
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
     </section>
   `,
 })
@@ -194,6 +198,8 @@ export class PlayerPanelComponent {
   /** `row` para los paneles normales; `triangle` para los rivales del Royale. */
   readonly layout = input<'row' | 'triangle'>('row');
   readonly triangleSide = input<'left' | 'right'>('left');
+  /** `row` deja las habilidades debajo; `side` las lleva a una barra lateral compacta. */
+  readonly abilityLayout = input<'row' | 'side'>('row');
   readonly triangleLayouts = signal<TriangleCardLayout[]>([]);
 
   readonly fieldCardClick = output<CardInstance>();
@@ -204,9 +210,6 @@ export class PlayerPanelComponent {
   readonly maxHp = computed(() => this.player().maxHp ?? 10);
   readonly hpPercent = computed(() =>
     Math.max(0, Math.min(100, (this.player().hp / this.maxHp()) * 100)),
-  );
-  readonly deckCount = computed(
-    () => this.player().deckCount ?? this.player().deck?.length ?? 0,
   );
   readonly hpColor = computed(() => {
     const pct = this.hpPercent();
@@ -293,8 +296,10 @@ export class PlayerPanelComponent {
   }
 
   /**
-   * Coloca las cartas en abanico diagonal para el triángulo del Royale.
-   * Cada carta se gira 60°; el hueco reservado usa la caja girada.
+   * Coloca las cartas en escalera diagonal, sin rotarlas ni solaparlas.
+   * Cada carta sube un poco respecto a la anterior para dibujar el lado
+   * del triángulo manteniendo la orientación vertical. El grupo se centra
+   * verticalmente en el área de cartas.
    */
   private fitTriangleCards(element: HTMLElement): void {
     const count = this.player().field.length;
@@ -303,32 +308,33 @@ export class PlayerPanelComponent {
     const rect = element.getBoundingClientRect();
     const width = Math.max(0, rect.width);
     const height = Math.max(0, rect.height);
-    const angle = (60 * Math.PI) / 180;
-    const cos = Math.abs(Math.cos(angle));
-    const sin = Math.abs(Math.sin(angle));
-    const overlap = count > 1 ? 0.42 : 0;
-    const totalFactor = 1 + (count - 1) * (1 - overlap);
-
-    let cardWidth = Math.min(
-      (width - CARD_CHROME_HEIGHT * sin) / (cos + sin),
-      (height / totalFactor - CARD_CHROME_HEIGHT * cos) / (sin + cos),
-      96,
-    );
-    cardWidth = Math.max(30, Math.floor(cardWidth));
+    const gap = 6;
+    // Las cartas crecen con el espacio disponible; el ancho total siempre
+    // queda dentro del panel y la separación fija evita solapes.
+    const maxWidthByRow = (width - gap * (count - 1)) / count;
+    const maxWidthByHeight = height - CARD_CHROME_HEIGHT;
+    let cardWidth = Math.min(maxWidthByRow, maxWidthByHeight, MAX_CARD_WIDTH);
+    cardWidth = Math.max(26, Math.floor(cardWidth));
 
     const cardHeight = cardWidth + CARD_CHROME_HEIGHT;
-    const bboxWidth = cardWidth * cos + cardHeight * sin;
-    const bboxHeight = cardWidth * sin + cardHeight * cos;
-    const stepX = count > 1 ? Math.max(0, (width - bboxWidth) / (count - 1)) : 0;
-    const stepY = count > 1 ? Math.max(0, bboxHeight * (1 - overlap)) : 0;
+    const stepX = cardWidth + gap;
+    const maxStagger = Math.min(26, Math.round(cardWidth * 0.16));
+    const stagger = count > 1
+      ? Math.max(0, Math.min(maxStagger, (height - cardHeight) / (count - 1)))
+      : 0;
+    // El grupo completo se centra en vertical: mismos márgenes arriba y abajo.
+    const groupHeight = cardHeight + (count - 1) * stagger;
+    const baseTop = Math.max(0, (height - groupHeight) / 2);
     const right = this.triangleSide() === 'right';
 
     this.triangleLayouts.set(
       Array.from({ length: count }, (_, index) => ({
-        left: right ? Math.max(0, width - bboxWidth) - index * stepX : index * stepX,
-        top: Math.max(0, height - bboxHeight) - index * stepY,
-        slotW: bboxWidth,
-        slotH: bboxHeight,
+        left: right
+          ? Math.max(0, width - cardWidth) - index * stepX
+          : index * stepX,
+        top: baseTop + (count - 1 - index) * stagger,
+        slotW: cardWidth,
+        slotH: cardHeight,
         cardW: cardWidth,
         cardH: cardHeight,
       })),

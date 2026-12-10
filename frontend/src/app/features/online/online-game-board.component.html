@@ -185,7 +185,7 @@
 
             <section class="battle-panel glass min-w-0 rounded-2xl px-2 py-2 sm:px-3 sm:py-3">
               <div class="battle-bar min-w-0">
-                <div class="flex min-w-0 justify-start">
+                <div class="battle-bar__timer flex min-w-0 justify-start">
                   <app-turn-timer
                     [deadline]="turnDeadline()"
                     [durationMs]="turnDurationMs()"
@@ -194,12 +194,13 @@
                   />
                 </div>
 
-                <div class="flex min-w-0 max-w-full justify-center">
+                <div class="battle-bar__center flex min-w-0 max-w-full justify-center">
                   @if ((dice()?.value ?? null) !== null) {
                     <app-dice-roller
                       [value]="dice()?.value ?? null"
                       [purpose]="dice()?.purpose ?? 'attack'"
                       [seq]="dice()?.seq ?? 0"
+                      [compact]="isRoyale() && !isLandscape()"
                     />
                   } @else {
                     <span class="max-w-full truncate text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
@@ -208,7 +209,7 @@
                   }
                 </div>
 
-                <div class="flex min-w-0 items-center justify-end gap-1 whitespace-nowrap">
+                <div class="battle-bar__actions flex min-w-0 items-center justify-end gap-1 whitespace-nowrap">
                   @if (!animating()) {
                     @if (prompt(); as p) {
                       @if (promptForMe()) {
@@ -281,6 +282,7 @@
 
             <app-player-panel
               [player]="m"
+              [abilityLayout]="isRoyale() && !isLandscape() ? 'side' : 'row'"
               [isCurrent]="v.activePlayer === m.id"
               [hasInitiative]="v.initiativeWinner === m.id"
               [selectedAttackerId]="selectedId()"
