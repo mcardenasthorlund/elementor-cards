@@ -44,6 +44,8 @@ export interface ElementalServerOptions {
   ttlMs?: number;
   /** Activas por defecto; se apagan con DEBUG_TOOLS=false. */
   debugTools?: boolean;
+  /** Sobrescribe la duración de la cinemática de inicio (tests). */
+  battleIntroMs?: number;
 }
 
 export interface ElementalServer {
@@ -236,7 +238,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
 
   const debugTools = options.debugTools ?? process.env['DEBUG_TOOLS'] !== 'false';
   const rooms = new RoomManager({ ttlMs: options.ttlMs, debugTools });
-  const controller = new MatchController(rooms);
+  const controller = new MatchController(rooms, options.battleIntroMs);
 
   const broadcastRoom = (room: Room): void => {
     io.to(room.code).emit('room:update', rooms.toRoomView(room));

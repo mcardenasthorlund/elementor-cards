@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
-import { cardName } from '../../core/i18n/card-i18n';
+import { cardName, abilityName, abilityText } from '../../core/i18n/card-i18n';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { cardArtFor } from '../../core/card-art';
 import type { FusionFxData } from '../../core/fusion-fx';
@@ -50,8 +50,19 @@ import { fusionPalette } from '../../core/fusion-palette';
           </span>
         </div>
 
+        @if (fusionPassive()) {
+          <div class="fusion-ability">
+            <p class="fusion-ability__label">{{ i18n.t('fusion.special') }}</p>
+            <p class="fusion-ability__name">{{ passiveName() }}</p>
+            <p class="fusion-ability__text">{{ passiveText() }}</p>
+          </div>
+        }
+
         <span class="fusion-fx__sr">
           {{ i18n.t('fusion.aria', { name: nameOf(fx.fused) }) }}
+          @if (fusionPassive()) {
+            {{ passiveName() }}: {{ passiveText() }}
+          }
         </span>
       </div>
     }
@@ -63,6 +74,18 @@ export class FusionFxComponent {
 
   protected readonly palette = computed(() =>
     fusionPalette(this.data()?.fused.definition.element ?? 'fuego'),
+  );
+
+  protected readonly fusionPassive = computed(
+    () => this.data()?.fused.definition.fusionPassive ?? null,
+  );
+
+  protected readonly passiveName = computed(() =>
+    abilityName(this.i18n, this.fusionPassive()),
+  );
+
+  protected readonly passiveText = computed(() =>
+    abilityText(this.i18n, this.fusionPassive()),
   );
 
   protected art(card: CardInstance): string {

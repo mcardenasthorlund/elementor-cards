@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { declareAttack, rollAttack } from '../../shared/src/index';
+import {
+  BATTLE_INTRO_MS,
+  declareAttack,
+  PLAYER_DEFEAT_LOCK_MS,
+  rollAttack,
+} from '../../shared/src/index';
 import { MatchController } from '../src/match-controller';
 import { RoomManager } from '../src/room-manager';
 
@@ -35,6 +40,30 @@ describe('MatchController', () => {
     expect(room.state.phase).toBe('PLAY');
     expect(room.state.activePlayer).toBeTruthy();
     expect(room.version).toBeGreaterThan(1);
+
+    // La intro de batalla bloquea acciones y retrasa el reloj del turno.
+    const lockRemaining = room.actionLockUntil - Date.now();
+    expect(lockRemaining).toBeGreaterThan(0);
+    expect(lockRemaining).toBeLessThanOrEqual(BATTLE_INTRO_MS);
+  });
+
+  it('bloquea la mesa al eliminar a un jugador', () => {
+    const { room, controller } = startedRoom();
+    if (!room.state) throw new Error('Sin estado');
+    room.state.phase = 'PLAY';
+    room.state.activePlayer = 'P1';
+    room.state.turnNumber = 1;
+
+    const result = controller.handle(room, 'P1', {
+      type: 'debug',
+      operation: 'lose',
+      playerId: 'P2',
+    });
+
+    expect(result.events.some((event) => event.type === 'elimination')).toBe(true);
+    const remaining = room.actionLockUntil - Date.now();
+    expect(remaining).toBeGreaterThan(0);
+    expect(remaining).toBeLessThanOrEqual(PLAYER_DEFEAT_LOCK_MS);
   });
 
   it('inicia la revancha cuando votan los dos jugadores', () => {

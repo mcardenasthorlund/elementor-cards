@@ -21,6 +21,7 @@ import type {
 import type { BattleFx } from '@shared/engine/battle-fx';
 import type { GameView } from '@shared/online/view';
 import { TURN_MS } from '@shared/index';
+import { PLAYER_DEFEAT_MS, PLAYER_VICTORY_MS } from '@shared/index';
 import { diceSettleMs } from '../shared/components/dice-timing';
 import { I18nService } from './i18n/i18n.service';
 import type { DiceState } from './local-game.service';
@@ -44,6 +45,7 @@ import {
   type DeathFx,
   type HpFx,
 } from './animation';
+import { resultFxFromEvents, type PlayerResultFx } from './result-fx';
 
 type OnlineSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 type ConnectionState = 'offline' | 'connecting' | 'online' | 'reconnecting';
@@ -88,6 +90,7 @@ export class OnlineGameService {
   readonly turnDeadline = signal<number | null>(null);
   readonly turnDurationMs = signal<number>(TURN_MS);
   readonly animating = signal(false);
+  readonly resultFx = signal<PlayerResultFx | null>(null);
   readonly rivalIntent = signal<IntentUpdate | null>(null);
   readonly intents = signal<Partial<Record<PlayerId, PlayerIntent>>>({});
   readonly error = signal<string | null>(null);
@@ -123,6 +126,9 @@ export class OnlineGameService {
   private postTimer: ReturnType<typeof setTimeout> | null = null;
   private spawnTimer: ReturnType<typeof setTimeout> | null = null;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
+  private resultTimer: ReturnType<typeof setTimeout> | null = null;
+  private resultQueue: PlayerResultFx[] = [];
+  private resultSeq = 0;
   private stickerTimer: ReturnType<typeof setTimeout> | null = null;
   private stickerCooldownTimer: ReturnType<typeof setTimeout> | null = null;
   private stickerQueue: StickerReceived[] = [];
@@ -521,6 +527,7 @@ export class OnlineGameService {
 
   private applyUpdate(update: GameUpdate): void {
     this.events.set(update.events);
+    this.enqueueResultFx(update.events, update.view.players);
 
     const previous = this.view();
     const previousField = previous
@@ -595,6 +602,31 @@ export class OnlineGameService {
     this.applyViewWithPostFx(update, death, hpFx, spawn, hidden);
   }
 
+  private enqueueResultFx(
+    events: readonly GameEvent[],
+    players: Partial<Record<PlayerId, { name: string }>>,
+  ): void {
+    const items = resultFxFromEvents(events, players, this.resultSeq);
+    if (items.length === 0) return;
+    this.resultSeq = items[items.length - 1]!.id;
+    this.resultQueue.push(...items);
+    this.playNextResultFx();
+  }
+
+  private playNextResultFx(): void {
+    if (this.resultFx() || this.resultQueue.length === 0) return;
+    const next = this.resultQueue.shift()!;
+    this.resultFx.set(next);
+
+    const duration = next.kind === 'defeat' ? PLAYER_DEFEAT_MS : PLAYER_VICTORY_MS;
+    if (this.resultTimer) clearTimeout(this.resultTimer);
+    this.resultTimer = setTimeout(() => {
+      this.resultTimer = null;
+      this.resultFx.set(null);
+      this.playNextResultFx();
+    }, duration);
+  }
+
   private finishBattleAnimation(): void {
     this.fxTimer = null;
     this.fx.set(null);
@@ -652,8 +684,7 @@ export class OnlineGameService {
     hpFx: HpFx[],
     spawn: ReadonlySet<string>,
     hidden: ReadonlySet<string>,
-  ): void {
-    if (death) {
+  ): void {    if (death) {
       // La vista no se aplica hasta que el rayo golpea la barra de vida.
       this.startDeathPhase(death, hpFx, spawn, update);
       return;
@@ -791,6 +822,7 @@ export class OnlineGameService {
     if (this.spawnTimer) clearTimeout(this.spawnTimer);
     if (this.stickerTimer) clearTimeout(this.stickerTimer);
     if (this.stickerCooldownTimer) clearTimeout(this.stickerCooldownTimer);
+    if (this.resultTimer) clearTimeout(this.resultTimer);
     this.fxTimer = null;
     this.diceTimer = null;
     this.fusionTimer = null;
@@ -801,10 +833,14 @@ export class OnlineGameService {
     this.spawnTimer = null;
     this.stickerTimer = null;
     this.stickerCooldownTimer = null;
+    this.resultTimer = null;
     this.room.set(null);
     this.view.set(null);
     this.prompt.set(null);
     this.events.set([]);
+    this.resultFx.set(null);
+    this.resultQueue = [];
+    this.resultSeq = 0;
     this.dice.set(null);
     this.fx.set(null);
     this.fusionFx.set(null);
@@ -848,6 +884,7 @@ export class OnlineGameService {
     if (this.spawnTimer) clearTimeout(this.spawnTimer);
     if (this.stickerTimer) clearTimeout(this.stickerTimer);
     if (this.stickerCooldownTimer) clearTimeout(this.stickerCooldownTimer);
+    if (this.resultTimer) clearTimeout(this.resultTimer);
     this.fxTimer = null;
     this.diceTimer = null;
     this.fusionTimer = null;
@@ -857,10 +894,14 @@ export class OnlineGameService {
     this.spawnTimer = null;
     this.stickerTimer = null;
     this.stickerCooldownTimer = null;
+    this.resultTimer = null;
     this.room.set(null);
     this.view.set(null);
     this.prompt.set(null);
     this.events.set([]);
+    this.resultFx.set(null);
+    this.resultQueue = [];
+    this.resultSeq = 0;
     this.fx.set(null);
     this.fusionFx.set(null);
     this.curseFx.set(null);

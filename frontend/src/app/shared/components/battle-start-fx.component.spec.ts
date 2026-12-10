@@ -1,0 +1,45 @@
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BATTLE_INTRO_MS } from '@shared/index';
+import { BattleStartFxComponent } from './battle-start-fx.component';
+
+describe('BattleStartFxComponent', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('no renderiza nada sin active', () => {
+    const fixture = TestBed.createComponent(BattleStartFxComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.battle-start')).toBeNull();
+  });
+
+  it('muestra La Muerte y Arcángel, el texto y emite done al terminar', () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(BattleStartFxComponent);
+    fixture.componentRef.setInput('active', true);
+    fixture.detectChanges();
+
+    const cards = fixture.nativeElement.querySelectorAll('.battle-start__card');
+    expect(cards).toHaveLength(2);
+
+    const sources = [...fixture.nativeElement.querySelectorAll('img')].map((image: Element) =>
+      image.getAttribute('src'),
+    );
+    expect(sources).toContain('assets/cards/oscuridad-nivel2.png');
+    expect(sources).toContain('assets/cards/luz-nivel2.png');
+
+    const title = fixture.nativeElement.querySelector('.battle-start__title') as HTMLElement;
+    expect(title.textContent?.trim().length).toBeGreaterThan(0);
+
+    let done = false;
+    fixture.componentInstance.done.subscribe(() => {
+      done = true;
+    });
+
+    vi.advanceTimersByTime(BATTLE_INTRO_MS + 60);
+
+    expect(done).toBe(true);
+  });
+});

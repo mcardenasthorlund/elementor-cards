@@ -10,6 +10,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { OnlineGameService } from '../../core/online-game.service';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
+import { BattleStartFxComponent } from '../../shared/components/battle-start-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { CurseFxComponent } from '../../shared/components/curse-fx.component';
@@ -25,6 +26,7 @@ import { TripleClickDirective } from '../../shared/components/triple-click.direc
 import { FusionConfirmComponent } from '../../shared/components/fusion-confirm.component';
 import { FusionFxComponent } from '../../shared/components/fusion-fx.component';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
+import { MatchResultFxComponent } from '../../shared/components/match-result-fx.component';
 import { TurnTimerComponent } from '../../shared/components/turn-timer.component';
 import { PreparationComponent } from '../game/preparation.component';
 import { PlayerPanelComponent } from '../game/player-panel.component';
@@ -44,6 +46,7 @@ interface PickerTarget {
   imports: [
     AttackConfirmComponent,
     BattleFxComponent,
+    BattleStartFxComponent,
     CardInspectComponent,
     ConfirmDialogComponent,
     CurseFxComponent,
@@ -53,6 +56,7 @@ interface PickerTarget {
     FusionConfirmComponent,
     FusionFxComponent,
     LanguageToggleComponent,
+    MatchResultFxComponent,
     RulesModalComponent,
     SelectionArrowComponent,
     SoundWaveComponent,
@@ -78,6 +82,7 @@ export class OnlineGameBoardComponent {
   readonly fusionFx = this.game.fusionFx;
   readonly curseFx = this.game.curseFx;
   readonly deathFx = this.game.deathFx;
+  readonly resultFx = this.game.resultFx;
   readonly hpFx = this.game.hpFx;
   readonly hiddenIds = this.game.hiddenIds;
   readonly spawnIds = this.game.spawnIds;
@@ -99,6 +104,7 @@ export class OnlineGameBoardComponent {
   readonly error = this.game.error;
 
   readonly restoring = signal(false);
+  readonly battleIntro = signal(false);
   readonly selectedAttackerId = signal<string | null>(null);
   readonly selectedTargetId = signal<string | null>(null);
   readonly selectedSecondaryTargetId = signal<string | null>(null);
@@ -677,6 +683,23 @@ export class OnlineGameBoardComponent {
       }
       if (room?.status === 'WAITING') {
         void this.router.navigate([this.lobbyRoute()]);
+      }
+    });
+
+    let sawPrepare = false;
+    effect(() => {
+      const view = this.view();
+      if (!view) {
+        sawPrepare = false;
+        return;
+      }
+      if (view.phase === 'PREPARE') {
+        sawPrepare = true;
+        return;
+      }
+      if (sawPrepare && view.phase === 'PLAY') {
+        sawPrepare = false;
+        this.battleIntro.set(true);
       }
     });
 

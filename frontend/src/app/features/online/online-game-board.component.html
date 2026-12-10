@@ -378,6 +378,8 @@
   [tone]="arrowState().tone"
 />
 <app-sound-wave [active]="suddenDeath()" />
+<app-battle-start-fx [active]="battleIntro()" (done)="battleIntro.set(false)" />
+<app-match-result-fx [fx]="resultFx()" />
 <app-death-fx [death]="deathFx()" />
 <app-battle-fx [battle]="fx()" />
 <app-curse-fx [fx]="curseFx()" />

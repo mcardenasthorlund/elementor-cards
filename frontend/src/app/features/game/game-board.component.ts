@@ -15,6 +15,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalGameService } from '../../core/local-game.service';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
+import { BattleStartFxComponent } from '../../shared/components/battle-start-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { CurseFxComponent } from '../../shared/components/curse-fx.component';
@@ -24,6 +25,7 @@ import { DiceRollerComponent } from '../../shared/components/dice-roller.compone
 import { FusionConfirmComponent } from '../../shared/components/fusion-confirm.component';
 import { FusionFxComponent } from '../../shared/components/fusion-fx.component';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
+import { MatchResultFxComponent } from '../../shared/components/match-result-fx.component';
 import { PrivacyScreenComponent } from '../../shared/components/privacy-screen.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 import { SelectionArrowComponent } from '../../shared/components/selection-arrow.component';
@@ -60,6 +62,7 @@ type BotIntentView =
   imports: [
     AttackConfirmComponent,
     BattleFxComponent,
+    BattleStartFxComponent,
     CardInspectComponent,
     ConfirmDialogComponent,
     CurseFxComponent,
@@ -69,6 +72,7 @@ type BotIntentView =
     FusionConfirmComponent,
     FusionFxComponent,
     LanguageToggleComponent,
+    MatchResultFxComponent,
     PrivacyScreenComponent,
     RulesModalComponent,
     SelectionArrowComponent,
@@ -101,6 +105,7 @@ export class GameBoardComponent {
   readonly hpFx = this.game.hpFx;
   readonly hiddenIds = this.game.hiddenIds;
   readonly spawnIds = this.game.spawnIds;
+  readonly resultFx = this.game.resultFx;
   readonly turnDeadline = this.game.turnDeadline;
   readonly turnDurationMs = this.game.turnDurationMs;
 
@@ -332,6 +337,7 @@ export class GameBoardComponent {
 
   readonly privacyFor = signal<PlayerId | null>(null);
   readonly preparing = signal<PlayerId>('P1');
+  readonly battleIntro = signal(false);
   readonly selectedAttackerId = signal<string | null>(null);
   readonly selectedTargetId = signal<string | null>(null);
   readonly selectedSecondaryTargetId = signal<string | null>(null);
@@ -743,6 +749,23 @@ export class GameBoardComponent {
         this.privacyFor.set(first);
       }
     }
+
+    let sawPrepare = false;
+    effect(() => {
+      const current = this.state();
+      if (!current) {
+        sawPrepare = false;
+        return;
+      }
+      if (current.phase === 'PREPARE') {
+        sawPrepare = true;
+        return;
+      }
+      if (sawPrepare && current.phase === 'PLAY') {
+        sawPrepare = false;
+        this.battleIntro.set(true);
+      }
+    });
 
     effect(() => {
       const current = this.state();

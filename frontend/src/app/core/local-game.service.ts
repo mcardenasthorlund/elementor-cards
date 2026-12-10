@@ -9,6 +9,7 @@ import type {
 } from '@shared/models/game-state.model';
 import {
   activateActiveAbility,
+  BATTLE_INTRO_MS,
   chooseBotAction,
   createGame,
   debugForceSpecial,
@@ -29,6 +30,8 @@ import {
   rollCounter,
   rollInitiative,
   swapCards,
+  PLAYER_DEFEAT_MS,
+  PLAYER_VICTORY_MS,
   TURN_MS,
   turnDurationForHp,
   type BotAction,
@@ -59,6 +62,7 @@ import {
   type DeathFx,
   type HpFx,
 } from './animation';
+import { resultFxFromEvents, type PlayerResultFx } from './result-fx';
 
 export interface DiceState {
   value: number;
@@ -98,6 +102,7 @@ export class LocalGameService {
   readonly hiddenIds = signal<ReadonlySet<string>>(new Set());
   readonly spawnIds = signal<ReadonlySet<string>>(new Set());
   readonly animating = signal(false);
+  readonly resultFx = signal<PlayerResultFx | null>(null);
   readonly turnDeadline = signal<number | null>(null);
   readonly turnDurationMs = signal<number>(TURN_MS);
 
@@ -152,11 +157,16 @@ export class LocalGameService {
   private postTimer: ReturnType<typeof setTimeout> | null = null;
   private spawnTimer: ReturnType<typeof setTimeout> | null = null;
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
+  private introTimer: ReturnType<typeof setTimeout> | null = null;
+  private resultTimer: ReturnType<typeof setTimeout> | null = null;
   private botTimer: ReturnType<typeof setTimeout> | null = null;
   private turnClockKey = '';
   private lastAutoRollKey = '';
   private turnRemainingMs = 0;
   private turnClockRunning = false;
+  private turnHoldUntil = 0;
+  private resultQueue: PlayerResultFx[] = [];
+  private resultSeq = 0;
   private pendingState: GameState | null = null;
   private pendingDeathState: GameState | null = null;
   private pendingFx: BattleFx | null = null;
@@ -343,7 +353,12 @@ export class LocalGameService {
     }
     if (this.pendingBotAction) return;
     if (this.botTimer) return;
-    if (this.animating()) return;
+    if (this.animating() || this.resultFx()) return;
+    const hold = this.turnHoldUntil - Date.now();
+    if (hold > 0) {
+      this.scheduleBotTimer(hold + 30);
+      return;
+    }
     if (!this.hasBotDecision()) {
       this.botThinking.set(false);
       return;
@@ -492,7 +507,7 @@ export class LocalGameService {
     kind: BattleFxKind = 'attack',
     forceFx = false,
   ): void {
-    if (this.animating()) return;
+    if (this.animating() || this.resultFx()) return;
 
     const preState = this.requireState();
     try {
@@ -636,6 +651,8 @@ export class LocalGameService {
     spawn: ReadonlySet<string>,
     hidden: ReadonlySet<string>,
   ): void {
+    this.enqueueResultFx(this.lastEvents(), nextState);
+
     if (battleFx) {
       this.fx.set(battleFx);
       this.animating.set(true);
@@ -669,6 +686,7 @@ export class LocalGameService {
     }
 
     if (hidden.size > 0) this.hiddenIds.set(hidden);
+    this.armBattleIntroIfNeeded(nextState);
     this.state.set(nextState);
 
     if (hpFx.length > 0) {
@@ -779,7 +797,7 @@ export class LocalGameService {
 
   /** Lanza solo los dados que no requieren decisión (contraataque o repetición). */
   private maybeAutoRoll(): void {
-    if (this.animating()) return;
+    if (this.animating() || this.resultFx()) return;
     const state = this.state();
     const pending = state?.pendingAttack;
     if (!state || !pending) return;
@@ -810,6 +828,11 @@ export class LocalGameService {
     const state = this.state();
     if (!state || state.phase !== 'PLAY') {
       this.stopTurnClock();
+      return;
+    }
+
+    if (this.resultFx()) {
+      this.pauseTurnClock();
       return;
     }
 
@@ -855,8 +878,53 @@ export class LocalGameService {
     this.turnClockKey = `${this.state()?.activePlayer}:${this.state()?.turnNumber}`;
     this.turnRemainingMs = durationMs;
     this.turnClockRunning = true;
-    this.turnDeadline.set(Date.now() + durationMs);
-    this.turnTimer = setTimeout(() => this.handleTurnTimeout(), durationMs);
+    const delay = Math.max(0, this.turnHoldUntil - Date.now());
+    this.turnDeadline.set(Date.now() + delay + durationMs);
+    this.turnTimer = setTimeout(() => this.handleTurnTimeout(), delay + durationMs);
+  }
+
+  /** Mantiene el reloj a plena duración mientras se reproduce la intro. */
+  private armBattleIntroIfNeeded(nextState: GameState): void {
+    const previous = this.state();
+    if (!previous || previous.phase === 'PLAY' || nextState.phase !== 'PLAY') return;
+
+    this.turnHoldUntil = Date.now() + BATTLE_INTRO_MS;
+    if (this.introTimer) clearTimeout(this.introTimer);
+    this.introTimer = setTimeout(() => {
+      this.introTimer = null;
+      this.turnHoldUntil = 0;
+      this.syncTurnClock();
+      this.maybeScheduleBot();
+    }, BATTLE_INTRO_MS);
+  }
+
+  private enqueueResultFx(events: readonly GameEvent[], state: GameState): void {
+    const items = resultFxFromEvents(events, state.players, this.resultSeq);
+    if (items.length === 0) return;
+    this.resultSeq = items[items.length - 1]!.id;
+    this.resultQueue.push(...items);
+    this.playNextResultFx();
+  }
+
+  private playNextResultFx(): void {
+    if (this.resultFx() || this.resultQueue.length === 0) return;
+    const next = this.resultQueue.shift()!;
+    this.resultFx.set(next);
+    this.pauseTurnClock();
+
+    const duration = next.kind === 'defeat' ? PLAYER_DEFEAT_MS : PLAYER_VICTORY_MS;
+    if (this.resultTimer) clearTimeout(this.resultTimer);
+    this.resultTimer = setTimeout(() => {
+      this.resultTimer = null;
+      this.resultFx.set(null);
+      if (this.resultQueue.length > 0) {
+        this.playNextResultFx();
+        return;
+      }
+      this.syncTurnClock();
+      this.maybeAutoRoll();
+      this.maybeScheduleBot();
+    }, duration);
   }
 
   private pauseTurnClock(): void {
@@ -924,6 +992,8 @@ export class LocalGameService {
       this.fusionTimer,
       this.curseTimer,
       this.botTimer,
+      this.introTimer,
+      this.resultTimer,
     ]) {
       if (timer) clearTimeout(timer);
     }
@@ -937,6 +1007,12 @@ export class LocalGameService {
     this.fusionTimer = null;
     this.curseTimer = null;
     this.botTimer = null;
+    this.introTimer = null;
+    this.resultTimer = null;
+    this.turnHoldUntil = 0;
+    this.resultQueue = [];
+    this.resultSeq = 0;
+    this.resultFx.set(null);
     this.botThinking.set(false);
     this.botIntent.set(null);
     this.pendingBotAction = null;

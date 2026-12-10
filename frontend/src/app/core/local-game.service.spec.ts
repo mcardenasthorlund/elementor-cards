@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import type { GameState } from '@shared/models/game-state.model';
-import { createGame } from '@shared/index';
+import { BATTLE_INTRO_MS, createGame } from '@shared/index';
 import { diceSettleMs } from '../shared/components/dice-timing';
 import { CURSE_FX_MS } from './curse-fx';
 import { deathDuration, deathHitDelay } from './death-timing';
@@ -389,6 +389,8 @@ describe('LocalGameService: temporizador de turno', () => {
     }
     // Deja aterrizar el dado de iniciativa antes de leer el estado.
     vi.advanceTimersByTime(diceSettleMs(false));
+    // La cinemática de inicio retrasa el reloj del primer turno.
+    vi.advanceTimersByTime(BATTLE_INTRO_MS);
   }
 
   it('cierra el turno a los 30 segundos', () => {

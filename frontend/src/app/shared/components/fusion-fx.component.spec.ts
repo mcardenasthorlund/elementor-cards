@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { createFusedCard, createFusedFireCard, createGame } from '@shared/index';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { FusionFxComponent } from './fusion-fx.component';
 
 function fusionData() {
@@ -23,6 +24,7 @@ function fusionData() {
 
 describe('FusionFxComponent', () => {
   it('muestra las dos cartas, Magma y la carta robada', () => {
+    TestBed.inject(I18nService).setLocale('es');
     const fixture = TestBed.createComponent(FusionFxComponent);
     fixture.componentRef.setInput('data', fusionData());
     fixture.detectChanges();
@@ -33,6 +35,12 @@ describe('FusionFxComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Nueva carta');
     expect(fixture.nativeElement.querySelectorAll('.fusion-mini')).toHaveLength(3);
     expect(fixture.nativeElement.querySelectorAll('img')).toHaveLength(3);
+
+    const ability = fixture.nativeElement.querySelector('.fusion-ability') as HTMLElement | null;
+    expect(ability).toBeTruthy();
+    expect(ability?.textContent).toContain('Habilidad especial');
+    expect(ability?.textContent).toContain('Fusión ígnea');
+    expect(ability?.textContent).toContain('Aniquilación ígnea');
   });
 
   it('usa los colores y el sprite de Galaxia para la fusión de gravedad', () => {

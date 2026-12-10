@@ -21,7 +21,7 @@ let url = '';
 let clients: ClientSocket[] = [];
 
 beforeAll(async () => {
-  server = createElementalServer({ startCleanup: false, publicDir: null });
+  server = createElementalServer({ startCleanup: false, publicDir: null, battleIntroMs: 0 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address() as AddressInfo;
   url = `http://127.0.0.1:${address.port}`;
