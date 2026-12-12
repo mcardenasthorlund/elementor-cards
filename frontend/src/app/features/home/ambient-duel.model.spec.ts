@@ -16,6 +16,9 @@ describe('createAmbientDuel', () => {
 
       expect(duel.attacker.side).not.toBe(duel.target.side);
       expect(duel.attacker.cardId).not.toBe(duel.target.cardId);
+      expect(duel.attacker.element).toBe('rayo');
+      expect(duel.attacker.card.definition.element).toBe('rayo');
+      expect(duel.target.card.definition.element).not.toBe('rayo');
       expect(AMBIENT_CARDS.map((card) => card.cardId)).toContain(duel.attacker.cardId);
       expect(AMBIENT_CARDS.map((card) => card.cardId)).toContain(duel.target.cardId);
 
@@ -29,6 +32,7 @@ describe('createAmbientDuel', () => {
 
       expect(duel.boltPath.startsWith('M ')).toBe(true);
       expect(duel.boltPath).toContain('L');
+      expect((duel.boltPath.match(/L/g) ?? []).length).toBeGreaterThanOrEqual(8);
     }
   });
 

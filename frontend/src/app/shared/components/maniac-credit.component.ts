@@ -44,7 +44,9 @@ import { I18nService } from '../../core/i18n/i18n.service';
 
           <div class="relative">
             <img
-              src="assets/logo-maniac.png"
+              src="assets/logo-maniac.webp"
+              width="256"
+              height="256"
               [alt]="i18n.t('maniac.logoAlt')"
               class="mx-auto h-40 w-40 rounded-2xl object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.6)] sm:h-48 sm:w-48"
             />

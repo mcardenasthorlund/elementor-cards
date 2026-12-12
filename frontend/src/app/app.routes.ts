@@ -34,5 +34,15 @@ export const routes: Routes = [
         (m) => m.OnlineGameBoardComponent,
       ),
   },
+  {
+    path: 'story',
+    loadComponent: () =>
+      import('./features/story/story-map.component').then((m) => m.StoryMapComponent),
+  },
+  {
+    path: 'story/:phaseId',
+    loadComponent: () =>
+      import('./features/story/story-world.component').then((m) => m.StoryWorldComponent),
+  },
   { path: '**', redirectTo: '' },
 ];

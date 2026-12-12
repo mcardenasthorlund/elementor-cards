@@ -1,4 +1,5 @@
-import type { Element } from '@shared/models/card.model';
+import type { CardInstance, Element } from '@shared/models/card.model';
+import { createElementCard, createGame } from '@shared/index';
 
 interface AmbientCardDefinition {
   cardId: string;
@@ -22,6 +23,17 @@ export const AMBIENT_CARDS: AmbientCardDefinition[] = [
 
 const AMBIENT_CARD_IDS = AMBIENT_CARDS.map((card) => card.cardId);
 
+/** Cartas reales simuladas: se generan una vez con una semilla fija. */
+const AMBIENT_STATE = createGame({ seed: 0x5eed });
+const AMBIENT_INSTANCES = new Map<string, CardInstance>(
+  AMBIENT_CARDS.map((card, index) => [
+    card.cardId,
+    createElementCard(AMBIENT_STATE, 'P1', index, card.element),
+  ]),
+);
+
+const AMBIENT_ATTACKER_ID = 'amb-rayo';
+
 export type AmbientSide = 'left' | 'right' | 'top' | 'bottom';
 
 export interface AmbientDuelCard {
@@ -29,6 +41,8 @@ export interface AmbientDuelCard {
   name: string;
   element: Element;
   val: number;
+  /** Carta real simulada que pinta el componente. */
+  card: CardInstance;
   side: AmbientSide;
   /** Posicion final en porcentaje del viewport. */
   x: number;
@@ -87,12 +101,12 @@ function makeBoltPath(
   const length = Math.hypot(dx, dy) || 1;
   const nx = -dy / length;
   const ny = dx / length;
-  const segments = 6;
+  const segments = 12;
   const points: Array<[number, number]> = [[from.x, from.y]];
 
   for (let index = 1; index < segments; index += 1) {
     const t = index / segments;
-    const offset = (random() * 2 - 1) * 2.6;
+    const offset = (random() * 2 - 1) * 4.2;
     points.push([from.x + dx * t + nx * offset, from.y + dy * t + ny * offset]);
   }
   points.push([to.x, to.y]);
@@ -114,6 +128,7 @@ function makeCard(
     name: definition.name,
     element: definition.element,
     val: definition.val,
+    card: AMBIENT_INSTANCES.get(cardId) ?? AMBIENT_INSTANCES.get('amb-fuego')!,
     side,
     x: position.x,
     y: position.y,
@@ -135,13 +150,11 @@ export function createAmbientDuel(
     random,
   );
 
-  const attackerId = pick(AMBIENT_CARD_IDS, random);
-  let targetId = pick(AMBIENT_CARD_IDS, random);
-  if (targetId === attackerId) {
-    const attackerIndex = AMBIENT_CARD_IDS.indexOf(attackerId);
-    const offset = 1 + Math.floor(random() * (AMBIENT_CARD_IDS.length - 1));
-    targetId = AMBIENT_CARD_IDS[(attackerIndex + offset) % AMBIENT_CARD_IDS.length]!;
-  }
+  const attackerId = AMBIENT_ATTACKER_ID;
+  const targetId = pick(
+    AMBIENT_CARD_IDS.filter((id) => id !== attackerId),
+    random,
+  );
 
   const attacker = makeCard(attackerId, attackerSide, random);
   let target = makeCard(targetId, targetSide, random);

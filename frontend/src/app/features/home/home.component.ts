@@ -6,7 +6,6 @@ import {
   type BotDifficulty,
 } from '@shared/index';
 import { LocalGameService } from '../../core/local-game.service';
-import { OnlineGameService } from '../../core/online-game.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
@@ -35,8 +34,11 @@ import { AmbientDuelComponent } from './ambient-duel.component';
         <div class="relative w-[210px] sm:w-[280px]">
           <div class="absolute inset-0 -z-10 rounded-full bg-cyan-400/20 blur-3xl"></div>
           <img
-            src="assets/logo.png"
+            src="assets/logo.webp"
             alt="Element Fights"
+            width="560"
+            height="389"
+            decoding="async"
             class="h-auto w-full object-contain drop-shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
           />
         </div>
@@ -45,164 +47,157 @@ import { AmbientDuelComponent } from './ambient-duel.component';
           {{ i18n.t('home.intro') }}
         </p>
 
-        <div class="glass relative mt-6 w-full max-w-md overflow-hidden rounded-3xl border-violet-300/20 p-4 text-left sm:p-5">
-          <div class="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-violet-400/20 blur-3xl"></div>
-          <div class="relative">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-violet-300">{{ i18n.t('home.mainMode') }}</p>
-                <h2 class="text-2xl font-black text-white">{{ i18n.t('home.playOnline') }}</h2>
-              </div>
-              <span class="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold text-emerald-200">
-                {{ i18n.t('home.roomsBadge') }}
+        <div class="mt-6 grid w-full max-w-3xl gap-3 text-left sm:grid-cols-3">
+          <button
+            type="button"
+            class="glass-soft group relative overflow-hidden rounded-3xl border border-violet-300/25 p-4 transition hover:border-violet-300/60 hover:bg-violet-400/10"
+            (click)="openCasual()"
+          >
+            <span class="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-violet-400/20 blur-2xl"></span>
+            <span class="relative flex items-start gap-3 sm:flex-col sm:items-center sm:text-center">
+              <img
+                src="assets/modes/casual.webp"
+                width="256"
+                height="256"
+                alt=""
+                decoding="async"
+                class="h-20 w-20 shrink-0 object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)] sm:h-24 sm:w-24"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block text-[9px] font-bold uppercase tracking-[0.22em] text-violet-300">
+                  {{ i18n.t('home.duelTag') }}
+                </span>
+                <span class="mt-0.5 block text-lg font-black leading-tight text-white">
+                  {{ i18n.t('home.casualMode') }}
+                </span>
+                <span class="mt-1 block text-[10px] leading-snug text-slate-400">
+                  {{ i18n.t('home.casualIntro') }}
+                </span>
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="glass-soft group relative overflow-hidden rounded-3xl border border-amber-300/25 p-4 transition hover:border-amber-300/60 hover:bg-amber-400/10"
+            (click)="openRoyale()"
+          >
+            <span class="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-amber-400/20 blur-2xl"></span>
+            <span class="relative flex items-start gap-3 sm:flex-col sm:items-center sm:text-center">
+              <img
+                src="assets/modes/royale.webp"
+                width="256"
+                height="256"
+                alt=""
+                decoding="async"
+                class="h-20 w-20 shrink-0 object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)] sm:h-24 sm:w-24"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block text-[9px] font-bold uppercase tracking-[0.22em] text-amber-300">
+                  {{ i18n.t('home.royaleMode') }}
+                </span>
+                <span class="mt-0.5 block text-lg font-black leading-tight text-white">
+                  {{ i18n.t('home.playRoyale') }}
+                </span>
+                <span class="mt-1 block text-[10px] leading-snug text-slate-400">
+                  {{ i18n.t('home.royaleIntro') }}
+                </span>
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="glass-soft group relative overflow-hidden rounded-3xl border border-fuchsia-300/25 p-4 text-left transition hover:border-fuchsia-300/60 hover:bg-fuchsia-400/10"
+            (click)="openStory()"
+          >
+            <span class="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-fuchsia-400/20 blur-2xl"></span>
+            <div class="relative flex items-start gap-3 sm:flex-col sm:items-center sm:text-center">
+              <img
+                src="assets/modes/story.webp"
+                width="256"
+                height="256"
+                alt=""
+                decoding="async"
+                class="h-20 w-20 shrink-0 object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)] sm:h-24 sm:w-24"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block text-[9px] font-bold uppercase tracking-[0.22em] text-fuchsia-300">
+                  {{ i18n.t('home.storyTag') }}
+                </span>
+                <span class="mt-0.5 block text-lg font-black leading-tight text-white">
+                  {{ i18n.t('home.storyMode') }}
+                </span>
+                <span class="mt-1 block text-[10px] leading-snug text-slate-400">
+                  {{ i18n.t('home.storyIntro') }}
+                </span>
+                <span class="mt-2 flex items-center gap-1 text-[10px] font-black text-fuchsia-200">
+                  {{ i18n.t('story.enterMap') }}
+                  <span aria-hidden="true">›</span>
+                </span>
               </span>
             </div>
-            <p class="mt-1 text-[11px] leading-relaxed text-slate-400">
-              {{ i18n.t('home.onlineHelp') }}
-            </p>
-
-            <label class="mt-4 block">
-              <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{{ i18n.t('home.yourName') }}</span>
-              <input
-                type="text"
-                maxlength="16"
-                [value]="onlineName()"
-                (input)="updateOnlineName($event)"
-                class="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm font-semibold text-white outline-none transition placeholder:text-slate-500 focus:border-violet-300/60 focus:bg-white/10"
-                [attr.placeholder]="i18n.t('home.playerPlaceholder')"
-              />
-            </label>
-
-            <button
-              type="button"
-              class="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-300 to-fuchsia-300 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg shadow-violet-500/20 transition hover:from-violet-200 hover:to-fuchsia-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
-              [disabled]="busy()"
-              (click)="createOnline()"
-            >
-              {{ busy() ? i18n.t('home.creating') : i18n.t('home.createRoom') }}
-            </button>
-
-            @if (game.hasSession()) {
-              <button
-                type="button"
-                class="mt-2 w-full rounded-xl border border-emerald-300/30 bg-emerald-400/10 px-3 py-2 text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-400/20"
-                (click)="continueSession()"
-              >
-                {{ i18n.t('home.continueSession') }}
-              </button>
-            }
-
-            <div class="my-4 flex items-center gap-3">
-              <span class="h-px flex-1 bg-white/10"></span>
-              <span class="text-[9px] font-bold uppercase tracking-widest text-slate-500">{{ i18n.t('home.orJoin') }}</span>
-              <span class="h-px flex-1 bg-white/10"></span>
-            </div>
-
-            <div class="flex gap-2">
-              <input
-                type="text"
-                maxlength="8"
-                [value]="joinCode()"
-                (input)="updateCode($event)"
-                class="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 font-mono text-sm font-bold uppercase tracking-[0.16em] text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-300/60 focus:bg-white/10"
-                placeholder="ELM-49K"
-                (keydown.enter)="joinOnline()"
-              />
-              <button
-                type="button"
-                class="rounded-xl bg-white px-4 py-2.5 text-xs font-black text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
-                [disabled]="busy() || joinCode().trim().length < 3"
-                (click)="joinOnline()"
-              >
-                {{ i18n.t('home.join') }}
-              </button>
-            </div>
-
-            @if (game.error(); as message) {
-              <p class="mt-2 rounded-lg border border-rose-300/20 bg-rose-400/10 px-2.5 py-1.5 text-[10px] font-semibold text-rose-200">
-                {{ message }}
-              </p>
-            }
-          </div>
+          </button>
         </div>
 
-        <button
-          type="button"
-          class="glass-soft mt-3 flex w-full max-w-md items-center gap-3 rounded-2xl border-amber-300/20 p-4 text-left transition hover:bg-white/10"
-          (click)="openRoyale()"
-        >
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-amber-300/30 bg-amber-400/10 text-lg">
-            ⚔️
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="block text-[9px] font-bold uppercase tracking-[0.2em] text-amber-300">
-              {{ i18n.t('home.royaleMode') }}
-            </span>
-            <span class="block text-sm font-black text-white">{{ i18n.t('home.playRoyale') }}</span>
-            <span class="mt-0.5 block text-[10px] leading-snug text-slate-500">
-              {{ i18n.t('home.royaleIntro') }}
-            </span>
-          </span>
-          <span class="text-lg text-slate-500" aria-hidden="true">›</span>
-        </button>
-
-        <div class="mt-3 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-2">
-          <div class="glass-soft relative overflow-hidden rounded-2xl p-3">
-            <div class="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-violet-400/15 blur-2xl"></div>
-            <div class="relative">
-              <div class="flex items-center justify-between gap-2">
-                <div>
-                  <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-violet-300">
-                    {{ i18n.t('home.singlePlayerMode') }}
-                  </p>
-                  <h3 class="text-sm font-black text-white">{{ i18n.t('home.botMode') }}</h3>
-                </div>
-                <span class="text-lg">🤖</span>
-              </div>
-              <p class="mt-1 text-[10px] leading-snug text-slate-500">
+        <div class="mt-3 grid w-full max-w-3xl gap-3 text-left sm:grid-cols-2">
+          <button
+            type="button"
+            class="glass-soft relative overflow-hidden rounded-2xl p-3 text-left transition hover:bg-white/10 sm:text-center"
+            (click)="openBot()"
+          >
+            <span class="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-violet-400/15 blur-2xl"></span>
+            <span class="relative block">
+              <img
+                src="assets/modes/bot.webp"
+                width="256"
+                height="256"
+                alt=""
+                decoding="async"
+                class="mx-auto h-20 w-20 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.55)] sm:h-24 sm:w-24"
+              />
+              <span class="mt-2 block text-[9px] font-bold uppercase tracking-[0.22em] text-violet-300">
+                {{ i18n.t('home.singlePlayerMode') }}
+              </span>
+              <span class="block text-sm font-black text-white">{{ i18n.t('home.botMode') }}</span>
+              <span class="mt-1 block text-[10px] leading-snug text-slate-500">
                 {{ i18n.t('home.botIntro') }}
-              </p>
-
-              <div class="mt-2 grid grid-cols-2 gap-1.5" role="group" [attr.aria-label]="i18n.t('home.difficultyGroup')">
-                @for (option of difficulties; track option.value) {
-                  <button
-                    type="button"
-                    [attr.aria-pressed]="difficulty() === option.value"
-                    [class]="
-                      difficulty() === option.value
-                        ? 'rounded-lg border border-violet-300/60 bg-violet-400/20 px-2 py-1.5 text-[10px] font-black text-violet-100'
-                        : 'rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-[10px] font-bold text-slate-400 transition hover:bg-white/10'
-                    "
-                    (click)="setDifficulty(option.value)"
-                  >
-                    {{ difficultyOptionLabel(option.value) }}
-                  </button>
-                }
-              </div>
-
-              <button
-                type="button"
-                class="mt-2 w-full rounded-xl border border-violet-300/30 bg-violet-400/10 px-4 py-2.5 text-xs font-black text-violet-100 transition hover:bg-violet-400/20"
-                (click)="startBot()"
-              >
+              </span>
+              <span class="mt-2 flex items-center justify-center gap-1 text-[10px] font-black text-violet-200">
                 {{ i18n.t('home.playBot') }}
-              </button>
-            </div>
-          </div>
+                <span aria-hidden="true">›</span>
+              </span>
+            </span>
+          </button>
 
-          <div class="glass-soft relative overflow-hidden rounded-2xl p-3">
+          <div class="glass-soft relative overflow-hidden rounded-2xl p-3 sm:text-center">
             <div class="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-cyan-400/15 blur-2xl"></div>
             <div class="relative">
-              <div class="flex items-center justify-between gap-2">
-                <div>
+              <div class="flex items-center gap-2 sm:flex-col sm:items-center">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center text-cyan-300 sm:h-12 sm:w-12">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="h-8 w-8 sm:h-10 sm:w-10"
+                    aria-hidden="true"
+                  >
+                    <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
+                    <path d="m6.5 9 3 3-3 3" />
+                    <path d="M13 15h4.5" />
+                  </svg>
+                </span>
+                <div class="min-w-0">
                   <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-500">
                     {{ i18n.t('home.testMode') }}
                   </p>
                   <h3 class="text-sm font-black text-white">{{ i18n.t('home.devMode') }}</h3>
                 </div>
-                <span class="text-lg">🛠️</span>
               </div>
-              <p class="mt-1 text-[10px] leading-snug text-slate-500">
+              <p class="mt-2 text-[10px] leading-snug text-slate-500">
                 {{ i18n.t('home.devIntro') }}
               </p>
               <div class="mt-2 rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-2 text-[9px] leading-snug text-slate-500">
@@ -280,18 +275,43 @@ import { AmbientDuelComponent } from './ambient-duel.component';
           </h2>
           <p class="mt-2 text-xs leading-relaxed text-slate-400">
             @if (mode === 'bot') {
-              {{ i18n.t('home.confirmBotLine', { difficulty: difficultyLabel() }) }}
+              {{ i18n.t('home.chooseDifficulty') }}
             } @else {
               {{ i18n.t('home.confirmDevLine') }}
             }
           </p>
+          @if (mode === 'bot') {
+            <div
+              class="mt-3 grid grid-cols-2 gap-1.5"
+              role="group"
+              [attr.aria-label]="i18n.t('home.difficultyGroup')"
+            >
+              @for (option of difficulties; track option.value) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="difficulty() === option.value"
+                  [class]="
+                    difficulty() === option.value
+                      ? 'rounded-lg border border-violet-300/60 bg-violet-400/20 px-2 py-2 text-[10px] font-black text-violet-100'
+                      : 'rounded-lg border border-white/10 bg-white/5 px-2 py-2 text-[10px] font-bold text-slate-400 transition hover:bg-white/10'
+                  "
+                  (click)="setDifficulty(option.value)"
+                >
+                  {{ difficultyOptionLabel(option.value) }}
+                </button>
+              }
+            </div>
+            <p class="mt-2 text-[10px] text-slate-500">
+              {{ i18n.t('home.confirmBotLine', { difficulty: difficultyLabel() }) }}
+            </p>
+          }
           <div class="mt-4 flex flex-col gap-2">
             <button
               type="button"
               class="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 transition hover:bg-cyan-200"
               (click)="confirmStart(mode)"
             >
-              {{ i18n.t('home.startYes') }}
+              {{ mode === 'bot' ? i18n.t('home.playBot') : i18n.t('home.startYes') }}
             </button>
             <button
               type="button"
@@ -311,7 +331,6 @@ import { AmbientDuelComponent } from './ambient-duel.component';
 })
 export class HomeComponent {
   protected readonly i18n = inject(I18nService);
-  protected readonly game = inject(OnlineGameService);
   private readonly local = inject(LocalGameService);
   private readonly router = inject(Router);
 
@@ -322,9 +341,6 @@ export class HomeComponent {
     expert: 'difficulty.expert',
   };
 
-  protected readonly onlineName = signal(this.readName());
-  protected readonly joinCode = signal('');
-  protected readonly busy = signal(false);
   protected readonly rulesOpen = signal(false);
   protected readonly difficulties = BOT_DIFFICULTIES;
   protected readonly difficulty = signal<BotDifficulty>(this.readDifficulty());
@@ -344,39 +360,11 @@ export class HomeComponent {
     }
   }
 
-  protected updateOnlineName(event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    this.onlineName.set(value);
-    if (typeof localStorage !== 'undefined') localStorage.setItem('elemental.online.name', value);
-  }
-
-  protected updateCode(event: Event): void {
-    this.joinCode.set((event.target as HTMLInputElement).value.toUpperCase());
-  }
-
-  protected async createOnline(): Promise<void> {
-    this.busy.set(true);
-    this.game.connect();
-    const ok = await this.game.createRoom(this.onlineName().trim() || this.i18n.t('common.player'));
-    this.busy.set(false);
-    if (ok) void this.router.navigate(['/online']);
-  }
-
-  protected async joinOnline(): Promise<void> {
-    const code = this.joinCode().trim();
-    if (code.length < 3) return;
-    this.busy.set(true);
-    this.game.connect();
-    const ok = await this.game.joinRoom(code, this.onlineName().trim() || this.i18n.t('common.player'));
-    this.busy.set(false);
-    if (ok) void this.router.navigate(['/online']);
-  }
-
-  protected continueSession(): void {
+  protected openCasual(): void {
     void this.router.navigate(['/online']);
   }
 
-  protected startBot(): void {
+  protected openBot(): void {
     this.pendingMode.set('bot');
   }
 
@@ -386,6 +374,10 @@ export class HomeComponent {
 
   protected openRoyale(): void {
     void this.router.navigate(['/royale']);
+  }
+
+  protected openStory(): void {
+    void this.router.navigate(['/story']);
   }
 
   protected confirmStart(mode: 'bot' | 'dev'): void {
@@ -402,10 +394,5 @@ export class HomeComponent {
     if (typeof localStorage === 'undefined') return 'normal';
     const stored = localStorage.getItem('elemental.bot.difficulty') ?? '';
     return isBotDifficulty(stored) ? stored : 'normal';
-  }
-
-  private readName(): string {
-    if (typeof localStorage === 'undefined') return this.i18n.t('common.player');
-    return localStorage.getItem('elemental.online.name') ?? this.i18n.t('common.player');
   }
 }

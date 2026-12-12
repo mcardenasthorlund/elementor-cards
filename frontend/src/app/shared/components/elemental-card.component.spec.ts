@@ -26,7 +26,7 @@ describe('ElementalCardComponent', () => {
       '.card-art img',
     ) as HTMLImageElement | null;
     expect(art).toBeTruthy();
-    expect(art?.getAttribute('src')).toBe('assets/cards/hielo.png');
+    expect(art?.getAttribute('src')).toBe('assets/cards/hielo.webp');
 
     const artBox = fixture.nativeElement.querySelector('.card-art') as HTMLElement | null;
     expect(artBox?.classList.contains('aspect-square')).toBe(true);
@@ -48,14 +48,14 @@ describe('ElementalCardComponent', () => {
 
   it('usa los sprites propios de cada elemento', () => {
     const cases = [
-      { element: 'agua', path: 'assets/cards/agua.png' },
-      { element: 'gravedad', path: 'assets/cards/gravedad.png' },
-      { element: 'rayo', path: 'assets/cards/rayo.png' },
-      { element: 'luz', path: 'assets/cards/luz.png' },
-      { element: 'oscuridad', path: 'assets/cards/oscuridad.png' },
-      { element: 'viento', path: 'assets/cards/aire.png' },
-      { element: 'tierra', path: 'assets/cards/tierra.png' },
-      { element: 'hielo', path: 'assets/cards/hielo.png' },
+      { element: 'agua', path: 'assets/cards/agua.webp' },
+      { element: 'gravedad', path: 'assets/cards/gravedad.webp' },
+      { element: 'rayo', path: 'assets/cards/rayo.webp' },
+      { element: 'luz', path: 'assets/cards/luz.webp' },
+      { element: 'oscuridad', path: 'assets/cards/oscuridad.webp' },
+      { element: 'viento', path: 'assets/cards/aire.webp' },
+      { element: 'tierra', path: 'assets/cards/tierra.webp' },
+      { element: 'hielo', path: 'assets/cards/hielo.webp' },
     ] as const;
 
     for (const { element, path } of cases) {
@@ -74,15 +74,15 @@ describe('ElementalCardComponent', () => {
 
   it('usa el sprite correspondiente a las cartas fusionadas', () => {
     const cases = [
-      { element: 'fuego', name: 'Magma', path: 'assets/cards/fuego-nivel2.png' },
-      { element: 'gravedad', name: 'Galaxia', path: 'assets/cards/gravedad-nivel2.png' },
-      { element: 'hielo', name: 'Permafrost', path: 'assets/cards/hielo-nivel2.png' },
-      { element: 'viento', name: 'Tornado', path: 'assets/cards/aire-nivel2.png' },
-      { element: 'rayo', name: 'Tormenta', path: 'assets/cards/rayo-nivel2.png' },
-      { element: 'agua', name: 'Tsunami', path: 'assets/cards/agua-nivel2.png' },
-      { element: 'oscuridad', name: 'La Muerte', path: 'assets/cards/oscuridad-nivel2.png' },
-      { element: 'luz', name: 'Arcángel', path: 'assets/cards/luz-nivel2.png' },
-      { element: 'tierra', name: 'Isla', path: 'assets/cards/tierra-nivel2.png' },
+      { element: 'fuego', name: 'Magma', path: 'assets/cards/fuego-nivel2.webp' },
+      { element: 'gravedad', name: 'Galaxia', path: 'assets/cards/gravedad-nivel2.webp' },
+      { element: 'hielo', name: 'Permafrost', path: 'assets/cards/hielo-nivel2.webp' },
+      { element: 'viento', name: 'Tornado', path: 'assets/cards/aire-nivel2.webp' },
+      { element: 'rayo', name: 'Tormenta', path: 'assets/cards/rayo-nivel2.webp' },
+      { element: 'agua', name: 'Tsunami', path: 'assets/cards/agua-nivel2.webp' },
+      { element: 'oscuridad', name: 'La Muerte', path: 'assets/cards/oscuridad-nivel2.webp' },
+      { element: 'luz', name: 'Arcángel', path: 'assets/cards/luz-nivel2.webp' },
+      { element: 'tierra', name: 'Isla', path: 'assets/cards/tierra-nivel2.webp' },
     ] as const;
 
     for (const { element, name, path } of cases) {

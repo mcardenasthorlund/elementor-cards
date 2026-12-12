@@ -33,7 +33,7 @@ describe('AttackConfirmComponent', () => {
     expect(text).toContain('El dado se lanzará automáticamente');
     const images = fixture.nativeElement.querySelectorAll('img');
     expect(images).toHaveLength(2);
-    expect(images[0]?.getAttribute('src')).toBe('assets/cards/fuego.png');
+    expect(images[0]?.getAttribute('src')).toBe('assets/cards/fuego.webp');
   });
 
   it('emite confirmar y cancelar', () => {

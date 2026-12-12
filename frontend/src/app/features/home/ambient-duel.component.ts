@@ -1,21 +1,36 @@
 import { Component, OnDestroy, signal } from '@angular/core';
-import { ElementIconComponent } from '../../shared/components/element-icon.component';
-import { themeFor } from '../../core/element-theme';
-import { createAmbientDuel, type AmbientDuel, type AmbientDuelCard } from './ambient-duel.model';
+import { ElementalCardComponent } from '../../shared/components/elemental-card.component';
+import { createAmbientDuel, type AmbientDuel } from './ambient-duel.model';
 
 @Component({
   selector: 'app-ambient-duel',
   standalone: true,
-  imports: [ElementIconComponent],
+  imports: [ElementalCardComponent],
   template: `
     @if (duel(); as d) {
       <div class="ambient-duel" aria-hidden="true">
         <svg class="ambient-bolt" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <defs>
+            <filter id="ambient-bolt-glow" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="2.6" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
           <path
-            class="ambient-bolt__path"
+            class="ambient-bolt__path ambient-bolt__path--glow"
             [attr.d]="d.boltPath"
-            [attr.stroke]="color(d.attacker)"
-            [style.filter]="'drop-shadow(0 0 4px ' + color(d.attacker) + '66)'"
+            stroke="#facc15"
+            pathLength="1"
+            vector-effect="non-scaling-stroke"
+            filter="url(#ambient-bolt-glow)"
+          />
+          <path
+            class="ambient-bolt__path ambient-bolt__path--core"
+            [attr.d]="d.boltPath"
+            stroke="#ffffff"
             pathLength="1"
             vector-effect="non-scaling-stroke"
           />
@@ -33,23 +48,8 @@ import { createAmbientDuel, type AmbientDuel, type AmbientDuelCard } from './amb
             [class.ambient-card--from-right]="d.attacker.side === 'right'"
             [class.ambient-card--from-top]="d.attacker.side === 'top'"
             [class.ambient-card--from-bottom]="d.attacker.side === 'bottom'"
-            [style.borderColor]="color(d.attacker) + '88'"
-            [style.backgroundImage]="theme(d.attacker).gradient"
-            [style.boxShadow]="'0 10px 24px -16px ' + color(d.attacker) + '99'"
           >
-            <div class="flex items-center justify-between gap-1">
-              <app-element-icon [element]="d.attacker.element" [size]="12" [style.color]="color(d.attacker)" />
-              <span class="h-2.5 w-2.5 rounded-full border text-[5px] font-black leading-[8px] text-center" [style.borderColor]="color(d.attacker) + '88'" [style.color]="color(d.attacker)">
-                {{ d.attacker.val }}
-              </span>
-            </div>
-            <span class="mt-1 line-clamp-2 text-[5px] font-bold leading-[1.1] text-slate-100/80 sm:text-[6px]">
-              {{ d.attacker.name }}
-            </span>
-            <div class="mt-auto space-y-[3px] pt-1">
-              <div class="h-[3px] w-full rounded-full" [style.background]="color(d.attacker) + '88'"></div>
-              <div class="h-[3px] w-2/3 rounded-full" [style.background]="color(d.attacker) + '55'"></div>
-            </div>
+            <app-elemental-card [card]="d.attacker.card" />
           </div>
         </div>
 
@@ -65,28 +65,13 @@ import { createAmbientDuel, type AmbientDuel, type AmbientDuelCard } from './amb
             [class.ambient-card--from-right]="d.target.side === 'right'"
             [class.ambient-card--from-top]="d.target.side === 'top'"
             [class.ambient-card--from-bottom]="d.target.side === 'bottom'"
-            [style.borderColor]="color(d.target) + '88'"
-            [style.backgroundImage]="theme(d.target).gradient"
-            [style.boxShadow]="'0 10px 24px -16px ' + color(d.target) + '99'"
           >
-            <div class="flex items-center justify-between gap-1">
-              <app-element-icon [element]="d.target.element" [size]="12" [style.color]="color(d.target)" />
-              <span class="h-2.5 w-2.5 rounded-full border text-[5px] font-black leading-[8px] text-center" [style.borderColor]="color(d.target) + '88'" [style.color]="color(d.target)">
-                {{ d.target.val }}
-              </span>
-            </div>
-            <span class="mt-1 line-clamp-2 text-[5px] font-bold leading-[1.1] text-slate-100/80 sm:text-[6px]">
-              {{ d.target.name }}
-            </span>
-            <div class="mt-auto space-y-[3px] pt-1">
-              <div class="h-[3px] w-full rounded-full" [style.background]="color(d.target) + '88'"></div>
-              <div class="h-[3px] w-2/3 rounded-full" [style.background]="color(d.target) + '55'"></div>
-            </div>
+            <app-elemental-card [card]="d.target.card" />
           </div>
 
-          <div class="ambient-impact" [style.borderColor]="color(d.target) + '88'"></div>
+          <div class="ambient-impact" style="border-color: #facc1588"></div>
           @for (shard of shards; track shard) {
-            <span class="ambient-shard" [style.background]="color(d.target) + 'aa'"></span>
+            <span class="ambient-shard" style="background: #facc15aa"></span>
           }
         </div>
       </div>
@@ -118,14 +103,6 @@ export class AmbientDuelComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.cancelTimers();
     this.media?.removeEventListener?.('change', this.onMotionPreference);
-  }
-
-  protected color(card: AmbientDuelCard): string {
-    return themeFor(card.element).color;
-  }
-
-  protected theme(card: AmbientDuelCard) {
-    return themeFor(card.element);
   }
 
   private readonly onMotionPreference = (event: MediaQueryListEvent): void => {

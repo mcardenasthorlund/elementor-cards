@@ -39,7 +39,7 @@ describe('CardInspectComponent', () => {
       '.inspect-art img',
     ) as HTMLImageElement | null;
     expect(art).toBeTruthy();
-    expect(art?.getAttribute('src')).toBe('assets/cards/fuego.png');
+    expect(art?.getAttribute('src')).toBe('assets/cards/fuego.webp');
     expect(fixture.nativeElement.textContent).not.toContain('Toca la carta para girarla');
 
     vi.advanceTimersByTime(180);

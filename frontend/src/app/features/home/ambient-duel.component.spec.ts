@@ -67,6 +67,8 @@ describe('AmbientDuelComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.ambient-duel')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.ambient-card')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.card-shell')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.ambient-bolt__path')).toHaveLength(2);
     expect(fixture.nativeElement.querySelectorAll('.ambient-shard')).toHaveLength(5);
 
     fixture.destroy();

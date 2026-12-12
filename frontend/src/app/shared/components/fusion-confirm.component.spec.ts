@@ -36,7 +36,7 @@ describe('FusionConfirmComponent', () => {
     const images = Array.from(
       fixture.nativeElement.querySelectorAll('img'),
     ) as HTMLImageElement[];
-    expect(images.some((img) => img.getAttribute('src') === 'assets/cards/luz-nivel2.png')).toBe(
+    expect(images.some((img) => img.getAttribute('src') === 'assets/cards/luz-nivel2.webp')).toBe(
       true,
     );
   });
@@ -54,7 +54,7 @@ describe('FusionConfirmComponent', () => {
     const images = Array.from(
       fixture.nativeElement.querySelectorAll('img'),
     ) as HTMLImageElement[];
-    expect(images.some((img) => img.getAttribute('src') === 'assets/cards/tierra-nivel2.png')).toBe(
+    expect(images.some((img) => img.getAttribute('src') === 'assets/cards/tierra-nivel2.webp')).toBe(
       true,
     );
   });

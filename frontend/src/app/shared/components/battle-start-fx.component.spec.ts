@@ -27,8 +27,8 @@ describe('BattleStartFxComponent', () => {
     const sources = [...fixture.nativeElement.querySelectorAll('img')].map((image: Element) =>
       image.getAttribute('src'),
     );
-    expect(sources).toContain('assets/cards/oscuridad-nivel2.png');
-    expect(sources).toContain('assets/cards/luz-nivel2.png');
+    expect(sources).toContain('assets/cards/oscuridad-nivel2.webp');
+    expect(sources).toContain('assets/cards/luz-nivel2.webp');
 
     const title = fixture.nativeElement.querySelector('.battle-start__title') as HTMLElement;
     expect(title.textContent?.trim().length).toBeGreaterThan(0);
