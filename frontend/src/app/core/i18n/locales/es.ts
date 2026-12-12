@@ -102,6 +102,13 @@ export const es = {
   'home.storyMode': 'Modo historia',
   'home.storyIntro': 'Campaña narrativa con desafíos y progresión.',
   'home.comingSoon': 'Próximamente',
+  'home.cinemaTag': 'Cinemática',
+  'home.cinemaTitle': 'Vídeo promocional',
+  'home.cinemaIntro': 'Descubre Elemental Fights en 20 segundos.',
+  'home.closeCinema': 'Cerrar',
+  'home.fullscreen': 'Pantalla completa',
+  'home.videoError': 'No se pudo cargar el vídeo.',
+  'home.openVideo': 'Abrir vídeo en una pestaña nueva',
   'home.roomsBadge': 'Salas ELM',
   'home.onlineHelp':
     'Crea una sala y comparte el código, o entra con el código de tu rival. Cada uno desde su dispositivo.',

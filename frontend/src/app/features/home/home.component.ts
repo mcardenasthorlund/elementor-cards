@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   BOT_DIFFICULTIES,
@@ -7,6 +7,7 @@ import {
 } from '@shared/index';
 import { LocalGameService } from '../../core/local-game.service';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { PROMO_MEDIA } from '../../core/promo-media';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
@@ -207,6 +208,41 @@ import { ModeIntroService } from './mode-intro.service';
 
         <button
           type="button"
+          class="glass-soft group relative mt-3 w-full max-w-3xl overflow-hidden rounded-3xl border border-cyan-300/25 text-left transition hover:border-cyan-300/60"
+          (click)="openCinema()"
+        >
+          <span class="relative block aspect-video w-full overflow-hidden">
+            <img
+              [src]="promo().cover"
+              alt=""
+              referrerpolicy="no-referrer"
+              decoding="async"
+              class="h-full w-full object-cover opacity-75 transition duration-500 group-hover:scale-[1.02] group-hover:opacity-90"
+            />
+            <span class="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/35 to-transparent"></span>
+            <span class="absolute inset-0 flex items-center justify-center">
+              <span class="cinema-play" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M8 5.5v13l11-6.5L8 5.5Z" />
+                </svg>
+              </span>
+            </span>
+            <span class="absolute inset-x-0 bottom-0 p-4">
+              <span class="block text-[9px] font-bold uppercase tracking-[0.22em] text-teal-300">
+                {{ i18n.t('home.cinemaTag') }}
+              </span>
+              <span class="mt-0.5 block text-lg font-black leading-tight text-white">
+                {{ i18n.t('home.cinemaTitle') }}
+              </span>
+              <span class="mt-1 block text-[10px] leading-snug text-slate-300">
+                {{ i18n.t('home.cinemaIntro') }}
+              </span>
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
           class="glass-soft mt-3 flex w-full max-w-2xl items-center gap-3 rounded-2xl p-4 text-left transition hover:bg-white/10"
           [attr.aria-label]="i18n.t('home.rulesAria')"
           (click)="rulesOpen.set(true)"
@@ -246,6 +282,45 @@ import { ModeIntroService } from './mode-intro.service';
         {{ i18n.t('home.footer') }}
       </footer>
     </main>
+
+    @if (cinemaOpen()) {
+      <div
+        class="cinema-overlay"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="i18n.t('home.cinemaTitle')"
+      >
+        <div class="cinema-overlay__bar">
+          <button type="button" class="cinema-overlay__action" (click)="openFullscreen()">
+            ⛶ {{ i18n.t('home.fullscreen') }}
+          </button>
+          <button type="button" class="cinema-overlay__close" (click)="closeCinema()">
+            ✕ {{ i18n.t('home.closeCinema') }}
+          </button>
+        </div>
+
+        <div id="cinema-player" class="cinema-player">
+          @if (!cinemaError()) {
+            <video
+              [src]="promo().video"
+              [poster]="promo().cover"
+              controls
+              autoplay
+              playsinline
+              preload="metadata"
+              (error)="cinemaError.set(true)"
+            ></video>
+          } @else {
+            <div class="cinema-error">
+              <p>{{ i18n.t('home.videoError') }}</p>
+              <a [href]="promo().video" target="_blank" rel="noopener noreferrer">
+                {{ i18n.t('home.openVideo') }}
+              </a>
+            </div>
+          }
+        </div>
+      </div>
+    }
 
     @if (pendingMode(); as mode) {
       <div
@@ -340,6 +415,14 @@ export class HomeComponent {
     this.i18n.t(this.difficultyKeys[this.difficulty()]),
   );
   protected readonly pendingMode = signal<'bot' | 'dev' | null>(null);
+  protected readonly cinemaOpen = signal(false);
+  protected readonly cinemaError = signal(false);
+  protected readonly promo = computed(() => PROMO_MEDIA[this.i18n.locale()]);
+
+  @HostListener('document:keydown.escape')
+  protected closeCinemaOnEscape(): void {
+    if (this.cinemaOpen()) this.closeCinema();
+  }
 
   protected difficultyOptionLabel(value: BotDifficulty): string {
     return this.i18n.t(this.difficultyKeys[value]);
@@ -370,6 +453,27 @@ export class HomeComponent {
 
   protected openStory(): void {
     void this.modeIntro.play('story', () => this.router.navigate(['/story']));
+  }
+
+  protected openCinema(): void {
+    void this.modeIntro.play('cinema', () => {
+      this.cinemaError.set(false);
+      this.cinemaOpen.set(true);
+    });
+  }
+
+  protected closeCinema(): void {
+    this.cinemaOpen.set(false);
+  }
+
+  protected async openFullscreen(): Promise<void> {
+    const player = document.getElementById('cinema-player');
+    if (!player) return;
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => undefined);
+      return;
+    }
+    await player.requestFullscreen?.().catch(() => undefined);
   }
 
   protected confirmStart(mode: 'bot' | 'dev'): void {

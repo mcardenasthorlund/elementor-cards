@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-export type ModeIntroId = 'duel' | 'royale' | 'story' | 'bot' | 'dev';
+export type ModeIntroId = 'duel' | 'royale' | 'story' | 'bot' | 'dev' | 'cinema';
 
 export type ModeIntroPhase =
   | 'preparing'

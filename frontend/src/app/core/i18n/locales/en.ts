@@ -98,6 +98,13 @@ export const en: Record<TranslationKey, string> = {
   'home.storyMode': 'Story mode',
   'home.storyIntro': 'Narrative campaign with challenges and progression.',
   'home.comingSoon': 'Coming soon',
+  'home.cinemaTag': 'Cinematic',
+  'home.cinemaTitle': 'Promo video',
+  'home.cinemaIntro': 'Discover Elemental Fights in 20 seconds.',
+  'home.closeCinema': 'Close',
+  'home.fullscreen': 'Fullscreen',
+  'home.videoError': 'The video could not be loaded.',
+  'home.openVideo': 'Open video in a new tab',
   'home.roomsBadge': 'ELM Rooms',
   'home.onlineHelp':
     'Create a room and share the code, or join with your rival’s code. Each one from their own device.',

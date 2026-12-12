@@ -13,6 +13,7 @@ const MODE_VISUALS: Record<ModeIntroId, ModeVisual> = {
   story: { image: 'assets/modes/story.webp', color: '#f0abfc' },
   bot: { image: 'assets/modes/bot.webp', color: '#a78bfa' },
   dev: { image: null, color: '#67e8f9' },
+  cinema: { image: null, color: '#5eead4' },
 };
 
 @Component({
@@ -36,7 +37,13 @@ const MODE_VISUALS: Record<ModeIntroId, ModeVisual> = {
           class="mode-intro__emblem"
           [class.mode-intro__emblem--visible]="state.phase === 'revealed'"
         >
-          @if (visual(state.mode).image; as image) {
+          @if (state.mode === 'cinema') {
+            <span class="mode-intro__dev-icon">
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5.5v13l11-6.5L8 5.5Z" />
+              </svg>
+            </span>
+          } @else if (visual(state.mode).image; as image) {
             <img
               [src]="image"
               width="256"
@@ -89,6 +96,8 @@ export class ModeIntroTransitionComponent {
         return this.i18n.t('home.botMode');
       case 'dev':
         return this.i18n.t('home.devMode');
+      case 'cinema':
+        return this.i18n.t('home.cinemaTag');
     }
   }
 }
