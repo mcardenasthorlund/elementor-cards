@@ -1,5 +1,5 @@
 /*
- * Element Fights - service worker network-only.
+ * Elemental Fights - service worker network-only.
  *
  * Este worker no guarda respuestas en Cache Storage. Su unica funcion es
  * controlar la version desplegada y migrar a los clientes que todavia tienen

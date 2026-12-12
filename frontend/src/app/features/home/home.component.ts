@@ -12,6 +12,7 @@ import { ManiacCreditComponent } from '../../shared/components/maniac-credit.com
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 import { AmbientBackdropComponent } from './ambient-backdrop.component';
 import { AmbientDuelComponent } from './ambient-duel.component';
+import { ModeIntroService } from './mode-intro.service';
 
 @Component({
   selector: 'app-home',
@@ -35,7 +36,7 @@ import { AmbientDuelComponent } from './ambient-duel.component';
           <div class="absolute inset-0 -z-10 rounded-full bg-cyan-400/20 blur-3xl"></div>
           <img
             src="assets/logo.webp"
-            alt="Element Fights"
+            alt="Elemental Fights"
             width="560"
             height="389"
             decoding="async"
@@ -50,11 +51,11 @@ import { AmbientDuelComponent } from './ambient-duel.component';
         <div class="mt-6 grid w-full max-w-3xl gap-3 text-left sm:grid-cols-3">
           <button
             type="button"
-            class="glass-soft group relative overflow-hidden rounded-3xl border border-violet-300/25 p-4 transition hover:border-violet-300/60 hover:bg-violet-400/10"
+            class="glass-soft group relative h-full overflow-hidden rounded-3xl border border-violet-300/25 p-4 transition hover:border-violet-300/60 hover:bg-violet-400/10 sm:text-center"
             (click)="openCasual()"
           >
             <span class="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-violet-400/20 blur-2xl"></span>
-            <span class="relative flex items-start gap-3 sm:flex-col sm:items-center sm:text-center">
+            <span class="relative flex h-full items-start gap-3 sm:flex-col sm:items-center sm:text-center">
               <img
                 src="assets/modes/casual.webp"
                 width="256"
@@ -79,11 +80,11 @@ import { AmbientDuelComponent } from './ambient-duel.component';
 
           <button
             type="button"
-            class="glass-soft group relative overflow-hidden rounded-3xl border border-amber-300/25 p-4 transition hover:border-amber-300/60 hover:bg-amber-400/10"
+            class="glass-soft group relative h-full overflow-hidden rounded-3xl border border-amber-300/25 p-4 transition hover:border-amber-300/60 hover:bg-amber-400/10 sm:text-center"
             (click)="openRoyale()"
           >
             <span class="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-amber-400/20 blur-2xl"></span>
-            <span class="relative flex items-start gap-3 sm:flex-col sm:items-center sm:text-center">
+            <span class="relative flex h-full items-start gap-3 sm:flex-col sm:items-center sm:text-center">
               <img
                 src="assets/modes/royale.webp"
                 width="256"
@@ -108,11 +109,11 @@ import { AmbientDuelComponent } from './ambient-duel.component';
 
           <button
             type="button"
-            class="glass-soft group relative overflow-hidden rounded-3xl border border-fuchsia-300/25 p-4 text-left transition hover:border-fuchsia-300/60 hover:bg-fuchsia-400/10"
+            class="glass-soft group relative h-full overflow-hidden rounded-3xl border border-fuchsia-300/25 p-4 transition hover:border-fuchsia-300/60 hover:bg-fuchsia-400/10 sm:text-center"
             (click)="openStory()"
           >
             <span class="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-fuchsia-400/20 blur-2xl"></span>
-            <div class="relative flex items-start gap-3 sm:flex-col sm:items-center sm:text-center">
+            <span class="relative flex h-full items-start gap-3 sm:flex-col sm:items-center sm:text-center">
               <img
                 src="assets/modes/story.webp"
                 width="256"
@@ -131,87 +132,77 @@ import { AmbientDuelComponent } from './ambient-duel.component';
                 <span class="mt-1 block text-[10px] leading-snug text-slate-400">
                   {{ i18n.t('home.storyIntro') }}
                 </span>
-                <span class="mt-2 flex items-center gap-1 text-[10px] font-black text-fuchsia-200">
-                  {{ i18n.t('story.enterMap') }}
-                  <span aria-hidden="true">›</span>
-                </span>
               </span>
-            </div>
+            </span>
           </button>
         </div>
 
         <div class="mt-3 grid w-full max-w-3xl gap-3 text-left sm:grid-cols-2">
           <button
             type="button"
-            class="glass-soft relative overflow-hidden rounded-2xl p-3 text-left transition hover:bg-white/10 sm:text-center"
+            class="glass-soft group relative h-full overflow-hidden rounded-3xl border border-violet-300/25 p-4 transition hover:border-violet-300/60 hover:bg-violet-400/10 sm:text-center"
             (click)="openBot()"
           >
-            <span class="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-violet-400/15 blur-2xl"></span>
-            <span class="relative block">
+            <span class="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-violet-400/20 blur-2xl"></span>
+            <span class="relative flex h-full items-start gap-3 sm:flex-col sm:items-center sm:text-center">
               <img
                 src="assets/modes/bot.webp"
                 width="256"
                 height="256"
                 alt=""
                 decoding="async"
-                class="mx-auto h-20 w-20 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.55)] sm:h-24 sm:w-24"
+                class="h-20 w-20 shrink-0 object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)] sm:h-24 sm:w-24"
               />
-              <span class="mt-2 block text-[9px] font-bold uppercase tracking-[0.22em] text-violet-300">
-                {{ i18n.t('home.singlePlayerMode') }}
-              </span>
-              <span class="block text-sm font-black text-white">{{ i18n.t('home.botMode') }}</span>
-              <span class="mt-1 block text-[10px] leading-snug text-slate-500">
-                {{ i18n.t('home.botIntro') }}
-              </span>
-              <span class="mt-2 flex items-center justify-center gap-1 text-[10px] font-black text-violet-200">
-                {{ i18n.t('home.playBot') }}
-                <span aria-hidden="true">›</span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-[9px] font-bold uppercase tracking-[0.22em] text-violet-300">
+                  {{ i18n.t('home.singlePlayerMode') }}
+                </span>
+                <span class="mt-0.5 block text-lg font-black leading-tight text-white">
+                  {{ i18n.t('home.botMode') }}
+                </span>
+                <span class="mt-1 block text-[10px] leading-snug text-slate-400">
+                  {{ i18n.t('home.botIntro') }}
+                </span>
               </span>
             </span>
           </button>
 
-          <div class="glass-soft relative overflow-hidden rounded-2xl p-3 sm:text-center">
-            <div class="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-cyan-400/15 blur-2xl"></div>
-            <div class="relative">
-              <div class="flex items-center gap-2 sm:flex-col sm:items-center">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center text-cyan-300 sm:h-12 sm:w-12">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    class="h-8 w-8 sm:h-10 sm:w-10"
-                    aria-hidden="true"
-                  >
-                    <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
-                    <path d="m6.5 9 3 3-3 3" />
-                    <path d="M13 15h4.5" />
-                  </svg>
+          <button
+            type="button"
+            class="glass-soft group relative h-full overflow-hidden rounded-3xl border border-cyan-300/25 p-4 transition hover:border-cyan-300/60 hover:bg-cyan-400/10 sm:text-center"
+            (click)="startDev()"
+          >
+            <span class="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-cyan-400/20 blur-2xl"></span>
+            <span class="relative flex h-full items-start gap-3 sm:flex-col sm:items-center sm:text-center">
+              <span class="flex h-20 w-20 shrink-0 items-center justify-center text-cyan-300 sm:h-24 sm:w-24">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="h-full w-full p-1"
+                  aria-hidden="true"
+                >
+                  <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
+                  <path d="m6.5 9 3 3-3 3" />
+                  <path d="M13 15h4.5" />
+                </svg>
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-[9px] font-bold uppercase tracking-[0.22em] text-slate-500">
+                  {{ i18n.t('home.testMode') }}
                 </span>
-                <div class="min-w-0">
-                  <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-500">
-                    {{ i18n.t('home.testMode') }}
-                  </p>
-                  <h3 class="text-sm font-black text-white">{{ i18n.t('home.devMode') }}</h3>
-                </div>
-              </div>
-              <p class="mt-2 text-[10px] leading-snug text-slate-500">
-                {{ i18n.t('home.devIntro') }}
-              </p>
-              <div class="mt-2 rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-2 text-[9px] leading-snug text-slate-500">
-                {{ i18n.t('home.devHint') }}
-              </div>
-              <button
-                type="button"
-                class="mt-2 w-full rounded-xl border border-cyan-300/30 bg-cyan-400/10 px-4 py-2.5 text-xs font-black text-cyan-100 transition hover:bg-cyan-400/20"
-                (click)="startDev()"
-              >
-                {{ i18n.t('home.openDev') }}
-              </button>
-            </div>
-          </div>
+                <span class="mt-0.5 block text-lg font-black leading-tight text-white">
+                  {{ i18n.t('home.devMode') }}
+                </span>
+                <span class="mt-1 block text-[10px] leading-snug text-slate-400">
+                  {{ i18n.t('home.devIntro') }}
+                </span>
+              </span>
+            </span>
+          </button>
         </div>
 
         <button
@@ -333,6 +324,7 @@ export class HomeComponent {
   protected readonly i18n = inject(I18nService);
   private readonly local = inject(LocalGameService);
   private readonly router = inject(Router);
+  private readonly modeIntro = inject(ModeIntroService);
 
   private readonly difficultyKeys: Record<BotDifficulty, 'difficulty.easy' | 'difficulty.normal' | 'difficulty.hard' | 'difficulty.expert'> = {
     easy: 'difficulty.easy',
@@ -361,23 +353,23 @@ export class HomeComponent {
   }
 
   protected openCasual(): void {
-    void this.router.navigate(['/online']);
+    void this.modeIntro.play('duel', () => this.router.navigate(['/online']));
   }
 
   protected openBot(): void {
-    this.pendingMode.set('bot');
+    void this.modeIntro.play('bot', () => this.pendingMode.set('bot'));
   }
 
   protected startDev(): void {
-    this.pendingMode.set('dev');
+    void this.modeIntro.play('dev', () => this.pendingMode.set('dev'));
   }
 
   protected openRoyale(): void {
-    void this.router.navigate(['/royale']);
+    void this.modeIntro.play('royale', () => this.router.navigate(['/royale']));
   }
 
   protected openStory(): void {
-    void this.router.navigate(['/story']);
+    void this.modeIntro.play('story', () => this.router.navigate(['/story']));
   }
 
   protected confirmStart(mode: 'bot' | 'dev'): void {

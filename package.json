@@ -1,6 +1,6 @@
 {
   "name": "elemental-cards",
-  "version": "0.1.0",
+  "version": "0.4.0-beta",
   "private": true,
   "description": "Elemental Cards - duelo tactico de cartas elementales",
   "workspaces": [

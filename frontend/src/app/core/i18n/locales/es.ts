@@ -6,10 +6,10 @@
  */
 export const es = {
   // Aplicación
-  'app.title': 'Element Fights',
+  'app.title': 'Elemental Fights',
   'app.description':
     'Duelos tácticos de cartas elementales. Juega contra el Bot Sistema, en modo local o compartiendo una sala online.',
-  'app.footer': 'Element Fights · v0.3.0 · Modos Bot y DEV',
+  'app.footer': 'Elemental Fights · v0.4.0-beta',
   'app.loadingGame': 'Cargando partida…',
   'app.restoringGame': 'Recuperando partida…',
 
@@ -127,7 +127,7 @@ export const es = {
   'home.instructions': 'Instrucciones del juego',
   'home.instructionsHelp': 'Reglas, dados, fusiones de cartas y habilidades.',
   'home.rulesAria': 'Abrir instrucciones del juego',
-  'home.footer': 'Element Fights · v0.3.0',
+  'home.footer': 'Elemental Fights · v0.4.0-beta',
   'home.confirmMatch': 'Confirmar partida',
   'home.confirmBotLine': 'Jugador 1 contra Bot Sistema · dificultad {difficulty}.',
   'home.confirmDevLine': 'Jugador 1 contra Jugador 2 en el mismo dispositivo.',
@@ -158,7 +158,7 @@ export const es = {
   'lobby.join': 'Unirse',
   'lobby.serverHelp':
     'La conexión se realiza contra el servidor de salas. Si se cae, podrás reconectar con el mismo código.',
-  'lobby.footer': 'Element Fights · online · {connection}',
+  'lobby.footer': 'Elemental Fights · online · {connection}',
 
   // Lobby Battle Royale
   'royale.tag': 'Modo Royale',
@@ -179,10 +179,10 @@ export const es = {
   'privacy.message':
     'Pasa el dispositivo a {name} y pulsa el botón cuando esté listo. La mano del rival permanece oculta.',
   'privacy.continue': 'Soy {name}, continuar',
-  'privacy.footer': 'Element Fights · modo local',
+  'privacy.footer': 'Elemental Fights · modo local',
   'maniac.madeBy': 'Realizado por',
   'maniac.studio': 'Estudio creador',
-  'maniac.creators': 'Creadores de Element Fights.',
+  'maniac.creators': 'Creadores de Elemental Fights.',
   'maniac.logoAlt': 'Logo de ManIAcStudio',
   'update.title': 'Actualización',
   'update.newVersion': 'Nueva versión disponible',

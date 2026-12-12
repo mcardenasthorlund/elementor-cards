@@ -2,10 +2,10 @@ import type { TranslationKey } from './es';
 
 export const en: Record<TranslationKey, string> = {
   // App
-  'app.title': 'Element Fights',
+  'app.title': 'Elemental Fights',
   'app.description':
     'Tactical elemental card duels. Play against the System Bot, in local mode or by sharing an online room.',
-  'app.footer': 'Element Fights · v0.3.0 · Bot and DEV modes',
+  'app.footer': 'Elemental Fights · v0.4.0-beta',
   'app.loadingGame': 'Loading game…',
   'app.restoringGame': 'Restoring game…',
 
@@ -123,7 +123,7 @@ export const en: Record<TranslationKey, string> = {
   'home.instructions': 'Game instructions',
   'home.instructionsHelp': 'Rules, dice, card fusions and abilities.',
   'home.rulesAria': 'Open game instructions',
-  'home.footer': 'Element Fights · v0.3.0',
+  'home.footer': 'Elemental Fights · v0.4.0-beta',
   'home.confirmMatch': 'Confirm match',
   'home.confirmBotLine': 'Player 1 against the System Bot · {difficulty} difficulty.',
   'home.confirmDevLine': 'Player 1 against Player 2 on the same device.',
@@ -154,7 +154,7 @@ export const en: Record<TranslationKey, string> = {
   'lobby.join': 'Join',
   'lobby.serverHelp':
     'The connection goes through the room server. If it drops, you can reconnect with the same code.',
-  'lobby.footer': 'Element Fights · online · {connection}',
+  'lobby.footer': 'Elemental Fights · online · {connection}',
 
   // Battle Royale lobby
   'royale.tag': 'Royale mode',
@@ -175,10 +175,10 @@ export const en: Record<TranslationKey, string> = {
   'privacy.message':
     'Hand the device to {name} and press the button when ready. The rival’s hand stays hidden.',
   'privacy.continue': 'I am {name}, continue',
-  'privacy.footer': 'Element Fights · local mode',
+  'privacy.footer': 'Elemental Fights · local mode',
   'maniac.madeBy': 'Made by',
   'maniac.studio': 'Creator studio',
-  'maniac.creators': 'Creators of Element Fights.',
+  'maniac.creators': 'Creators of Elemental Fights.',
   'maniac.logoAlt': 'ManIAcStudio logo',
   'update.title': 'Update',
   'update.newVersion': 'New version available',

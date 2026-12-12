@@ -44,7 +44,7 @@ describe('ManiacCreditComponent', () => {
 
     expect(dialog).toBeTruthy();
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(fixture.nativeElement.textContent).toContain('Creadores de Element Fights');
+    expect(fixture.nativeElement.textContent).toContain('Creadores de Elemental Fights');
     expect(
       fixture.nativeElement.querySelector('img[src="assets/logo-maniac.webp"]'),
     ).toBeTruthy();
