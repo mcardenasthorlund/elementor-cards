@@ -1,4 +1,5 @@
 import type { CardInstance } from '../models/card.model';
+import { normalizeAvatar, type AvatarConfig } from '../models/avatar.model';
 import type {
   GamePhase,
   GameState,
@@ -10,6 +11,7 @@ import { MAX_PLAYER_HP } from '../models/game-state.model';
 export interface PlayerView {
   id: PlayerId;
   name: string;
+  avatar: AvatarConfig;
   hp: number;
   maxHp: number;
   /** Campo propio completo; el rival se oculta hasta la revelación. */
@@ -45,7 +47,11 @@ export interface GameView {
  * - El campo rival permanece oculto hasta la revelación.
  * - El mazo solo expone su longitud.
  */
-export function toGameView(state: GameState, viewerId: PlayerId): GameView {
+export function toGameView(
+  state: GameState,
+  viewerId: PlayerId,
+  avatars: Partial<Record<PlayerId, AvatarConfig>> = {},
+): GameView {
   const fieldsRevealed = state.phase !== 'PREPARE';
   const players = {} as Record<PlayerId, PlayerView>;
 
@@ -57,6 +63,7 @@ export function toGameView(state: GameState, viewerId: PlayerId): GameView {
     players[playerId] = {
       id: player.id,
       name: player.name,
+      avatar: normalizeAvatar(avatars[playerId]),
       hp: player.hp,
       maxHp: MAX_PLAYER_HP,
       field: showField ? structuredClone(player.field) : [],

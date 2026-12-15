@@ -1,5 +1,6 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { DEFAULT_AVATAR } from '@shared/index';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { themeFor } from '../../core/element-theme';
@@ -7,6 +8,7 @@ import { AccountChipComponent } from '../../shared/components/account-chip.compo
 import { AccountModalComponent } from '../../shared/components/account-modal.component';
 import { ElementIconComponent } from '../../shared/components/element-icon.component';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
+import { PlayerAvatarComponent } from '../../shared/components/player-avatar.component';
 import { AmbientBackdropComponent } from '../home/ambient-backdrop.component';
 import {
   STORY_MAP_HEIGHT,
@@ -27,6 +29,7 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
     AmbientBackdropComponent,
     ElementIconComponent,
     LanguageToggleComponent,
+    PlayerAvatarComponent,
   ],
   template: `
     <app-ambient-backdrop />
@@ -135,12 +138,7 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
                 [style.top.%]="(phase.mapY / mapHeight) * 100"
                 aria-hidden="true"
               >
-                <svg viewBox="0 0 32 40" fill="none">
-                  <path d="M16 2 8 11l3 4-3 3 8 20 8-20-3-3 3-4-8-9Z" fill="#67e8f9" fill-opacity=".35" />
-                  <circle cx="16" cy="10" r="5" fill="#fef9c3" />
-                  <path d="M7 19h18l-3 12H10L7 19Z" fill="#312e81" />
-                  <path d="m16 7 2.2 4.4L23 12l-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8L9 12l4.8-.6L16 7Z" fill="#c084fc" />
-                </svg>
+                <app-player-avatar [avatar]="avatar()" [size]="34" />
               </span>
             }
           }
@@ -170,6 +168,7 @@ export class StoryMapComponent {
   protected readonly mapWidth = STORY_MAP_WIDTH;
   protected readonly mapHeight = STORY_MAP_HEIGHT;
   protected readonly progressLoading = signal(false);
+  protected readonly avatar = computed(() => this.auth.user()?.avatar ?? DEFAULT_AVATAR);
   protected readonly accountModalOpen = signal(false);
   protected readonly accountTab = signal<'login' | 'register'>('register');
 

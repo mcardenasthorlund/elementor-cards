@@ -10,10 +10,12 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { DEFAULT_AVATAR } from '@shared/index';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { themeFor } from '../../core/element-theme';
 import { AccountChipComponent } from '../../shared/components/account-chip.component';
+import { PlayerAvatarComponent } from '../../shared/components/player-avatar.component';
 import { StoryService } from './story.service';
 import { StoryEntryFxComponent } from './story-entry-fx.component';
 import {
@@ -32,7 +34,7 @@ const NPC_RANGE = 115;
 @Component({
   selector: 'app-story-world',
   standalone: true,
-  imports: [AccountChipComponent, StoryEntryFxComponent],
+  imports: [AccountChipComponent, PlayerAvatarComponent, StoryEntryFxComponent],
   template: `
     @if (phase(); as current) {
       <main class="app-shell flex min-h-[100dvh] flex-col">
@@ -111,14 +113,7 @@ const NPC_RANGE = 115;
                 [style.top.px]="player().y"
                 aria-hidden="true"
               >
-                <svg viewBox="0 0 32 44" fill="none">
-                  <ellipse cx="16" cy="41" rx="10" ry="3" fill="rgba(0,0,0,.45)" />
-                  <path d="M16 3 7 13l3 5-3 4 9 19 9-19-3-4 3-5L16 3Z" fill="currentColor" fill-opacity=".36" />
-                  <circle cx="16" cy="12" r="5.5" fill="#fef9c3" />
-                  <path d="M12 8c2-2 6-2 8 0" stroke="#c084fc" stroke-width="2" stroke-linecap="round" />
-                  <path d="M7 22h18l-3 14H10L7 22Z" fill="#312e81" />
-                  <path d="m16 9 2 4 4.3.6-3.1 3 .7 4.3L16 19l-3.9 1.9.7-4.3-3.1-3L14 13l2-4Z" fill="#c084fc" />
-                </svg>
+                <app-player-avatar [avatar]="avatar()" [size]="34" />
               </div>
             </div>
           }
@@ -209,6 +204,9 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
 
   protected readonly accent = computed(() =>
     this.phase() ? themeFor(this.phase()!.element).color : '#67e8f9',
+  );
+  protected readonly avatar = computed(
+    () => this.auth.user()?.avatar ?? DEFAULT_AVATAR,
   );
 
   private readonly directions = new Set<Direction>();

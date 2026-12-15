@@ -9,6 +9,13 @@
   @if (me(); as m) {
       @if (v.phase === 'PREPARE') {
         <main class="app-shell">
+          @if (duelPrepareIntro() && duelPreparePlayers(); as players) {
+            <app-duel-prepare-fx
+              [left]="players.left"
+              [right]="players.right"
+              (done)="finishDuelPrepare()"
+            />
+          }
           @if (!m.ready) {
             <app-preparation
               [player]="m"

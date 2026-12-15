@@ -1,7 +1,9 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { normalizeAvatar, type AvatarConfig } from '../../shared/src/index';
 
 const scrypt = promisify(scryptCallback);
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -22,6 +24,7 @@ const STORY_PHASE_IDS = new Set([
 export interface AccountUser {
   id: string;
   username: string;
+  avatar: AvatarConfig;
 }
 
 export interface StoryProgress {
@@ -40,6 +43,7 @@ interface AccountRecord {
   normalized: string;
   passwordSalt: string;
   passwordHash: string;
+  avatar?: AvatarConfig;
   sessions: SessionRecord[];
   createdAt: string;
 }
@@ -90,14 +94,37 @@ async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
   await rename(temp, file);
 }
 
+const DEFAULT_DATA_DIR = path.resolve(import.meta.dirname, '..', '..', 'data');
+
 export class AccountStore {
+  readonly dataDir: string;
   private readonly usersDir: string;
 
-  constructor(dataDir = process.env['DATA_DIR'] ?? path.resolve(process.cwd(), 'data')) {
-    this.usersDir = path.join(dataDir, 'users');
+  constructor(dataDir = process.env['DATA_DIR'] ?? DEFAULT_DATA_DIR) {
+    this.dataDir = path.resolve(dataDir);
+    this.usersDir = path.join(this.dataDir, 'users');
+    this.migrateLegacyUsers();
   }
 
-  async register(usernameInput: string, password: string): Promise<{ user: AccountUser; token: string }> {
+  /** Migra una sola vez los usuarios de la antigua carpeta backend/data. */
+  private migrateLegacyUsers(): void {
+    const legacyDir = path.resolve(import.meta.dirname, '..', 'data');
+    if (legacyDir === this.dataDir) return;
+    const legacyUsers = path.join(legacyDir, 'users');
+    if (existsSync(this.usersDir) || !existsSync(legacyUsers)) return;
+    try {
+      mkdirSync(this.dataDir, { recursive: true });
+      cpSync(legacyUsers, this.usersDir, { recursive: true });
+    } catch (error) {
+      console.warn('No se pudieron migrar los usuarios antiguos:', error);
+    }
+  }
+
+  async register(
+    usernameInput: string,
+    password: string,
+    avatarInput?: unknown,
+  ): Promise<{ user: AccountUser; token: string }> {
     const username = usernameInput.trim();
     validateCredentials(username, password);
     const normalized = normalizeUsername(username);
@@ -118,6 +145,7 @@ export class AccountStore {
       normalized,
       passwordSalt: salt,
       passwordHash: hash.toString('hex'),
+      avatar: normalizeAvatar(avatarInput),
       sessions: [{ tokenHash: hashToken(token), expiresAt: now + SESSION_TTL_MS }],
       createdAt: new Date(now).toISOString(),
     };
@@ -129,7 +157,7 @@ export class AccountStore {
       updatedAt: new Date(now).toISOString(),
     });
 
-    return { user: { id, username }, token };
+    return { user: this.toUser(account), token };
   }
 
   async login(usernameInput: string, password: string): Promise<{ user: AccountUser; token: string }> {
@@ -156,7 +184,7 @@ export class AccountStore {
       .concat({ tokenHash: hashToken(token), expiresAt: now + SESSION_TTL_MS });
     await writeJsonAtomic(path.join(this.userDir(id), 'account.json'), account);
 
-    return { user: { id, username: account.username }, token };
+    return { user: this.toUser(account), token };
   }
 
   async userForToken(token: string | undefined): Promise<AccountUser | null> {
@@ -164,7 +192,17 @@ export class AccountStore {
     const tokenHash = hashToken(token);
     const account = await this.findAccountByToken(tokenHash);
     if (!account) return null;
-    return { id: account.id, username: account.username };
+    return this.toUser(account);
+  }
+
+  async updateAvatar(userId: string, avatarInput: unknown): Promise<AccountUser> {
+    const account = await this.readAccount(userId);
+    if (!account) {
+      throw new AccountError('ACCOUNT_NOT_FOUND', 'Cuenta no encontrada.', 404);
+    }
+    account.avatar = normalizeAvatar(avatarInput);
+    await writeJsonAtomic(path.join(this.userDir(userId), 'account.json'), account);
+    return this.toUser(account);
   }
 
   async logout(token: string | undefined): Promise<void> {
@@ -206,6 +244,14 @@ export class AccountStore {
         ? progress.current
         : 'fuego';
     return { completed, current };
+  }
+
+  private toUser(account: AccountRecord): AccountUser {
+    return {
+      id: account.id,
+      username: account.username,
+      avatar: normalizeAvatar(account.avatar),
+    };
   }
 
   private userDir(id: string): string {

@@ -1,4 +1,5 @@
 export * from './models/card.model';
+export * from './models/avatar.model';
 export * from './models/game-state.model';
 export * from './data/card-factory';
 export * from './engine/damage';

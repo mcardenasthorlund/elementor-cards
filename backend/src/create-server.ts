@@ -58,6 +58,7 @@ export interface ElementalServer {
   io: Server<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
   rooms: RoomManager;
   controller: MatchController;
+  accounts: AccountStore;
   close: () => Promise<void>;
 }
 
@@ -65,6 +66,7 @@ const nameSchema = z.string().trim().min(1).max(24);
 const authSchema = z.object({
   username: z.string().max(64),
   password: z.string().max(128),
+  avatar: z.unknown().optional(),
 });
 const progressSchema = z.object({
   completed: z.array(z.string()).max(32).optional(),
@@ -96,6 +98,16 @@ function readCookie(header: string | undefined, name: string): string | undefine
     if (key === name) return decodeURIComponent(rest.join('='));
   }
   return undefined;
+}
+
+function readBearerToken(request: express.Request): string | undefined {
+  const header = request.headers.authorization;
+  if (!header?.startsWith('Bearer ')) return undefined;
+  return header.slice('Bearer '.length).trim() || undefined;
+}
+
+function readAuthToken(request: express.Request): string | undefined {
+  return readBearerToken(request) ?? readCookie(request.headers.cookie, SESSION_COOKIE);
 }
 
 function setSessionCookie(
@@ -206,7 +218,15 @@ function gameUpdate(
   if (!room.state) return null;
   return {
     version: room.version,
-    view: toGameView(room.state, playerId),
+    view: toGameView(
+      room.state,
+      playerId,
+      Object.fromEntries(
+        Object.values(room.players)
+          .filter((player): player is RoomPlayer => Boolean(player))
+          .map((player) => [player.id, player.avatar]),
+      ),
+    ),
     events,
     prompt: getAttackPrompt(room.state),
     fx,
@@ -255,9 +275,13 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
       return;
     }
     try {
-      const { user, token } = await accounts.register(parsed.data.username, parsed.data.password);
+      const { user, token } = await accounts.register(
+        parsed.data.username,
+        parsed.data.password,
+        parsed.data.avatar,
+      );
       setSessionCookie(request, response, token, SESSION_MAX_AGE_SECONDS);
-      response.status(201).json({ user });
+      response.status(201).json({ user, token });
     } catch (error) {
       sendAccountError(response, error);
     }
@@ -272,21 +296,21 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
     try {
       const { user, token } = await accounts.login(parsed.data.username, parsed.data.password);
       setSessionCookie(request, response, token, SESSION_MAX_AGE_SECONDS);
-      response.json({ user });
+      response.json({ user, token });
     } catch (error) {
       sendAccountError(response, error);
     }
   });
 
   app.post('/api/auth/logout', async (request, response) => {
-    const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+    const token = readAuthToken(request);
     await accounts.logout(token).catch(() => undefined);
     setSessionCookie(request, response, '', 0);
     response.status(204).end();
   });
 
   app.get('/api/auth/me', async (request, response) => {
-    const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+    const token = readAuthToken(request);
     const user = await accounts.userForToken(token);
     if (!user) {
       response.status(401).json({ error: 'No autenticado.' });
@@ -295,8 +319,23 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
     response.json({ user });
   });
 
+  app.put('/api/auth/avatar', async (request, response) => {
+    const token = readAuthToken(request);
+    const user = await accounts.userForToken(token);
+    if (!user) {
+      response.status(401).json({ error: 'No autenticado.' });
+      return;
+    }
+    try {
+      const updated = await accounts.updateAvatar(user.id, request.body);
+      response.json({ user: updated });
+    } catch (error) {
+      sendAccountError(response, error);
+    }
+  });
+
   app.get('/api/story/progress', async (request, response) => {
-    const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+    const token = readAuthToken(request);
     const user = await accounts.userForToken(token);
     if (!user) {
       response.status(401).json({ error: 'No autenticado.' });
@@ -306,7 +345,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
   });
 
   app.put('/api/story/progress', async (request, response) => {
-    const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+    const token = readAuthToken(request);
     const user = await accounts.userForToken(token);
     if (!user) {
       response.status(401).json({ error: 'No autenticado.' });
@@ -445,7 +484,10 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
   };
 
   io.use((socket, next) => {
-    const token = readCookie(socket.handshake.headers.cookie, SESSION_COOKIE);
+    const authToken = socket.handshake.auth?.['token'];
+    const handshakeToken = typeof authToken === 'string' ? authToken : undefined;
+    const token =
+      handshakeToken || readCookie(socket.handshake.headers.cookie, SESSION_COOKIE);
     void accounts
       .userForToken(token)
       .then((user) => {
@@ -466,6 +508,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         const { room, player } = rooms.create(socket.data.user?.username ?? parsed.data.name, {
           mode: parsed.data.mode as RoomMode | undefined,
           maxPlayers: parsed.data.maxPlayers,
+          avatar: socket.data.user?.avatar,
         });
         attach(socket, room, player);
         const response: RoomAck = {
@@ -493,6 +536,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         const { room, player } = rooms.join(
           parsed.data.code,
           socket.data.user?.username ?? parsed.data.name,
+          socket.data.user?.avatar,
         );
         attach(socket, room, player);
         syncClock(room);
@@ -820,6 +864,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
     io,
     rooms,
     controller,
+    accounts,
     close,
   };
 }

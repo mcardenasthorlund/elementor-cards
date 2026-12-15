@@ -47,6 +47,37 @@ describe('AccountStore', () => {
     expect(await store.userForToken(token)).toBeNull();
   });
 
+  it('guarda, actualiza y persiste el avatar', async () => {
+    const store = new AccountStore(dataDir);
+    const created = await store.register('Nora', 'secreto123', {
+      sex: 'female',
+      skinTone: 'tan',
+      hairStyle: 'long',
+      hairColor: 'purple',
+      outfit: 'mage',
+      shoes: 'sandals',
+    });
+    expect(created.user.avatar).toMatchObject({
+      sex: 'female',
+      hairStyle: 'long',
+      outfit: 'mage',
+    });
+
+    const updated = await store.updateAvatar(created.user.id, {
+      sex: 'male',
+      skinTone: 'deep',
+      hairStyle: 'spiky',
+      hairColor: 'blue',
+      outfit: 'armor',
+      shoes: 'greaves',
+    });
+    expect(updated.avatar.outfit).toBe('armor');
+
+    const reloaded = new AccountStore(dataDir);
+    const session = await reloaded.userForToken(created.token);
+    expect(session?.avatar).toEqual(updated.avatar);
+  });
+
   it('guarda y recupera el progreso de historia', async () => {
     const store = new AccountStore(dataDir);
     const { user } = await store.register('Nora', 'secreto123');

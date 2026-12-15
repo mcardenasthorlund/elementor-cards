@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { GameState, PlayerId, RoomMode, RoomStatus, RoomView } from '../../shared/src/index';
-import { createGame, TURN_MS } from '../../shared/src/index';
+import { createGame, normalizeAvatar, TURN_MS, type AvatarConfig } from '../../shared/src/index';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_PREFIX = 'ELM-';
@@ -11,6 +11,7 @@ export interface RoomPlayer {
   id: PlayerId;
   token: string;
   name: string;
+  avatar: AvatarConfig;
   socketId: string | null;
   connected: boolean;
 }
@@ -78,7 +79,7 @@ export class RoomManager {
 
   create(
     name: string,
-    options: { mode?: RoomMode; maxPlayers?: number } = {},
+    options: { mode?: RoomMode; maxPlayers?: number; avatar?: AvatarConfig } = {},
   ): { room: Room; player: RoomPlayer } {
     const code = this.generateCode();
     const mode = options.mode ?? 'duel';
@@ -88,6 +89,7 @@ export class RoomManager {
       id: 'P1',
       token: randomUUID(),
       name: normalizeName(name),
+      avatar: normalizeAvatar(options.avatar),
       socketId: null,
       connected: false,
     };
@@ -112,7 +114,11 @@ export class RoomManager {
     return { room, player };
   }
 
-  join(codeInput: string, name: string): { room: Room; player: RoomPlayer } {
+  join(
+    codeInput: string,
+    name: string,
+    avatar?: AvatarConfig,
+  ): { room: Room; player: RoomPlayer } {
     const code = normalizeRoomCode(codeInput);
     const room = this.rooms.get(code);
     if (!room) throw new RoomError('ROOM_NOT_FOUND', 'La sala no existe o ha caducado.');
@@ -129,6 +135,7 @@ export class RoomManager {
       id: seat,
       token: randomUUID(),
       name: normalizeName(name),
+      avatar: normalizeAvatar(avatar),
       socketId: null,
       connected: false,
     };

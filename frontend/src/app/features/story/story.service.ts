@@ -1,4 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
+import { authFetch } from '../../core/auth-token';
 import {
   STORY_PHASES,
   STORY_START_PHASE,
@@ -62,7 +63,7 @@ export class StoryService {
 
   async loadRemote(): Promise<boolean> {
     try {
-      const response = await fetch('/api/story/progress', { credentials: 'include' });
+      const response = await authFetch('/api/story/progress');
       if (!response.ok) return false;
       const data = (await response.json()) as {
         completed?: string[];
@@ -77,9 +78,8 @@ export class StoryService {
 
   async saveRemote(): Promise<boolean> {
     try {
-      const response = await fetch('/api/story/progress', {
+      const response = await authFetch('/api/story/progress', {
         method: 'PUT',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(this.snapshot()),
       });

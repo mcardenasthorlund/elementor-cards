@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, PlayerId } from '@shared/models/game-state.model';
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
-import { isFrozen, isFusionBase, type StickerId } from '@shared/index';
+import { isFrozen, isFusionBase, type AvatarConfig, type StickerId } from '@shared/index';
 import type { PlayerView } from '@shared/online/view';
 import { abilityName, abilityText, cardName, translatedText } from '../../core/i18n/card-i18n';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -17,6 +17,7 @@ import { CurseFxComponent } from '../../shared/components/curse-fx.component';
 import { DeathFxComponent } from '../../shared/components/death-fx.component';
 import { DebugMenuComponent, type DebugPlayer } from '../../shared/components/debug-menu.component';
 import { DiceRollerComponent } from '../../shared/components/dice-roller.component';
+import { DuelPrepareFxComponent } from '../../shared/components/duel-prepare-fx.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
 import { SelectionArrowComponent } from '../../shared/components/selection-arrow.component';
 import { SoundWaveComponent } from '../../shared/components/sound-wave.component';
@@ -53,6 +54,7 @@ interface PickerTarget {
     DeathFxComponent,
     DebugMenuComponent,
     DiceRollerComponent,
+    DuelPrepareFxComponent,
     FusionConfirmComponent,
     FusionFxComponent,
     LanguageToggleComponent,
@@ -105,6 +107,7 @@ export class OnlineGameBoardComponent {
 
   readonly restoring = signal(false);
   readonly battleIntro = signal(false);
+  readonly duelPrepareIntro = signal(false);
   readonly selectedAttackerId = signal<string | null>(null);
   readonly selectedTargetId = signal<string | null>(null);
   readonly selectedSecondaryTargetId = signal<string | null>(null);
@@ -185,6 +188,26 @@ export class OnlineGameBoardComponent {
   readonly viewerEliminated = computed(
     () => Boolean(this.me()?.eliminated && this.view()?.phase !== 'GAME_OVER'),
   );
+
+  readonly duelPreparePlayers = computed<{
+    left: { name: string; avatar: AvatarConfig };
+    right: { name: string; avatar: AvatarConfig };
+  } | null>(() => {
+    const view = this.view();
+    if (!view) return null;
+    const viewer = view.players[view.viewerId];
+    const rivalId = view.playerOrder.find((id) => id !== view.viewerId);
+    const rival = rivalId ? view.players[rivalId] : null;
+    if (!viewer || !rival) return null;
+    return {
+      left: { name: viewer.name, avatar: viewer.avatar },
+      right: { name: rival.name, avatar: rival.avatar },
+    };
+  });
+
+  protected finishDuelPrepare(): void {
+    this.duelPrepareIntro.set(false);
+  }
 
   readonly ranking = computed(() =>
     [...this.players()].sort(
@@ -684,6 +707,24 @@ export class OnlineGameBoardComponent {
       if (room?.status === 'WAITING') {
         void this.router.navigate([this.lobbyRoute()]);
       }
+    });
+
+    let previousPhase: string | null = null;
+    effect(() => {
+      const view = this.view();
+      if (!view) {
+        previousPhase = null;
+        return;
+      }
+      const phase = view.phase;
+      if (
+        phase === 'PREPARE' &&
+        previousPhase !== 'PREPARE' &&
+        this.room()?.mode !== 'royale'
+      ) {
+        this.duelPrepareIntro.set(true);
+      }
+      previousPhase = phase;
     });
 
     let sawPrepare = false;

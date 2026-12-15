@@ -23,6 +23,7 @@ import type { GameView } from '@shared/online/view';
 import { TURN_MS } from '@shared/index';
 import { PLAYER_DEFEAT_MS, PLAYER_VICTORY_MS } from '@shared/index';
 import { diceSettleMs } from '../shared/components/dice-timing';
+import { getAuthToken } from './auth-token';
 import { I18nService } from './i18n/i18n.service';
 import type { DiceState } from './local-game.service';
 import {
@@ -139,7 +140,13 @@ export class OnlineGameService {
   }
 
   connect(): void {
-    if (this.socket) return;
+    const token = getAuthToken() ?? undefined;
+    if (this.socket) {
+      const current = (this.socket.auth as { token?: string } | undefined)?.token;
+      if (current === token) return;
+      this.socket.disconnect();
+      this.socket = null;
+    }
     this.connection.set('connecting');
     const socket: OnlineSocket = io({
       path: '/socket.io',
@@ -148,6 +155,7 @@ export class OnlineGameService {
       reconnectionAttempts: Infinity,
       reconnectionDelay: 600,
       reconnectionDelayMax: 5000,
+      auth: { token },
     });
     this.socket = socket;
 
