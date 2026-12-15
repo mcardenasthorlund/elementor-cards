@@ -18,6 +18,10 @@ npm-debug.log*
 .env.local
 repo-key.txt
 
+# Datos de cuentas y progreso
+data/
+backend/data/
+
 # Editor / OS
 .vscode/
 .idea/

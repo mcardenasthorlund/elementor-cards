@@ -5,10 +5,12 @@ import {
   isBotDifficulty,
   type BotDifficulty,
 } from '@shared/index';
+import { AuthService } from '../../core/auth.service';
 import { LocalGameService } from '../../core/local-game.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { OnlineGameService } from '../../core/online-game.service';
 import { PROMO_MEDIA } from '../../core/promo-media';
+import { AccountChipComponent } from '../../shared/components/account-chip.component';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
@@ -21,6 +23,7 @@ import { ModeIntroService } from './mode-intro.service';
   selector: 'app-home',
   standalone: true,
   imports: [
+    AccountChipComponent,
     AmbientBackdropComponent,
     AmbientDuelComponent,
     LanguageToggleComponent,
@@ -32,7 +35,8 @@ import { ModeIntroService } from './mode-intro.service';
     <app-ambient-backdrop />
     <app-ambient-duel />
     <main class="app-shell relative z-10 flex min-h-[100dvh] flex-col">
-      <div class="absolute right-3 top-3 z-20">
+      <div class="absolute right-3 top-3 z-20 flex items-center gap-2">
+        <app-account-chip />
         <app-language-toggle />
       </div>
       <section class="fade-in flex flex-1 flex-col items-center justify-center py-6 text-center">
@@ -414,6 +418,7 @@ export class HomeComponent {
   protected readonly i18n = inject(I18nService);
   private readonly local = inject(LocalGameService);
   private readonly online = inject(OnlineGameService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly modeIntro = inject(ModeIntroService);
 
@@ -500,10 +505,11 @@ export class HomeComponent {
 
   protected confirmStart(mode: 'bot' | 'dev'): void {
     this.pendingMode.set(null);
+    const playerName = this.auth.user()?.username;
     if (mode === 'bot') {
-      this.local.startBotGame(this.difficulty());
+      this.local.startBotGame(this.difficulty(), playerName);
     } else {
-      this.local.startDevGame();
+      this.local.startDevGame(playerName);
     }
     void this.router.navigate(['/game']);
   }

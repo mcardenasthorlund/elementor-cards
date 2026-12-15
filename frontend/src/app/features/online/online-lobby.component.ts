@@ -1,7 +1,9 @@
 import { Component, HostListener, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { OnlineGameService } from '../../core/online-game.service';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { AccountChipComponent } from '../../shared/components/account-chip.component';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
@@ -9,7 +11,7 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
 @Component({
   selector: 'app-online-lobby',
   standalone: true,
-  imports: [LanguageToggleComponent, ManiacCreditComponent, RulesModalComponent],
+  imports: [AccountChipComponent, LanguageToggleComponent, ManiacCreditComponent, RulesModalComponent],
   template: `
     <main
       [class]="
@@ -36,6 +38,7 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
             </h1>
           </div>
           <div class="flex items-center gap-1.5">
+            <app-account-chip />
             <app-language-toggle />
             <button
               type="button"
@@ -47,7 +50,7 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
           </div>
         </header>
       } @else {
-        <header class="flex shrink-0 items-center justify-between gap-2">
+        <header class="flex shrink-0 items-start justify-between gap-2">
           <div class="min-w-0">
             <p class="text-[9px] font-bold uppercase tracking-[0.24em] text-violet-300">
               {{ isRoyale() ? i18n.t('royale.tag') : i18n.t('lobby.modeEyebrow') }}
@@ -56,24 +59,14 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
               {{ isRoyale() ? i18n.t('royale.title') : i18n.t('lobby.roomsTitle') }}
             </h1>
           </div>
-          <div class="flex shrink-0 items-center gap-1.5">
-            <app-language-toggle />
-            <button
-              type="button"
-              class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
-              (click)="rulesOpen.set(true)"
-            >
-              {{ i18n.t('common.rules') }}
-            </button>
-            <button
-              type="button"
-              class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
-              [attr.aria-label]="i18n.t('common.close')"
-              (click)="requestClose()"
-            >
-              ✕
-            </button>
-          </div>
+          <button
+            type="button"
+            class="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
+            [attr.aria-label]="i18n.t('common.close')"
+            (click)="requestClose()"
+          >
+            ✕
+          </button>
         </header>
       }
 
@@ -221,17 +214,31 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
               </p>
             }
 
-            <label class="mt-5 block">
-              <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{{ i18n.t('lobby.yourName') }}</span>
-              <input
-                type="text"
-                maxlength="16"
-                [value]="name()"
-                (input)="updateName($event)"
-                class="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm font-semibold text-white outline-none transition placeholder:text-slate-500 focus:border-violet-300/60 focus:bg-white/10"
-                [attr.placeholder]="i18n.t('home.playerPlaceholder')"
-              />
-            </label>
+            @if (auth.user(); as user) {
+              <div class="mt-5">
+                <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                  {{ i18n.t('lobby.yourName') }}
+                </span>
+                <div class="mt-1 flex items-center justify-between gap-2 rounded-xl border border-emerald-300/25 bg-emerald-400/10 px-3 py-2.5">
+                  <span class="truncate text-sm font-bold text-emerald-100">{{ user.username }}</span>
+                  <span class="shrink-0 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-emerald-300">
+                    {{ i18n.t('account.loggedIn') }}
+                  </span>
+                </div>
+              </div>
+            } @else {
+              <label class="mt-5 block">
+                <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{{ i18n.t('lobby.yourName') }}</span>
+                <input
+                  type="text"
+                  maxlength="16"
+                  [value]="name()"
+                  (input)="updateName($event)"
+                  class="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm font-semibold text-white outline-none transition placeholder:text-slate-500 focus:border-violet-300/60 focus:bg-white/10"
+                  [attr.placeholder]="i18n.t('home.playerPlaceholder')"
+                />
+              </label>
+            }
 
             <button
               type="button"
@@ -297,6 +304,7 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
 export class OnlineLobbyComponent {
   protected readonly i18n = inject(I18nService);
   protected readonly game = inject(OnlineGameService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   readonly modal = input(false);
@@ -359,7 +367,7 @@ export class OnlineLobbyComponent {
 
   protected async create(): Promise<void> {
     this.busy.set(true);
-    await this.game.createRoom(this.name().trim() || this.i18n.t('common.player'), {
+    await this.game.createRoom(this.playerName(), {
       mode: this.isRoyale() ? 'royale' : 'duel',
       maxPlayers: this.isRoyale() ? 3 : 2,
     });
@@ -376,8 +384,12 @@ export class OnlineLobbyComponent {
     const code = this.code().trim();
     if (code.length < 3) return;
     this.busy.set(true);
-    await this.game.joinRoom(code, this.name().trim() || this.i18n.t('common.player'));
+    await this.game.joinRoom(code, this.playerName());
     this.busy.set(false);
+  }
+
+  private playerName(): string {
+    return this.auth.user()?.username ?? (this.name().trim() || this.i18n.t('common.player'));
   }
 
   protected copyCode(code: string): void {

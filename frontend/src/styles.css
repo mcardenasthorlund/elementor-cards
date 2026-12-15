@@ -6056,5 +6056,67 @@ button {
   display: block;
 }
 
+/* ---------- Cuenta de jugador ---------- */
+
+.account-chip {
+  display: flex;
+  max-width: 190px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.6);
+  padding: 5px 10px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #e2e8f0;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.account-chip--login {
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.account-chip--login:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.account-chip__dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+}
+
+.account-chip__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-chip__action {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 9px;
+  font-weight: 800;
+  color: #94a3b8;
+  text-decoration: underline;
+}
+
+.account-chip__action:hover {
+  color: #fda4af;
+}
+
+.account-modal {
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+
 
 

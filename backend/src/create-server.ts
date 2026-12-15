@@ -23,12 +23,14 @@ import {
   type StickerId,
 } from '../../shared/src/index';
 import { MatchController, MatchError } from './match-controller';
+import { AccountError, AccountStore, type AccountUser } from './account-store';
 import { RoomError, RoomManager, type Room, type RoomPlayer } from './room-manager';
 import { TurnClock } from './turn-clock';
 
 interface SocketData {
   roomCode?: string;
   playerId?: PlayerId;
+  user?: AccountUser;
 }
 
 type ElementalSocket = Socket<
@@ -46,6 +48,8 @@ export interface ElementalServerOptions {
   debugTools?: boolean;
   /** Sobrescribe la duración de la cinemática de inicio (tests). */
   battleIntroMs?: number;
+  /** Directorio de datos de cuentas y progreso (tests). */
+  dataDir?: string;
 }
 
 export interface ElementalServer {
@@ -58,6 +62,14 @@ export interface ElementalServer {
 }
 
 const nameSchema = z.string().trim().min(1).max(24);
+const authSchema = z.object({
+  username: z.string().max(64),
+  password: z.string().max(128),
+});
+const progressSchema = z.object({
+  completed: z.array(z.string()).max(32).optional(),
+  current: z.string().max(32).optional(),
+});
 const codeSchema = z.string().trim().min(3).max(16);
 const createSchema = z.object({
   name: nameSchema,
@@ -74,6 +86,31 @@ const stickerSchema = z.object({
 const STICKER_MIN_INTERVAL_MS = 1_200;
 const STICKER_WINDOW_MS = 12_000;
 const STICKER_MAX_PER_WINDOW = 6;
+const SESSION_COOKIE = 'elemental_session';
+const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+
+function readCookie(header: string | undefined, name: string): string | undefined {
+  if (!header) return undefined;
+  for (const part of header.split(';')) {
+    const [key, ...rest] = part.trim().split('=');
+    if (key === name) return decodeURIComponent(rest.join('='));
+  }
+  return undefined;
+}
+
+function setSessionCookie(
+  request: express.Request,
+  response: express.Response,
+  token: string,
+  maxAgeSeconds: number,
+): void {
+  const secure =
+    request.secure || request.headers['x-forwarded-proto'] === 'https';
+  response.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}; Max-Age=${maxAgeSeconds}; Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`,
+  );
+}
 
 const abilityTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('self') }),
@@ -198,8 +235,90 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
   });
 
   const origins = allowedOrigins();
-  app.use(cors({ origin: origins, credentials: false }));
+  app.use(cors({ origin: origins, credentials: true }));
   app.use(express.json({ limit: '32kb' }));
+
+  const accounts = new AccountStore(options.dataDir);
+
+  const sendAccountError = (response: express.Response, error: unknown): void => {
+    if (error instanceof AccountError) {
+      response.status(error.status).json({ error: error.message, code: error.code });
+      return;
+    }
+    response.status(500).json({ error: 'Error interno de la cuenta.' });
+  };
+
+  app.post('/api/auth/register', async (request, response) => {
+    const parsed = authSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: 'Datos de cuenta no válidos.' });
+      return;
+    }
+    try {
+      const { user, token } = await accounts.register(parsed.data.username, parsed.data.password);
+      setSessionCookie(request, response, token, SESSION_MAX_AGE_SECONDS);
+      response.status(201).json({ user });
+    } catch (error) {
+      sendAccountError(response, error);
+    }
+  });
+
+  app.post('/api/auth/login', async (request, response) => {
+    const parsed = authSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: 'Datos de cuenta no válidos.' });
+      return;
+    }
+    try {
+      const { user, token } = await accounts.login(parsed.data.username, parsed.data.password);
+      setSessionCookie(request, response, token, SESSION_MAX_AGE_SECONDS);
+      response.json({ user });
+    } catch (error) {
+      sendAccountError(response, error);
+    }
+  });
+
+  app.post('/api/auth/logout', async (request, response) => {
+    const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+    await accounts.logout(token).catch(() => undefined);
+    setSessionCookie(request, response, '', 0);
+    response.status(204).end();
+  });
+
+  app.get('/api/auth/me', async (request, response) => {
+    const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+    const user = await accounts.userForToken(token);
+    if (!user) {
+      response.status(401).json({ error: 'No autenticado.' });
+      return;
+    }
+    response.json({ user });
+  });
+
+  app.get('/api/story/progress', async (request, response) => {
+    const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+    const user = await accounts.userForToken(token);
+    if (!user) {
+      response.status(401).json({ error: 'No autenticado.' });
+      return;
+    }
+    response.json(await accounts.getProgress(user.id));
+  });
+
+  app.put('/api/story/progress', async (request, response) => {
+    const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+    const user = await accounts.userForToken(token);
+    if (!user) {
+      response.status(401).json({ error: 'No autenticado.' });
+      return;
+    }
+    const parsed = progressSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: 'Progreso no válido.' });
+      return;
+    }
+    response.json(await accounts.saveProgress(user.id, parsed.data));
+  });
 
   app.get('/api/health', (_request, response) => {
     response.json({ ok: true, service: 'elemental-cards', uptime: process.uptime() });
@@ -233,7 +352,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
     DefaultEventsMap,
     SocketData
   >(httpServer, {
-    cors: { origin: origins, credentials: false },
+    cors: { origin: origins, credentials: true },
   });
 
   const debugTools = options.debugTools ?? process.env['DEBUG_TOOLS'] !== 'false';
@@ -325,6 +444,17 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
     socket.data.playerId = player.id;
   };
 
+  io.use((socket, next) => {
+    const token = readCookie(socket.handshake.headers.cookie, SESSION_COOKIE);
+    void accounts
+      .userForToken(token)
+      .then((user) => {
+        if (user) socket.data.user = user;
+        next();
+      })
+      .catch(() => next());
+  });
+
   io.on('connection', (socket) => {
     socket.on('room:create', (payload, ack) => {
       const parsed = createSchema.safeParse(payload);
@@ -333,7 +463,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         return;
       }
       try {
-        const { room, player } = rooms.create(parsed.data.name, {
+        const { room, player } = rooms.create(socket.data.user?.username ?? parsed.data.name, {
           mode: parsed.data.mode as RoomMode | undefined,
           maxPlayers: parsed.data.maxPlayers,
         });
@@ -360,7 +490,10 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         return;
       }
       try {
-        const { room, player } = rooms.join(parsed.data.code, parsed.data.name);
+        const { room, player } = rooms.join(
+          parsed.data.code,
+          socket.data.user?.username ?? parsed.data.name,
+        );
         attach(socket, room, player);
         syncClock(room);
         const response: RoomAck = {

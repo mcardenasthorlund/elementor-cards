@@ -1,7 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { themeFor } from '../../core/element-theme';
+import { AccountChipComponent } from '../../shared/components/account-chip.component';
+import { AccountModalComponent } from '../../shared/components/account-modal.component';
 import { ElementIconComponent } from '../../shared/components/element-icon.component';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { AmbientBackdropComponent } from '../home/ambient-backdrop.component';
@@ -18,7 +21,13 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
 @Component({
   selector: 'app-story-map',
   standalone: true,
-  imports: [AmbientBackdropComponent, ElementIconComponent, LanguageToggleComponent],
+  imports: [
+    AccountChipComponent,
+    AccountModalComponent,
+    AmbientBackdropComponent,
+    ElementIconComponent,
+    LanguageToggleComponent,
+  ],
   template: `
     <app-ambient-backdrop />
     <main class="app-shell relative z-10 flex min-h-[100dvh] flex-col">
@@ -40,11 +49,35 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
           <span class="hidden rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-slate-300 sm:inline">
             {{ i18n.t('story.progress', { done: story.progress(), total: story.total }) }}
           </span>
+          <app-account-chip />
           <app-language-toggle />
         </div>
       </header>
 
-      <section class="flex flex-1 flex-col items-center py-5">
+        @if (auth.loading() || progressLoading()) {
+          <section class="flex flex-1 flex-col items-center justify-center py-10 text-center">
+            <div class="h-10 w-10 animate-spin rounded-full border-2 border-violet-300/30 border-t-violet-300"></div>
+            <p class="mt-4 text-sm font-bold text-white">{{ i18n.t('lobby.restoring') }}</p>
+          </section>
+        } @else if (!auth.user()) {
+          <section class="flex flex-1 flex-col items-center justify-center py-10 text-center">
+            <div class="glass w-full max-w-md rounded-3xl p-6">
+              <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-fuchsia-300">
+                {{ i18n.t('story.tag') }}
+              </p>
+              <h2 class="mt-2 text-2xl font-black text-white">{{ i18n.t('account.gateTitle') }}</h2>
+              <p class="mt-2 text-sm leading-relaxed text-slate-400">{{ i18n.t('account.gateText') }}</p>
+              <button
+                type="button"
+                class="mt-5 w-full rounded-2xl bg-gradient-to-r from-violet-300 to-fuchsia-300 px-5 py-3 text-sm font-black text-slate-950 transition hover:from-violet-200 hover:to-fuchsia-200"
+                (click)="openAccount()"
+              >
+                {{ i18n.t('account.gateButton') }}
+              </button>
+            </div>
+          </section>
+        } @else {
+        <section class="flex flex-1 flex-col items-center py-5">
         <p class="max-w-lg text-center text-xs leading-relaxed text-slate-400">
           {{ i18n.t('story.subtitle') }}
         </p>
@@ -117,17 +150,62 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
           {{ i18n.t('story.mapHint') }}
         </p>
       </section>
+        }
     </main>
+
+    <app-account-modal
+      [open]="accountModalOpen()"
+      [initialTab]="accountTab()"
+      (closed)="accountModalOpen.set(false)"
+    />
   `,
 })
 export class StoryMapComponent {
   protected readonly i18n = inject(I18nService);
   protected readonly story = inject(StoryService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   protected readonly phases = STORY_PHASES;
   protected readonly mapWidth = STORY_MAP_WIDTH;
   protected readonly mapHeight = STORY_MAP_HEIGHT;
+  protected readonly progressLoading = signal(false);
+  protected readonly accountModalOpen = signal(false);
+  protected readonly accountTab = signal<'login' | 'register'>('register');
+
+  private loadedUserId: string | null = null;
+  private accountPrompted = false;
+
+  constructor() {
+    effect(() => {
+      if (this.auth.loading()) return;
+      const user = this.auth.user();
+      if (!user) {
+        this.loadedUserId = null;
+        this.story.reset();
+        if (!this.accountPrompted) {
+          this.accountPrompted = true;
+          this.openAccount();
+        }
+        return;
+      }
+      if (this.loadedUserId === user.id) return;
+      this.loadedUserId = user.id;
+      this.accountPrompted = false;
+      void this.loadProgress();
+    });
+  }
+
+  protected openAccount(): void {
+    this.accountTab.set('register');
+    this.accountModalOpen.set(true);
+  }
+
+  private async loadProgress(): Promise<void> {
+    this.progressLoading.set(true);
+    await this.story.loadRemote();
+    this.progressLoading.set(false);
+  }
 
   protected phaseName(phase: StoryPhase): string {
     return this.i18n.td(`element.${phase.element}`);

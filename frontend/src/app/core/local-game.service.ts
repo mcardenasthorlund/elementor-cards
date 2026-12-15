@@ -180,18 +180,18 @@ export class LocalGameService {
     this.startGameWithMode(p1Name, p2Name, 'dev', this.difficulty());
   }
 
-  startDevGame(): void {
+  startDevGame(p1Name?: string): void {
     this.startGameWithMode(
-      this.i18n.t('common.player1'),
+      p1Name ?? this.i18n.t('common.player1'),
       this.i18n.t('common.player2'),
       'dev',
       this.difficulty(),
     );
   }
 
-  startBotGame(difficulty: BotDifficulty): void {
+  startBotGame(difficulty: BotDifficulty, p1Name?: string): void {
     this.startGameWithMode(
-      this.i18n.t('common.player1'),
+      p1Name ?? this.i18n.t('common.player1'),
       this.i18n.t('common.bot'),
       'bot',
       difficulty,
@@ -199,10 +199,11 @@ export class LocalGameService {
   }
 
   restartGame(): void {
+    const p1Name = this.state()?.players.P1.name;
     if (this.mode() === 'bot') {
-      this.startBotGame(this.difficulty());
+      this.startBotGame(this.difficulty(), p1Name);
     } else {
-      this.startDevGame();
+      this.startDevGame(p1Name);
     }
   }
 

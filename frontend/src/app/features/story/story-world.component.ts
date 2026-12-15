@@ -10,8 +10,10 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { themeFor } from '../../core/element-theme';
+import { AccountChipComponent } from '../../shared/components/account-chip.component';
 import { StoryService } from './story.service';
 import { StoryEntryFxComponent } from './story-entry-fx.component';
 import {
@@ -30,7 +32,7 @@ const NPC_RANGE = 115;
 @Component({
   selector: 'app-story-world',
   standalone: true,
-  imports: [StoryEntryFxComponent],
+  imports: [AccountChipComponent, StoryEntryFxComponent],
   template: `
     @if (phase(); as current) {
       <main class="app-shell flex min-h-[100dvh] flex-col">
@@ -48,9 +50,12 @@ const NPC_RANGE = 115;
             </p>
             <h1 class="text-lg font-black text-white">{{ phaseName() }}</h1>
           </div>
-          <span class="hidden rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-slate-400 sm:inline">
-            {{ i18n.t('story.moveHint') }}
-          </span>
+          <div class="flex items-center gap-2">
+            <app-account-chip />
+            <span class="hidden rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-slate-400 sm:inline">
+              {{ i18n.t('story.moveHint') }}
+            </span>
+          </div>
         </header>
 
         <section
@@ -180,6 +185,7 @@ const NPC_RANGE = 115;
 export class StoryWorldComponent implements AfterViewInit, OnDestroy {
   protected readonly i18n = inject(I18nService);
   private readonly story = inject(StoryService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -214,7 +220,7 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     const phase = this.phase();
-    if (!phase || !this.story.isUnlocked(phase)) {
+    if (!phase || !this.auth.user() || !this.story.isUnlocked(phase)) {
       void this.router.navigate(['/story']);
       return;
     }
@@ -296,7 +302,10 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
 
   protected backToMap(): void {
     const phase = this.phase();
-    if (phase) this.story.completePhase(phase.id);
+    if (phase) {
+      this.story.completePhase(phase.id);
+      void this.story.saveRemote();
+    }
     void this.router.navigate(['/story']);
   }
 

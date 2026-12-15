@@ -40,16 +40,66 @@ export class StoryService {
     completed.add(phaseId);
     this.completedIds.set(completed);
 
-    const next = STORY_PHASES.find(
-      (phase) =>
-        !completed.has(phase.id) &&
-        phase.requires.every((required) => completed.has(required)),
+    const next = this.nextAvailable(completed);
+    this.currentId.set(next ?? phaseId);
+  }
+
+  snapshot(): { completed: string[]; current: string } {
+    return {
+      completed: [...this.completedIds()],
+      current: this.currentId(),
+    };
+  }
+
+  setProgress(completedInput: readonly string[], currentInput: string): void {
+    const completed = new Set(
+      completedInput.filter((id) => phaseById(id) !== null),
     );
-    this.currentId.set(next?.id ?? phaseId);
+    this.completedIds.set(completed);
+    const current = phaseById(currentInput);
+    this.currentId.set(current?.id ?? this.nextAvailable(completed) ?? STORY_START_PHASE);
+  }
+
+  async loadRemote(): Promise<boolean> {
+    try {
+      const response = await fetch('/api/story/progress', { credentials: 'include' });
+      if (!response.ok) return false;
+      const data = (await response.json()) as {
+        completed?: string[];
+        current?: string;
+      };
+      this.setProgress(data.completed ?? [], data.current ?? STORY_START_PHASE);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async saveRemote(): Promise<boolean> {
+    try {
+      const response = await fetch('/api/story/progress', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(this.snapshot()),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
   }
 
   reset(): void {
     this.completedIds.set(new Set());
     this.currentId.set(STORY_START_PHASE);
+  }
+
+  private nextAvailable(completed: ReadonlySet<string>): string | null {
+    const next = STORY_PHASES.find(
+      (phase) =>
+        !completed.has(phase.id) &&
+        phase.requires.every((required) => completed.has(required)),
+    );
+    return next?.id ?? null;
   }
 }
