@@ -188,6 +188,7 @@ const intentSchema = z.discriminatedUnion('type', [
     type: z.literal('attack'),
     attackerId: z.string().min(1),
     targetId: z.string().min(1).nullable(),
+    secondaryTargetId: z.string().min(1).nullable().optional(),
   }),
   z.object({
     type: z.literal('swap'),
@@ -692,19 +693,31 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
           ack?.({ ok: false, error: socketError('INVALID_ACTION', 'El atacante no es válido.') });
           return;
         }
-        if (intent.targetId) {
-          const target = state.playerOrder
+        const targetIds = [intent.targetId, intent.secondaryTargetId].filter(
+          (id): id is string => Boolean(id),
+        );
+        if (targetIds.length > 0) {
+          const rivalFields = state.playerOrder
             .filter(
               (id) => id !== playerId && !state.players[id]?.eliminated,
             )
-            .flatMap((id) => state.players[id]!.field)
-            .find(
-              (card) => card.instanceId === intent.targetId && card.currentHp > 0,
-            );
-          if (!target) {
+            .flatMap((id) => state.players[id]!.field);
+          const valid = targetIds.every((id) =>
+            rivalFields.some(
+              (card) => card.instanceId === id && card.currentHp > 0,
+            ),
+          );
+          if (!valid) {
             ack?.({ ok: false, error: socketError('INVALID_ACTION', 'El objetivo no es válido.') });
             return;
           }
+        }
+        if (
+          intent.secondaryTargetId &&
+          intent.secondaryTargetId === intent.targetId
+        ) {
+          ack?.({ ok: false, error: socketError('INVALID_ACTION', 'Los objetivos deben ser distintos.') });
+          return;
         }
       }
       if (intent.type === 'swap' && !intent.instanceIds.every((id) => ownIds.has(id))) {

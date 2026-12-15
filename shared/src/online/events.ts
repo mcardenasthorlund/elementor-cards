@@ -100,7 +100,12 @@ export interface GameActionAck {
 /** Intención efímera de selección. No forma parte del estado autoritativo. */
 export type PlayerIntent =
   | { type: 'idle' }
-  | { type: 'attack'; attackerId: string; targetId: string | null }
+  | {
+      type: 'attack';
+      attackerId: string;
+      targetId: string | null;
+      secondaryTargetId?: string | null;
+    }
   | { type: 'swap'; instanceIds: string[] };
 
 export interface IntentUpdate {

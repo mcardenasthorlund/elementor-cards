@@ -468,19 +468,27 @@ export class OnlineGameBoardComponent {
     if (!intent || intent.type === 'idle') return null;
 
     const rival = view.players[active];
-    const me = view.players[view.viewerId];
-    if (!rival || !me) return null;
+    if (!rival) return null;
     if (intent.type === 'attack') {
       const attacker = rival.field.find(
         (card) => card.instanceId === intent.attackerId && card.currentHp > 0,
       );
       if (!attacker) return null;
-      const target = intent.targetId
-        ? (me.field.find(
-            (card) => card.instanceId === intent.targetId && card.currentHp > 0,
-          ) ?? null)
-        : null;
-      return { type: 'attack' as const, attacker, target };
+      const otherFields = view.playerOrder
+        .filter((id) => id !== active)
+        .flatMap((id) => view.players[id]?.field ?? []);
+      const findTarget = (instanceId: string | null | undefined) =>
+        instanceId
+          ? (otherFields.find(
+              (card) => card.instanceId === instanceId && card.currentHp > 0,
+            ) ?? null)
+          : null;
+      return {
+        type: 'attack' as const,
+        attacker,
+        target: findTarget(intent.targetId),
+        secondaryTarget: findTarget(intent.secondaryTargetId),
+      };
     }
     if (intent.type === 'swap') {
       const cards = rival.field.filter((card) =>
@@ -512,6 +520,7 @@ export class OnlineGameBoardComponent {
       return {
         attackerId: this.selectedId(),
         targetId: this.displayTargetId(),
+        secondaryTargetId: this.selectedSecondaryTarget()?.instanceId ?? null,
         tone: 'self' as const,
       };
     }
@@ -520,10 +529,16 @@ export class OnlineGameBoardComponent {
       return {
         attackerId: intent.attacker.instanceId,
         targetId: intent.target?.instanceId ?? null,
+        secondaryTargetId: intent.secondaryTarget?.instanceId ?? null,
         tone: 'rival' as const,
       };
     }
-    return { attackerId: null, targetId: null, tone: 'rival' as const };
+    return {
+      attackerId: null,
+      targetId: null,
+      secondaryTargetId: null,
+      tone: 'rival' as const,
+    };
   });
 
   readonly targetableIds = computed<ReadonlySet<string>>(() => {
@@ -1156,6 +1171,7 @@ export class OnlineGameBoardComponent {
       type: 'attack',
       attackerId: attacker.instanceId,
       targetId: target && this.targetableIds().has(target) ? target : null,
+      secondaryTargetId: this.selectedSecondaryTarget()?.instanceId ?? null,
     });
   }
 

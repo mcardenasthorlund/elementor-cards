@@ -384,6 +384,13 @@
   [targetId]="arrowState().targetId"
   [tone]="arrowState().tone"
 />
+@if (arrowState().secondaryTargetId) {
+  <app-selection-arrow
+    [attackerId]="arrowState().attackerId"
+    [targetId]="arrowState().secondaryTargetId"
+    [tone]="arrowState().tone"
+  />
+}
 <app-sound-wave [active]="suddenDeath()" />
 <app-battle-start-fx [active]="battleIntro()" (done)="battleIntro.set(false)" />
 <app-match-result-fx [fx]="resultFx()" />
