@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { OnlineGameService } from '../../core/online-game.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -11,44 +11,99 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
   standalone: true,
   imports: [LanguageToggleComponent, ManiacCreditComponent, RulesModalComponent],
   template: `
-    <main class="app-shell flex min-h-[100dvh] flex-col">
-      <header class="flex items-center justify-between">
-        <button
-          type="button"
-          class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
-          (click)="goHome()"
-        >
-          {{ i18n.t('lobby.backHome') }}
-        </button>
-        <div class="text-center">
-          <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-violet-300">
-            {{ isRoyale() ? i18n.t('royale.tag') : i18n.t('lobby.modeEyebrow') }}
-          </p>
-          <h1 class="text-lg font-black text-white">
-            {{ isRoyale() ? i18n.t('royale.title') : i18n.t('lobby.roomsTitle') }}
-          </h1>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <app-language-toggle />
+    <main
+      [class]="
+        modal()
+          ? 'flex max-h-[88dvh] flex-col overflow-y-auto p-4 sm:p-5'
+          : 'app-shell flex min-h-[100dvh] flex-col'
+      "
+    >
+      @if (!modal()) {
+        <header class="flex items-center justify-between">
           <button
             type="button"
             class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
-            (click)="rulesOpen.set(true)"
+            (click)="goHome()"
           >
-            {{ i18n.t('common.rules') }}
+            {{ i18n.t('lobby.backHome') }}
           </button>
-        </div>
-      </header>
+          <div class="text-center">
+            <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-violet-300">
+              {{ isRoyale() ? i18n.t('royale.tag') : i18n.t('lobby.modeEyebrow') }}
+            </p>
+            <h1 class="text-lg font-black text-white">
+              {{ isRoyale() ? i18n.t('royale.title') : i18n.t('lobby.roomsTitle') }}
+            </h1>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <app-language-toggle />
+            <button
+              type="button"
+              class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
+              (click)="rulesOpen.set(true)"
+            >
+              {{ i18n.t('common.rules') }}
+            </button>
+          </div>
+        </header>
+      } @else {
+        <header class="flex shrink-0 items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[9px] font-bold uppercase tracking-[0.24em] text-violet-300">
+              {{ isRoyale() ? i18n.t('royale.tag') : i18n.t('lobby.modeEyebrow') }}
+            </p>
+            <h1 class="truncate text-base font-black text-white">
+              {{ isRoyale() ? i18n.t('royale.title') : i18n.t('lobby.roomsTitle') }}
+            </h1>
+          </div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <app-language-toggle />
+            <button
+              type="button"
+              class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
+              (click)="rulesOpen.set(true)"
+            >
+              {{ i18n.t('common.rules') }}
+            </button>
+            <button
+              type="button"
+              class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"
+              [attr.aria-label]="i18n.t('common.close')"
+              (click)="requestClose()"
+            >
+              ✕
+            </button>
+          </div>
+        </header>
+      }
 
-      <section class="flex flex-1 flex-col items-center justify-center py-6">
+      <section
+        [class]="
+          modal()
+            ? 'flex flex-1 flex-col items-center justify-center pt-4'
+            : 'flex flex-1 flex-col items-center justify-center py-6'
+        "
+      >
         @if (restoring()) {
-          <div class="glass w-full max-w-md rounded-3xl p-6 text-center">
+          <div
+            [class]="
+              modal()
+                ? 'w-full rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center'
+                : 'glass w-full max-w-md rounded-3xl p-6 text-center'
+            "
+          >
             <div class="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-violet-300/30 border-t-violet-300"></div>
             <p class="mt-4 text-sm font-bold text-white">{{ i18n.t('lobby.restoring') }}</p>
             <p class="mt-1 text-xs text-slate-400">{{ i18n.t('lobby.reconnectHint') }}</p>
           </div>
         } @else if (game.room(); as room) {
-          <div class="glass w-full max-w-md rounded-3xl p-5 sm:p-6">
+          <div
+            [class]="
+              modal()
+                ? 'w-full rounded-2xl border border-white/10 bg-white/[0.03] p-4'
+                : 'glass w-full max-w-md rounded-3xl p-5 sm:p-6'
+            "
+          >
             <div class="flex items-start justify-between gap-3">
               <div>
                 <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-300">
@@ -144,7 +199,13 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
             </button>
           </div>
         } @else {
-          <div class="glass w-full max-w-md rounded-3xl p-5 text-left sm:p-6">
+          <div
+            [class]="
+              modal()
+                ? 'w-full rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left'
+                : 'glass w-full max-w-md rounded-3xl p-5 text-left sm:p-6'
+            "
+          >
             <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-violet-300">
               {{ isRoyale() ? i18n.t('royale.tag') : i18n.t('lobby.remoteDuel') }}
             </p>
@@ -214,19 +275,23 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
         }
       </section>
 
-      <footer class="pb-2 text-center text-[10px] text-slate-600">
-        {{ i18n.t('lobby.footer', { connection: connectionLabel() }) }}
-      </footer>
+      @if (!modal()) {
+        <footer class="pb-2 text-center text-[10px] text-slate-600">
+          {{ i18n.t('lobby.footer', { connection: connectionLabel() }) }}
+        </footer>
+      }
     </main>
 
     @if (game.error(); as message) {
-      <div class="toast-in fixed left-1/2 top-3 z-[120] w-[92%] max-w-sm -translate-x-1/2 rounded-xl border border-rose-300/30 bg-rose-950/95 px-4 py-2.5 text-center text-xs font-semibold text-rose-100 shadow-2xl">
+      <div class="toast-in fixed left-1/2 top-3 z-[230] w-[92%] max-w-sm -translate-x-1/2 rounded-xl border border-rose-300/30 bg-rose-950/95 px-4 py-2.5 text-center text-xs font-semibold text-rose-100 shadow-2xl">
         {{ message }}
       </div>
     }
 
     <app-rules-modal [open]="rulesOpen()" (close)="rulesOpen.set(false)" />
-    <app-maniac-credit />
+    @if (!modal()) {
+      <app-maniac-credit />
+    }
   `,
 })
 export class OnlineLobbyComponent {
@@ -234,13 +299,24 @@ export class OnlineLobbyComponent {
   protected readonly game = inject(OnlineGameService);
   private readonly router = inject(Router);
 
+  readonly modal = input(false);
+  readonly mode = input<'duel' | 'royale' | null>(null);
+  readonly closed = output<void>();
+
   protected readonly name = signal(this.i18n.t('common.player'));
   protected readonly code = signal('');
   protected readonly busy = signal(false);
   protected readonly restoring = signal(false);
   protected readonly copied = signal(false);
   protected readonly rulesOpen = signal(false);
-  protected readonly isRoyale = signal(this.router.url.startsWith('/royale'));
+  protected readonly isRoyale = computed(() =>
+    this.mode() ? this.mode() === 'royale' : this.router.url.startsWith('/royale'),
+  );
+
+  @HostListener('document:keydown.escape')
+  protected closeOnEscape(): void {
+    if (this.modal() && !this.rulesOpen()) this.requestClose();
+  }
 
   protected readonly slots = computed(() => {
     const room = this.game.room();
@@ -314,6 +390,10 @@ export class OnlineLobbyComponent {
 
   protected leave(): void {
     this.game.leave();
+  }
+
+  protected requestClose(): void {
+    this.closed.emit();
   }
 
   protected goHome(): void {

@@ -6020,5 +6020,41 @@ button {
   text-decoration: underline;
 }
 
+/* ---------- Home: modal de 1vs1 / Battle Royale ---------- */
+
+.online-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 170;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.online-modal-panel {
+  width: 100%;
+  max-width: 440px;
+  max-height: 92dvh;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.14), transparent 46%),
+    rgba(8, 15, 30, 0.95);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.online-modal-panel app-online-lobby {
+  display: block;
+}
+
 
 

@@ -7,10 +7,12 @@ import {
 } from '@shared/index';
 import { LocalGameService } from '../../core/local-game.service';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { OnlineGameService } from '../../core/online-game.service';
 import { PROMO_MEDIA } from '../../core/promo-media';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
+import { OnlineLobbyComponent } from '../online/online-lobby.component';
 import { AmbientBackdropComponent } from './ambient-backdrop.component';
 import { AmbientDuelComponent } from './ambient-duel.component';
 import { ModeIntroService } from './mode-intro.service';
@@ -23,6 +25,7 @@ import { ModeIntroService } from './mode-intro.service';
     AmbientDuelComponent,
     LanguageToggleComponent,
     ManiacCreditComponent,
+    OnlineLobbyComponent,
     RulesModalComponent,
   ],
   template: `
@@ -283,6 +286,18 @@ import { ModeIntroService } from './mode-intro.service';
       </footer>
     </main>
 
+    @if (onlineModal(); as mode) {
+      <div class="online-modal-backdrop" (click)="closeOnlineModal()">
+        <div class="online-modal-panel" (click)="$event.stopPropagation()">
+          <app-online-lobby
+            [modal]="true"
+            [mode]="mode"
+            (closed)="closeOnlineModal()"
+          />
+        </div>
+      </div>
+    }
+
     @if (cinemaOpen()) {
       <div
         class="cinema-overlay"
@@ -398,6 +413,7 @@ import { ModeIntroService } from './mode-intro.service';
 export class HomeComponent {
   protected readonly i18n = inject(I18nService);
   private readonly local = inject(LocalGameService);
+  private readonly online = inject(OnlineGameService);
   private readonly router = inject(Router);
   private readonly modeIntro = inject(ModeIntroService);
 
@@ -415,6 +431,7 @@ export class HomeComponent {
     this.i18n.t(this.difficultyKeys[this.difficulty()]),
   );
   protected readonly pendingMode = signal<'bot' | 'dev' | null>(null);
+  protected readonly onlineModal = signal<'duel' | 'royale' | null>(null);
   protected readonly cinemaOpen = signal(false);
   protected readonly cinemaError = signal(false);
   protected readonly promo = computed(() => PROMO_MEDIA[this.i18n.locale()]);
@@ -436,7 +453,7 @@ export class HomeComponent {
   }
 
   protected openCasual(): void {
-    void this.modeIntro.play('duel', () => this.router.navigate(['/online']));
+    void this.modeIntro.play('duel', () => this.onlineModal.set('duel'));
   }
 
   protected openBot(): void {
@@ -448,7 +465,12 @@ export class HomeComponent {
   }
 
   protected openRoyale(): void {
-    void this.modeIntro.play('royale', () => this.router.navigate(['/royale']));
+    void this.modeIntro.play('royale', () => this.onlineModal.set('royale'));
+  }
+
+  protected closeOnlineModal(): void {
+    this.onlineModal.set(null);
+    this.online.leave();
   }
 
   protected openStory(): void {
