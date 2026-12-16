@@ -4,16 +4,17 @@ import { DEFAULT_AVATAR } from '@shared/index';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { themeFor } from '../../core/element-theme';
-import { AccountChipComponent } from '../../shared/components/account-chip.component';
 import { AccountModalComponent } from '../../shared/components/account-modal.component';
 import { ElementIconComponent } from '../../shared/components/element-icon.component';
-import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { PlayerAvatarComponent } from '../../shared/components/player-avatar.component';
 import { AmbientBackdropComponent } from '../home/ambient-backdrop.component';
+import { StoryMapBackdropComponent } from './story-map-backdrop.component';
 import {
-  STORY_MAP_HEIGHT,
+  STORY_MAP_PADDING_TOP,
+  STORY_MAP_VIEW_HEIGHT,
   STORY_MAP_WIDTH,
   STORY_PHASES,
+  storyMapLinkPath,
   type StoryPhase,
 } from './story-phases';
 import { StoryService } from './story.service';
@@ -24,37 +25,48 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
   selector: 'app-story-map',
   standalone: true,
   imports: [
-    AccountChipComponent,
     AccountModalComponent,
     AmbientBackdropComponent,
     ElementIconComponent,
-    LanguageToggleComponent,
     PlayerAvatarComponent,
+    StoryMapBackdropComponent,
   ],
   template: `
     <app-ambient-backdrop />
     <main class="app-shell relative z-10 flex min-h-[100dvh] flex-col">
-      <header class="glass flex items-center justify-between gap-2 rounded-2xl px-3 py-2.5">
+      <header class="glass grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 rounded-2xl px-3 py-2.5">
         <button
           type="button"
-          class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
+          class="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10"
+          [attr.aria-label]="i18n.t('story.backHome')"
+          [attr.title]="i18n.t('story.backHome')"
           (click)="goHome()"
         >
-          ← {{ i18n.t('story.backHome') }}
+          <svg
+            class="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <path d="M16 17l5-5-5-5" />
+            <path d="M21 12H9" />
+          </svg>
         </button>
         <div class="min-w-0 text-center">
           <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-fuchsia-300">
             {{ i18n.t('story.tag') }}
           </p>
-          <h1 class="text-lg font-black text-white">{{ i18n.t('story.title') }}</h1>
+          <h1 class="text-lg leading-tight font-black text-white">{{ i18n.t('story.title') }}</h1>
+          <p class="mx-auto mt-1 max-w-md text-[10px] leading-snug text-slate-400">
+            {{ i18n.t('story.subtitle') }}
+          </p>
         </div>
-        <div class="flex items-center gap-2">
-          <span class="hidden rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-slate-300 sm:inline">
-            {{ i18n.t('story.progress', { done: story.progress(), total: story.total }) }}
-          </span>
-          <app-account-chip />
-          <app-language-toggle />
-        </div>
+        <span class="h-8 w-8" aria-hidden="true"></span>
       </header>
 
         @if (auth.loading() || progressLoading()) {
@@ -80,18 +92,16 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
             </div>
           </section>
         } @else {
-        <section class="flex flex-1 flex-col items-center py-5">
-        <p class="max-w-lg text-center text-xs leading-relaxed text-slate-400">
-          {{ i18n.t('story.subtitle') }}
-        </p>
-        <p class="mt-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+        <section class="flex flex-1 flex-col items-center py-4">
+        <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
           {{ i18n.t('story.progress', { done: story.progress(), total: story.total }) }}
         </p>
 
-        <div class="story-map mt-4 w-full max-w-[560px]">
+        <div class="story-map mt-3 w-full max-w-[560px]">
+          <app-story-map-backdrop />
           <svg
-            class="absolute inset-0 h-full w-full"
-            [attr.viewBox]="'0 0 ' + mapWidth + ' ' + mapHeight"
+            class="story-map__routes"
+            [attr.viewBox]="mapViewBox"
             preserveAspectRatio="none"
             aria-hidden="true"
           >
@@ -114,7 +124,7 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
               [class.story-map__node--locked]="stateOf(phase) === 'locked'"
               [class.story-map__node--current]="story.currentPhaseId() === phase.id"
               [style.left.%]="(phase.mapX / mapWidth) * 100"
-              [style.top.%]="(phase.mapY / mapHeight) * 100"
+              [style.top.%]="mapTop(phase.mapY)"
               [style.--phase-color]="colorOf(phase)"
               [attr.aria-disabled]="stateOf(phase) === 'locked'"
               [attr.title]="stateOf(phase) === 'locked' ? i18n.t('story.locked') : phaseName(phase)"
@@ -135,7 +145,7 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
               <span
                 class="story-map__hero"
                 [style.left.%]="(phase.mapX / mapWidth) * 100"
-                [style.top.%]="(phase.mapY / mapHeight) * 100"
+                [style.top.%]="mapTop(phase.mapY)"
                 aria-hidden="true"
               >
                 <app-player-avatar [avatar]="avatar()" [size]="34" />
@@ -166,7 +176,8 @@ export class StoryMapComponent {
 
   protected readonly phases = STORY_PHASES;
   protected readonly mapWidth = STORY_MAP_WIDTH;
-  protected readonly mapHeight = STORY_MAP_HEIGHT;
+  protected readonly mapHeight = STORY_MAP_VIEW_HEIGHT;
+  protected readonly mapViewBox = `0 -${STORY_MAP_PADDING_TOP} ${STORY_MAP_WIDTH} ${STORY_MAP_VIEW_HEIGHT}`;
   protected readonly progressLoading = signal(false);
   protected readonly avatar = computed(() => this.auth.user()?.avatar ?? DEFAULT_AVATAR);
   protected readonly accountModalOpen = signal(false);
@@ -206,6 +217,10 @@ export class StoryMapComponent {
     this.progressLoading.set(false);
   }
 
+  protected mapTop(y: number): number {
+    return ((y + STORY_MAP_PADDING_TOP) / this.mapHeight) * 100;
+  }
+
   protected phaseName(phase: StoryPhase): string {
     return this.i18n.td(`element.${phase.element}`);
   }
@@ -230,9 +245,7 @@ export class StoryMapComponent {
 
   protected linkPath(phase: StoryPhase, requiredId: string): string {
     const from = STORY_PHASES.find((candidate) => candidate.id === requiredId);
-    if (!from) return '';
-    const midY = (from.mapY + phase.mapY) / 2;
-    return `M ${from.mapX} ${from.mapY} C ${from.mapX} ${midY}, ${phase.mapX} ${midY}, ${phase.mapX} ${phase.mapY}`;
+    return from ? storyMapLinkPath(from, phase) : '';
   }
 
   protected openPhase(phase: StoryPhase): void {

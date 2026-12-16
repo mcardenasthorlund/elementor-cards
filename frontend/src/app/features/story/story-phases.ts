@@ -40,6 +40,11 @@ export interface StoryWorldConfig {
 export const STORY_START_PHASE = 'fuego';
 export const STORY_MAP_WIDTH = 640;
 export const STORY_MAP_HEIGHT = 1080;
+/** Márgenes del mapa para que el avatar del primer nodo y las etiquetas no se recorten. */
+export const STORY_MAP_PADDING_TOP = 80;
+export const STORY_MAP_PADDING_BOTTOM = 35;
+export const STORY_MAP_VIEW_HEIGHT =
+  STORY_MAP_HEIGHT + STORY_MAP_PADDING_TOP + STORY_MAP_PADDING_BOTTOM;
 
 export const STORY_PHASES: StoryPhase[] = [
   {
@@ -134,6 +139,32 @@ const BASE_OBSTACLES: Array<Pick<StoryObstacle, 'x' | 'y' | 'width' | 'height'>>
   { x: 930, y: 900, width: 210, height: 160 },
   { x: 1320, y: 960, width: 150, height: 150 },
 ];
+
+export interface StoryMapLink {
+  id: string;
+  d: string;
+}
+
+export function storyMapLinkPath(from: StoryPhase, to: StoryPhase): string {
+  const midY = (from.mapY + to.mapY) / 2;
+  return `M ${from.mapX} ${from.mapY} C ${from.mapX} ${midY}, ${to.mapX} ${midY}, ${to.mapX} ${to.mapY}`;
+}
+
+/** Conexiones reales entre fases; se usan tanto para las rutas como para las carreteras del fondo. */
+export function storyMapLinks(): StoryMapLink[] {
+  const links: StoryMapLink[] = [];
+  for (const phase of STORY_PHASES) {
+    for (const required of phase.requires) {
+      const from = STORY_PHASES.find((candidate) => candidate.id === required);
+      if (!from) continue;
+      links.push({
+        id: `${from.id}-${phase.id}`,
+        d: storyMapLinkPath(from, phase),
+      });
+    }
+  }
+  return links;
+}
 
 export function phaseById(id: string | null): StoryPhase | null {
   if (!id) return null;

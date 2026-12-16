@@ -5095,21 +5095,105 @@ button {
 
 .story-map {
   position: relative;
-  aspect-ratio: 640 / 1080;
-  border: 1px solid rgba(148, 163, 184, 0.14);
+  aspect-ratio: 640 / 1195;
+  border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 28px;
   background:
-    radial-gradient(circle at 50% 18%, rgba(168, 85, 247, 0.16), transparent 36%),
-    radial-gradient(circle at 20% 62%, rgba(56, 189, 248, 0.12), transparent 38%),
-    radial-gradient(circle at 82% 80%, rgba(251, 191, 36, 0.1), transparent 40%),
-    rgba(3, 7, 18, 0.72);
-  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.5);
+    radial-gradient(circle at 50% 14%, rgba(168, 85, 247, 0.14), transparent 36%),
+    rgba(3, 7, 18, 0.82);
+  box-shadow:
+    inset 0 0 70px rgba(0, 0, 0, 0.58),
+    0 18px 50px rgba(0, 0, 0, 0.35);
   overflow: hidden;
+}
+
+.story-map__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.story-map__routes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.story-map__road {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.story-map__road--edge {
+  stroke: #1c140e;
+  stroke-width: 24;
+  opacity: 0.58;
+}
+
+.story-map__road--base {
+  stroke: #5d4630;
+  stroke-width: 17;
+  opacity: 0.9;
+}
+
+.story-map__road--grain {
+  stroke: #c8a676;
+  stroke-width: 2;
+  stroke-dasharray: 4 9;
+  opacity: 0.32;
+}
+
+.story-map__road--stones {
+  stroke: #d6d3d1;
+  stroke-width: 3.4;
+  stroke-dasharray: 1 26;
+  opacity: 0.34;
+}
+
+.story-map__cloud {
+  animation: story-cloud-drift 28s ease-in-out infinite alternate;
+}
+
+.story-map__cloud--a {
+  animation-delay: -4s;
+  animation-duration: 32s;
+}
+
+.story-map__cloud--b {
+  animation-delay: -14s;
+  animation-duration: 26s;
+}
+
+.story-map__cloud--c {
+  animation-delay: -9s;
+  animation-duration: 34s;
+}
+
+.story-map__cloud--d {
+  animation-delay: -19s;
+  animation-duration: 24s;
+}
+
+@keyframes story-cloud-drift {
+  from {
+    transform: translateX(-7px);
+  }
+  to {
+    transform: translateX(9px);
+  }
 }
 
 .story-map__path {
   fill: none;
-  stroke: rgba(148, 163, 184, 0.22);
+  stroke: rgba(203, 213, 225, 0.3);
   stroke-width: 3;
   stroke-dasharray: 7 9;
   stroke-linecap: round;
@@ -5142,10 +5226,16 @@ button {
   border: 2px solid currentColor;
   border-radius: 999px;
   background:
-    radial-gradient(circle at 40% 30%, color-mix(in srgb, currentColor 32%, transparent), transparent 62%),
-    rgba(4, 9, 20, 0.94);
+    radial-gradient(
+      circle at 38% 28%,
+      color-mix(in srgb, currentColor 58%, #0b1220) 0%,
+      color-mix(in srgb, currentColor 24%, #08101e) 52%,
+      #050a14 100%
+    );
   box-shadow:
     0 0 18px color-mix(in srgb, currentColor 35%, transparent),
+    0 5px 12px rgba(0, 0, 0, 0.55),
+    inset 0 2px 3px rgba(255, 255, 255, 0.12),
     inset 0 0 16px color-mix(in srgb, currentColor 22%, transparent);
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
@@ -5158,8 +5248,13 @@ button {
 }
 
 .story-map__node--completed .story-map__node-ring {
-  border-color: rgba(52, 211, 153, 0.75);
-  box-shadow: 0 0 18px rgba(52, 211, 153, 0.35);
+  border-color: #34d399;
+  background:
+    radial-gradient(circle at 38% 28%, #1b6b4c 0%, #0e3527 54%, #061611 100%);
+  box-shadow:
+    0 0 18px rgba(52, 211, 153, 0.35),
+    0 5px 12px rgba(0, 0, 0, 0.55),
+    inset 0 2px 3px rgba(255, 255, 255, 0.12);
 }
 
 .story-map__node--locked {
@@ -5168,7 +5263,16 @@ button {
 }
 
 .story-map__node--locked .story-map__node-ring {
-  opacity: 0.55;
+  border-color: #475569;
+  background: radial-gradient(circle at 38% 28%, #263244 0%, #111a29 55%, #050a14 100%);
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.5),
+    inset 0 2px 3px rgba(255, 255, 255, 0.07);
+}
+
+.story-map__node--locked app-element-icon,
+.story-map__node--locked .story-map__lock {
+  opacity: 0.62;
   filter: grayscale(1);
 }
 
@@ -5179,12 +5283,15 @@ button {
 .story-map__label {
   max-width: 90px;
   overflow: hidden;
+  border-radius: 999px;
+  background: rgba(3, 7, 18, 0.82);
+  padding: 2px 6px;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 9px;
   font-weight: 900;
   color: #e2e8f0;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 
 .story-map__lock,
@@ -5211,7 +5318,7 @@ button {
   position: absolute;
   z-index: 3;
   width: 34px;
-  height: 42px;
+  height: 46px;
   transform: translate(-50%, -165%);
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65));
   animation: story-hero-bob 2.4s ease-in-out infinite;
@@ -5239,6 +5346,13 @@ button {
   }
   50% {
     transform: translate(-50%, -176%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-map__cloud,
+  .story-map__hero {
+    animation: none;
   }
 }
 
@@ -5832,6 +5946,12 @@ button {
 
 .story-map__hero app-player-avatar {
   display: block;
+  width: 100%;
+}
+
+.story-map__hero app-player-avatar svg {
+  width: 100%;
+  height: auto;
 }
 
 .mode-intro__label {
