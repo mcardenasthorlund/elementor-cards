@@ -6096,6 +6096,30 @@ button {
   box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
 }
 
+.account-chip__identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.account-chip__identity:hover .account-chip__name {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.account-chip__identity app-player-avatar {
+  display: block;
+  flex: 0 0 auto;
+}
+
 .account-chip__name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6148,9 +6172,14 @@ button {
   border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: 18px;
   background:
-    radial-gradient(circle at 50% 30%, rgba(139, 92, 246, 0.18), transparent 60%),
+    radial-gradient(circle at 50% 42%, rgba(139, 92, 246, 0.26), transparent 58%),
+    radial-gradient(ellipse at 50% 88%, rgba(15, 23, 42, 0.7), transparent 62%),
     rgba(2, 6, 23, 0.45);
-  padding: 14px;
+  padding: 16px 14px 14px;
+}
+
+.avatar-editor__preview app-player-avatar {
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.45));
 }
 
 .avatar-editor__options {

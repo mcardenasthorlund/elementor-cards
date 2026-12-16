@@ -494,6 +494,8 @@ export const en: Record<TranslationKey, string> = {
   // Player account
   'account.login': 'Log in',
   'account.logout': 'Log out',
+  'account.logoutConfirmTitle': 'Log out',
+  'account.logoutConfirmText': 'Are you sure you want to log out of {name}?',
   'account.loggedIn': 'Logged in',
   'account.register': 'Create account',
   'account.username': 'Username',

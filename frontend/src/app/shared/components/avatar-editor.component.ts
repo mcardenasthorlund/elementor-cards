@@ -22,7 +22,7 @@ import { PlayerAvatarComponent } from './player-avatar.component';
   template: `
     <div class="avatar-editor">
       <div class="avatar-editor__preview">
-        <app-player-avatar [avatar]="value()" [size]="118" />
+        <app-player-avatar [avatar]="value()" [size]="140" />
         <button
           type="button"
           class="mt-3 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[10px] font-bold text-slate-300 transition hover:bg-white/10"

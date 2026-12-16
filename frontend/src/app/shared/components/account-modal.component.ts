@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Component, HostListener, effect, inject, input, output, signal } from '@angular/core';
 import { DEFAULT_AVATAR, normalizeAvatar, type AvatarConfig } from '@shared/index';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -14,15 +14,13 @@ type RegisterStep = 'credentials' | 'avatar';
   template: `
     @if (open()) {
       <div
-        class="fixed inset-0 z-[240] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        class="fixed inset-0 z-[240] flex items-center justify-center p-4"
         role="dialog"
         aria-modal="true"
-        (click)="closed.emit()"
       >
         <div
           class="account-modal glass fade-in w-full max-w-sm rounded-3xl p-5"
           [class.account-modal--wide]="avatarOnly() || step() === 'avatar'"
-          (click)="$event.stopPropagation()"
         >
           <div class="flex items-center justify-between gap-2">
             @if (!avatarOnly()) {
@@ -217,6 +215,11 @@ export class AccountModalComponent {
       this.submitting.set(false);
       this.avatar.set(normalizeAvatar(this.initialAvatar()));
     });
+  }
+
+  @HostListener('document:keydown.escape')
+  protected closeOnEscape(): void {
+    if (this.open()) this.closed.emit();
   }
 
   protected switchTab(tab: AccountTab): void {

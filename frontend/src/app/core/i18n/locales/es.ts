@@ -501,6 +501,8 @@ export const es = {
   // Cuenta de jugador
   'account.login': 'Iniciar sesión',
   'account.logout': 'Cerrar sesión',
+  'account.logoutConfirmTitle': 'Cerrar sesión',
+  'account.logoutConfirmText': '¿Seguro que quieres cerrar la sesión de {name}?',
   'account.loggedIn': 'Sesión iniciada',
   'account.register': 'Crear cuenta',
   'account.username': 'Nombre de usuario',
