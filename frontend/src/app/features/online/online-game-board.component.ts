@@ -5,10 +5,12 @@ import type { AbilityTarget, AttackPrompt, PlayerId } from '@shared/models/game-
 import { isSuddenDeathHp } from '@shared/engine/turn-timer';
 import { isFrozen, isFusionBase, type AvatarConfig, type StickerId } from '@shared/index';
 import type { PlayerView } from '@shared/online/view';
+import { AudioService } from '../../core/audio.service';
 import { abilityName, abilityText, cardName, translatedText } from '../../core/i18n/card-i18n';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { OnlineGameService } from '../../core/online-game.service';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
+import { AudioToggleComponent } from '../../shared/components/audio-toggle.component';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
 import { BattleStartFxComponent } from '../../shared/components/battle-start-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
@@ -46,6 +48,7 @@ interface PickerTarget {
   standalone: true,
   imports: [
     AttackConfirmComponent,
+    AudioToggleComponent,
     BattleFxComponent,
     BattleStartFxComponent,
     CardInspectComponent,
@@ -73,6 +76,7 @@ interface PickerTarget {
 })
 export class OnlineGameBoardComponent {
   protected readonly i18n = inject(I18nService);
+  protected readonly audio = inject(AudioService);
   protected readonly game = inject(OnlineGameService);
   private readonly router = inject(Router);
 
@@ -818,16 +822,24 @@ export class OnlineGameBoardComponent {
     );
   }
 
+  protected openRules(): void {
+    this.audio.playSfx('ui-open');
+    this.rulesOpen.set(true);
+  }
+
   protected pickSticker(stickerId: StickerId): void {
+    this.audio.playSfx('sticker');
     this.stickersOpen.set(false);
     this.game.sendSticker(stickerId);
   }
 
   protected toggleStickerMute(): void {
+    this.audio.playSfx('ui-toggle');
     this.game.toggleStickersMuted();
   }
 
   protected closeStickerPicker(): void {
+    this.audio.playSfx('ui-close');
     this.stickersOpen.set(false);
   }
 
@@ -901,6 +913,7 @@ export class OnlineGameBoardComponent {
 
   protected toggleSwapMode(): void {
     if (this.animating() || !this.isMyTurn()) return;
+    this.audio.playSfx('ui-toggle');
     this.swapMode.update((value) => !value);
     this.clearAttackSelection();
     this.selectedSwap.set(new Set<string>());
@@ -920,6 +933,7 @@ export class OnlineGameBoardComponent {
         if (next.size >= 3) return;
         next.add(card.instanceId);
       }
+      this.audio.playSfx('card-select');
       this.selectedSwap.set(next);
       this.sendMyIntent();
       return;
@@ -935,11 +949,13 @@ export class OnlineGameBoardComponent {
         this.canFuse(selected, card) &&
         !card.actedThisTurn
       ) {
+        this.audio.playSfx('card-select');
         this.fusionConfirm.set({ first: selected, second: card });
         return;
       }
       if (card.actedThisTurn) return;
       const same = this.selectedAttackerId() === card.instanceId;
+      this.audio.playSfx('card-select');
       this.selectedAttackerId.set(same ? null : card.instanceId);
       this.selectedTargetId.set(null);
       this.selectedSecondaryTargetId.set(null);
@@ -975,6 +991,7 @@ export class OnlineGameBoardComponent {
       return;
     }
 
+    this.audio.playSfx('card-select');
     this.selectedTargetId.set(card.instanceId);
     this.selectedSecondaryTargetId.set(null);
     this.hoverTargetId.set(null);
@@ -985,6 +1002,7 @@ export class OnlineGameBoardComponent {
 
   protected toggleSplitMode(): void {
     if (!this.selectedAttacker()?.definition.splitAttack) return;
+    this.audio.playSfx('ui-toggle');
     this.splitMode.update((value) => !value);
     this.collapseMode.set(false);
     this.selectedTargetId.set(null);
@@ -996,6 +1014,7 @@ export class OnlineGameBoardComponent {
 
   protected toggleCollapseMode(): void {
     if (!this.selectedAttacker()?.definition.collapseAttack) return;
+    this.audio.playSfx('ui-toggle');
     this.collapseMode.update((value) => !value);
     this.splitMode.set(false);
     this.selectedTargetId.set(null);
@@ -1039,6 +1058,7 @@ export class OnlineGameBoardComponent {
     const pair = this.attackConfirm();
     this.attackConfirm.set(null);
     if (!pair) return;
+    this.audio.playSfx('attack');
     this.game.sendIntent({ type: 'idle' });
     this.game.attack(
       pair.attacker.instanceId,
@@ -1058,12 +1078,14 @@ export class OnlineGameBoardComponent {
   }
 
   protected cancelFusion(): void {
+    this.audio.playSfx('ui-cancel');
     this.fusionConfirm.set(null);
     this.selectedTargetId.set(null);
     this.hoverTargetId.set(null);
   }
 
   protected closeAttackConfirm(): void {
+    this.audio.playSfx('ui-cancel');
     this.attackConfirm.set(null);
     // Mantiene el atacante seleccionado para poder elegir otro objetivo.
     this.selectedTargetId.set(null);
@@ -1072,6 +1094,7 @@ export class OnlineGameBoardComponent {
   }
 
   protected cancelAttack(): void {
+    this.audio.playSfx('ui-cancel');
     this.attackConfirm.set(null);
     this.clearAttackSelection();
     this.game.sendIntent({ type: 'idle' });
@@ -1087,6 +1110,7 @@ export class OnlineGameBoardComponent {
   }
 
   protected cancelSwap(): void {
+    this.audio.playSfx('ui-cancel');
     this.swapMode.set(false);
     this.selectedSwap.set(new Set<string>());
     this.game.sendIntent({ type: 'idle' });
@@ -1182,6 +1206,7 @@ export class OnlineGameBoardComponent {
 
   protected respond(accept: boolean): void {
     if (this.animating()) return;
+    this.audio.playSfx(accept ? 'ui-confirm' : 'ui-cancel');
     this.game.respond(accept);
   }
 
@@ -1195,26 +1220,31 @@ export class OnlineGameBoardComponent {
     if (!card.definition.active || card.definition.active.timing !== 'active') return;
     if (card.cooldownRemaining > 0 || card.currentHp <= 0) return;
     if (isFrozen(card, view.turnNumber)) return;
+    this.audio.playSfx('ui-open');
     this.picker.set({ instanceId: card.instanceId });
   }
 
   protected closePicker(): void {
+    this.audio.playSfx('ui-close');
     this.picker.set(null);
   }
 
   protected activateFromPicker(target: AbilityTarget): void {
     const data = this.pickerData();
     if (!data || this.animating()) return;
+    this.audio.playSfx('ui-confirm');
     this.game.activateAbility(data.card.instanceId, target);
     this.picker.set(null);
   }
 
   protected rematch(): void {
     if (this.hasVotedRematch()) return;
+    this.audio.playSfx('ui-confirm');
     this.game.rematch();
   }
 
   protected leave(): void {
+    this.audio.playSfx('lobby-leave');
     this.game.leave();
     void this.router.navigate([this.lobbyRoute()]);
   }

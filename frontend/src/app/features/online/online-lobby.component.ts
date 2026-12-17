@@ -1,9 +1,11 @@
 import { Component, HostListener, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { AudioService } from '../../core/audio.service';
 import { AuthService } from '../../core/auth.service';
 import { OnlineGameService } from '../../core/online-game.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AccountChipComponent } from '../../shared/components/account-chip.component';
+import { AudioToggleComponent } from '../../shared/components/audio-toggle.component';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
@@ -11,7 +13,13 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
 @Component({
   selector: 'app-online-lobby',
   standalone: true,
-  imports: [AccountChipComponent, LanguageToggleComponent, ManiacCreditComponent, RulesModalComponent],
+  imports: [
+    AccountChipComponent,
+    AudioToggleComponent,
+    LanguageToggleComponent,
+    ManiacCreditComponent,
+    RulesModalComponent,
+  ],
   template: `
     <main
       [class]="
@@ -39,11 +47,12 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
           </div>
           <div class="flex items-center gap-1.5">
             <app-account-chip />
+            <app-audio-toggle />
             <app-language-toggle />
             <button
               type="button"
               class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
-              (click)="rulesOpen.set(true)"
+              (click)="openRules()"
             >
               {{ i18n.t('common.rules') }}
             </button>
@@ -306,6 +315,7 @@ export class OnlineLobbyComponent {
   protected readonly game = inject(OnlineGameService);
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly audio = inject(AudioService);
 
   readonly modal = input(false);
   readonly mode = input<'duel' | 'royale' | null>(null);
@@ -365,6 +375,11 @@ export class OnlineLobbyComponent {
     this.code.set((event.target as HTMLInputElement).value.toUpperCase());
   }
 
+  protected openRules(): void {
+    this.audio.playSfx('ui-open');
+    this.rulesOpen.set(true);
+  }
+
   protected async create(): Promise<void> {
     this.busy.set(true);
     await this.game.createRoom(this.playerName(), {
@@ -372,12 +387,14 @@ export class OnlineLobbyComponent {
       maxPlayers: this.isRoyale() ? 3 : 2,
     });
     this.busy.set(false);
+    this.audio.playSfx(this.game.error() ? 'ui-error' : 'lobby-create');
   }
 
   protected async startRoom(): Promise<void> {
     this.busy.set(true);
     await this.game.startRoom();
     this.busy.set(false);
+    this.audio.playSfx(this.game.error() ? 'ui-error' : 'lobby-start');
   }
 
   protected async join(): Promise<void> {
@@ -386,6 +403,7 @@ export class OnlineLobbyComponent {
     this.busy.set(true);
     await this.game.joinRoom(code, this.playerName());
     this.busy.set(false);
+    this.audio.playSfx(this.game.error() ? 'ui-error' : 'lobby-create');
   }
 
   private playerName(): string {
@@ -396,19 +414,23 @@ export class OnlineLobbyComponent {
     const clipboard = navigator.clipboard;
     if (clipboard) void clipboard.writeText(code).catch(() => undefined);
     this.copied.set(true);
+    this.audio.playSfx('ui-copy');
     if (this.copyTimer) clearTimeout(this.copyTimer);
     this.copyTimer = setTimeout(() => this.copied.set(false), 1600);
   }
 
   protected leave(): void {
+    this.audio.playSfx('lobby-leave');
     this.game.leave();
   }
 
   protected requestClose(): void {
+    this.audio.playSfx('ui-close');
     this.closed.emit();
   }
 
   protected goHome(): void {
+    this.audio.playSfx('lobby-leave');
     this.game.leave();
     void this.router.navigate(['/']);
   }

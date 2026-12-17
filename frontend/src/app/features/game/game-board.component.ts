@@ -10,10 +10,12 @@ import {
   type BotDifficulty,
   type FusionElement,
 } from '@shared/index';
+import { AudioService } from '../../core/audio.service';
 import { abilityName, abilityText, cardName, translatedText } from '../../core/i18n/card-i18n';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalGameService } from '../../core/local-game.service';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
+import { AudioToggleComponent } from '../../shared/components/audio-toggle.component';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
 import { BattleStartFxComponent } from '../../shared/components/battle-start-fx.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
@@ -61,6 +63,7 @@ type BotIntentView =
   standalone: true,
   imports: [
     AttackConfirmComponent,
+    AudioToggleComponent,
     BattleFxComponent,
     BattleStartFxComponent,
     CardInspectComponent,
@@ -86,6 +89,7 @@ type BotIntentView =
 })
 export class GameBoardComponent {
   protected readonly i18n = inject(I18nService);
+  protected readonly audio = inject(AudioService);
   private readonly game = inject(LocalGameService);
   private readonly router = inject(Router);
 
@@ -908,6 +912,11 @@ export class GameBoardComponent {
     }
   }
 
+  protected openRules(): void {
+    this.audio.playSfx('ui-open');
+    this.rulesOpen.set(true);
+  }
+
   protected rollInitiative(): void {
     if (this.animating() || this.humanLocked()) return;
     this.game.rollInitiative();
@@ -917,6 +926,7 @@ export class GameBoardComponent {
     if (this.animating() || this.humanLocked()) return;
     const state = this.state();
     if (!state || state.phase !== 'PLAY' || state.pendingAttack || !state.activePlayer) return;
+    this.audio.playSfx('ui-toggle');
     this.swapMode.update((value) => !value);
     this.clearAttackSelection();
     this.selectedSwap.set(new Set<string>());
@@ -935,6 +945,7 @@ export class GameBoardComponent {
         if (next.size >= 3) return;
         next.add(card.instanceId);
       }
+      this.audio.playSfx('card-select');
       this.selectedSwap.set(next);
       return;
     }
@@ -948,11 +959,13 @@ export class GameBoardComponent {
         this.canFuse(selected, card) &&
         !card.actedThisTurn
       ) {
+        this.audio.playSfx('card-select');
         this.fusionConfirm.set({ first: selected, second: card });
         return;
       }
       if (card.actedThisTurn) return;
       const same = this.selectedAttackerId() === card.instanceId;
+      this.audio.playSfx('card-select');
       this.selectedAttackerId.set(same ? null : card.instanceId);
       this.selectedTargetId.set(null);
       this.selectedSecondaryTargetId.set(null);
@@ -985,6 +998,7 @@ export class GameBoardComponent {
       return;
     }
 
+    this.audio.playSfx('card-select');
     this.selectedTargetId.set(card.instanceId);
     this.selectedSecondaryTargetId.set(null);
     this.hoverTargetId.set(null);
@@ -995,6 +1009,7 @@ export class GameBoardComponent {
   protected toggleSplitMode(): void {
     if (this.humanLocked()) return;
     if (!this.selectedAttacker()?.definition.splitAttack) return;
+    this.audio.playSfx('ui-toggle');
     this.splitMode.update((value) => !value);
     this.collapseMode.set(false);
     this.selectedTargetId.set(null);
@@ -1006,6 +1021,7 @@ export class GameBoardComponent {
   protected toggleCollapseMode(): void {
     if (this.humanLocked()) return;
     if (!this.selectedAttacker()?.definition.collapseAttack) return;
+    this.audio.playSfx('ui-toggle');
     this.collapseMode.update((value) => !value);
     this.splitMode.set(false);
     this.selectedTargetId.set(null);
@@ -1052,6 +1068,7 @@ export class GameBoardComponent {
     const pair = this.attackConfirm();
     this.attackConfirm.set(null);
     if (!pair) return;
+    this.audio.playSfx('attack');
     this.game.attack(
       pair.attacker.instanceId,
       pair.targets[0]!.instanceId,
@@ -1073,12 +1090,14 @@ export class GameBoardComponent {
   }
 
   protected cancelFusion(): void {
+    this.audio.playSfx('ui-cancel');
     this.fusionConfirm.set(null);
     this.selectedTargetId.set(null);
     this.hoverTargetId.set(null);
   }
 
   protected closeAttackConfirm(): void {
+    this.audio.playSfx('ui-cancel');
     this.attackConfirm.set(null);
     // Mantiene el atacante seleccionado para poder elegir otro objetivo.
     this.selectedTargetId.set(null);
@@ -1086,6 +1105,7 @@ export class GameBoardComponent {
   }
 
   protected cancelAttack(): void {
+    this.audio.playSfx('ui-cancel');
     this.attackConfirm.set(null);
     this.clearAttackSelection();
   }
@@ -1101,6 +1121,7 @@ export class GameBoardComponent {
   }
 
   protected cancelSwap(): void {
+    this.audio.playSfx('ui-cancel');
     this.swapMode.set(false);
     this.selectedSwap.set(new Set<string>());
   }
@@ -1172,6 +1193,7 @@ export class GameBoardComponent {
 
   protected respond(accept: boolean): void {
     if (this.animating() || this.humanLocked()) return;
+    this.audio.playSfx(accept ? 'ui-confirm' : 'ui-cancel');
     this.game.respond(accept);
   }
 
@@ -1184,10 +1206,12 @@ export class GameBoardComponent {
     if (!card.definition.active || card.definition.active.timing !== 'active') return;
     if (card.cooldownRemaining > 0 || card.currentHp <= 0) return;
     if (isFrozen(card, state.turnNumber)) return;
+    this.audio.playSfx('ui-open');
     this.picker.set({ ownerId, instanceId: card.instanceId });
   }
 
   protected closePicker(): void {
+    this.audio.playSfx('ui-close');
     this.picker.set(null);
   }
 
@@ -1195,6 +1219,7 @@ export class GameBoardComponent {
     if (this.animating() || this.humanLocked() || this.state()?.pendingAttack) return;
     const data = this.pickerData();
     if (!data) return;
+    this.audio.playSfx('ui-confirm');
     this.game.activateAbility(data.card.instanceId, target);
     if (!this.game.error()) this.picker.set(null);
   }
@@ -1202,6 +1227,7 @@ export class GameBoardComponent {
   protected revancha(): void {
     const state = this.state();
     if (!state) return;
+    this.audio.playSfx('lobby-start');
     this.rulesOpen.set(false);
     this.picker.set(null);
     this.game.restartGame();

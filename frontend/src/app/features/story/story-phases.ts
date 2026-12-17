@@ -22,6 +22,8 @@ export interface StoryObstacle {
 export interface StoryPhase {
   id: string;
   element: Element;
+  /** Clave i18n opcional para el nombre propio del mundo. */
+  worldTitleKey?: string;
   /** Posición del nodo en el mapa SVG (viewBox 640×1080). */
   mapX: number;
   mapY: number;
@@ -50,6 +52,7 @@ export const STORY_PHASES: StoryPhase[] = [
   {
     id: 'fuego',
     element: 'fuego',
+    worldTitleKey: 'story.world.fuego',
     mapX: 320,
     mapY: 95,
     requires: [],

@@ -40,6 +40,8 @@ import {
 } from '@shared/index';
 import type { DicePurpose } from '../shared/components/dice-roller.component';
 import { diceSettleMs } from '../shared/components/dice-timing';
+import { playGameEvents } from './audio-events';
+import { AudioService } from './audio.service';
 import { buildBattleFx, type BattleFx, type BattleFxKind } from './battle-fx';
 import { I18nService } from './i18n/i18n.service';
 import {
@@ -86,6 +88,7 @@ export type LocalGameMode = 'dev' | 'bot';
 @Injectable({ providedIn: 'root' })
 export class LocalGameService {
   private readonly i18n = inject(I18nService);
+  private readonly audio = inject(AudioService);
   readonly state = signal<GameState | null>(null);
   readonly mode = signal<LocalGameMode>('dev');
   readonly difficulty = signal<BotDifficulty>('normal');
@@ -539,6 +542,7 @@ export class LocalGameService {
       );
       if (fusionEvent) {
         this.state.set(result.state);
+        this.audio.playSfx('fusion');
         this.fusionFx.set(fusionFxFromEvent(fusionEvent));
         this.animating.set(true);
         this.pauseTurnClock();
@@ -565,6 +569,7 @@ export class LocalGameService {
         this.pendingHp = hpFx;
         this.pendingSpawn = spawn;
         this.pendingHidden = hidden;
+        this.audio.playSfx('curse');
         this.curseFx.set(curseFx);
 
         const reduced = this.prefersReducedMotion();
@@ -652,6 +657,9 @@ export class LocalGameService {
     spawn: ReadonlySet<string>,
     hidden: ReadonlySet<string>,
   ): void {
+    playGameEvents(this.audio, this.lastEvents(), {
+      viewerId: this.mode() === 'bot' ? 'P1' : null,
+    });
     this.enqueueResultFx(this.lastEvents(), nextState);
 
     if (battleFx) {

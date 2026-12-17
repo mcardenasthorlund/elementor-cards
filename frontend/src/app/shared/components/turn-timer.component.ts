@@ -1,4 +1,5 @@
-import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { AudioService } from '../../core/audio.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
@@ -31,6 +32,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 })
 export class TurnTimerComponent {
   protected readonly i18n = inject(I18nService);
+  private readonly audio = inject(AudioService);
   readonly deadline = input<number | null>(null);
   readonly durationMs = input(30_000);
   readonly suddenDeath = input(false);
@@ -65,6 +67,30 @@ export class TurnTimerComponent {
       update();
       this.interval = setInterval(update, 250);
       onCleanup(() => this.stopInterval());
+    });
+
+    let lastTickSecond = -1;
+    effect(() => {
+      const active = this.active();
+      const deadline = this.deadline();
+      const seconds = this.seconds();
+      if (!active || deadline === null || seconds > 5) {
+        lastTickSecond = -1;
+        return;
+      }
+      if (seconds !== lastTickSecond) {
+        lastTickSecond = seconds;
+        untracked(() => this.audio.playSfx(seconds === 0 ? 'timeout' : 'timer-tick'));
+      }
+    });
+
+    let suddenDeathActive = false;
+    effect(() => {
+      const active = this.active() && this.suddenDeath();
+      if (active && !suddenDeathActive) {
+        untracked(() => this.audio.playSfx('sudden-death'));
+      }
+      suddenDeathActive = active;
     });
 
     this.destroyRef.onDestroy(() => this.stopInterval());

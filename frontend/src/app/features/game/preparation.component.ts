@@ -1,7 +1,9 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { CardInstance } from '@shared/models/card.model';
 import type { PlayerId } from '@shared/models/game-state.model';
+import { AudioService } from '../../core/audio.service';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { AudioToggleComponent } from '../../shared/components/audio-toggle.component';
 import { CardInspectComponent } from '../../shared/components/card-inspect.component';
 import { ElementalCardComponent } from '../../shared/components/elemental-card.component';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
@@ -21,7 +23,7 @@ export interface PreparationPlayerData {
 @Component({
   selector: 'app-preparation',
   standalone: true,
-  imports: [CardInspectComponent, ElementalCardComponent, LanguageToggleComponent],
+  imports: [AudioToggleComponent, CardInspectComponent, ElementalCardComponent, LanguageToggleComponent],
   template: `
     <section class="fade-in flex min-h-[calc(100dvh-24px)] flex-col">
       <header class="glass rounded-2xl px-4 py-3">
@@ -30,7 +32,8 @@ export interface PreparationPlayerData {
             <div class="text-[10px] font-bold uppercase tracking-[0.24em] text-cyan-300">{{ i18n.t('prep.eyebrow') }}</div>
             <h1 class="truncate text-xl font-black text-white sm:text-2xl">{{ player().name }}</h1>
           </div>
-          <div class="flex items-center gap-3 text-right">
+          <div class="flex items-center gap-2 text-right sm:gap-3">
+            <app-audio-toggle />
             <app-language-toggle />
             <div>
               <div class="text-[9px] uppercase tracking-widest text-slate-400">{{ i18n.t('prep.life') }}</div>
@@ -48,7 +51,7 @@ export interface PreparationPlayerData {
             <button
               type="button"
               class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[9px] font-bold text-slate-300 transition hover:bg-white/10"
-              (click)="leaveRoom.emit()"
+              (click)="leave()"
             >
               {{ i18n.t('prep.leaveRoom') }}
             </button>
@@ -121,6 +124,7 @@ export interface PreparationPlayerData {
 })
 export class PreparationComponent {
   protected readonly i18n = inject(I18nService);
+  private readonly audio = inject(AudioService);
   readonly player = input.required<PreparationPlayerData>();
   readonly roomCode = input<string | null>(null);
   readonly prepare = output<string[]>();
@@ -141,18 +145,26 @@ export class PreparationComponent {
       if (next.size >= 3) return;
       next.add(card.instanceId);
     }
+    this.audio.playSfx('card-select');
     this.selected.set(next);
   }
 
   protected confirm(): void {
     const ids = [...this.selected()];
     if (ids.length === 0) return;
+    this.audio.playSfx('ready');
     this.prepare.emit(ids);
     this.selected.set(new Set<string>());
   }
 
   protected confirmWithoutChanges(): void {
+    this.audio.playSfx('ready');
     this.prepare.emit([]);
     this.selected.set(new Set<string>());
+  }
+
+  protected leave(): void {
+    this.audio.playSfx('lobby-leave');
+    this.leaveRoom.emit();
   }
 }

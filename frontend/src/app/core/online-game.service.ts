@@ -24,6 +24,8 @@ import { TURN_MS } from '@shared/index';
 import { PLAYER_DEFEAT_MS, PLAYER_VICTORY_MS } from '@shared/index';
 import { diceSettleMs } from '../shared/components/dice-timing';
 import { getAuthToken } from './auth-token';
+import { playGameEvents } from './audio-events';
+import { AudioService } from './audio.service';
 import { I18nService } from './i18n/i18n.service';
 import type { DiceState } from './local-game.service';
 import {
@@ -75,6 +77,7 @@ export interface ActiveSticker {
 @Injectable({ providedIn: 'root' })
 export class OnlineGameService {
   private readonly i18n = inject(I18nService);
+  private readonly audio = inject(AudioService);
   readonly connection = signal<ConnectionState>('offline');
   readonly room = signal<RoomView | null>(null);
   readonly view = signal<GameView | null>(null);
@@ -414,6 +417,7 @@ export class OnlineGameService {
   private receiveSticker(sticker: StickerReceived): void {
     const own = sticker.from === this.playerId();
     if (!own && this.stickersMuted()) return;
+    if (!own) this.audio.playSfx('sticker');
     this.enqueueSticker(sticker);
   }
 
@@ -535,6 +539,7 @@ export class OnlineGameService {
 
   private applyUpdate(update: GameUpdate): void {
     this.events.set(update.events);
+    playGameEvents(this.audio, update.events, { viewerId: update.view.viewerId });
     this.enqueueResultFx(update.events, update.view.players);
 
     const previous = this.view();

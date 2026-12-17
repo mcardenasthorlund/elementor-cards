@@ -575,9 +575,11 @@ export const es = {
   'story.backMap': 'Volver al mapa',
   'story.worldTag': 'Mundo abierto',
   'story.worldOf': 'Mundo de {element}',
+  'story.world.fuego': 'Fuego eterno',
   'story.entering': 'Entrando en {element}',
   'story.skipIntro': 'Saltar',
   'story.moveHint': 'WASD / flechas',
+  'story.joystickAria': 'Joystick de movimiento',
   'story.worldHint': 'Explora el mundo y habla con el guardián cuando estés cerca.',
   'story.npcName': 'Guardián elemental',
   'story.npcLine':
@@ -746,6 +748,18 @@ export const es = {
   'rules.reminder.title': 'Recordatorio',
   'rules.reminder.text':
     'La partida termina cuando un jugador llega a 0 de vida. Si ambos caen en el mismo golpe, es empate. En online, la revancha se activa cuando votan los dos jugadores.',
+
+  // Audio
+  'audio.menu': 'Audio',
+  'audio.title': 'Audio',
+  'audio.subtitle': 'Activa o desactiva los sonidos del juego.',
+  'audio.sfx': 'Efectos de sonido',
+  'audio.sfxHint': 'Dados, ataques, cartas, interfaz y resultados.',
+  'audio.music': 'Música de fondo',
+  'audio.musicHint': 'Preparada para futuras pistas musicales.',
+  'audio.on': 'Activado',
+  'audio.off': 'Desactivado',
+  'audio.toggleAria': 'Abrir ajustes de audio',
 
   // Cambio de idioma
   'language.switchAria': 'Cambiar idioma',

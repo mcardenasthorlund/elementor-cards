@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { AudioService } from '../../core/audio.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import {
   DICE_REDUCED_ROLL_MS,
@@ -111,6 +112,7 @@ const FACES: DieFace[] = [1, 2, 3, 4, 5, 6].map((value) => ({
 })
 export class DiceRollerComponent {
   protected readonly i18n = inject(I18nService);
+  private readonly audio = inject(AudioService);
   readonly value = input<number | null>(null);
   readonly purpose = input<DicePurpose>('attack');
   readonly seq = input(0);
@@ -146,9 +148,11 @@ export class DiceRollerComponent {
       this.startTimer = setTimeout(() => {
         this.startTimer = null;
         this.rolling.set(true);
+        this.audio.playSfx('dice-roll');
         this.rollTimer = setTimeout(() => {
           this.rollTimer = null;
           this.rolling.set(false);
+          this.audio.playSfx('dice-land');
         }, this.rollDuration());
       }, DICE_START_DELAY_MS);
     });

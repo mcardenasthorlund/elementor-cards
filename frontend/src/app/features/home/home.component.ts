@@ -5,12 +5,14 @@ import {
   isBotDifficulty,
   type BotDifficulty,
 } from '@shared/index';
+import { AudioService } from '../../core/audio.service';
 import { AuthService } from '../../core/auth.service';
 import { LocalGameService } from '../../core/local-game.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { OnlineGameService } from '../../core/online-game.service';
 import { PROMO_MEDIA } from '../../core/promo-media';
 import { AccountChipComponent } from '../../shared/components/account-chip.component';
+import { AudioToggleComponent } from '../../shared/components/audio-toggle.component';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle.component';
 import { ManiacCreditComponent } from '../../shared/components/maniac-credit.component';
 import { RulesModalComponent } from '../../shared/components/rules-modal.component';
@@ -26,6 +28,7 @@ import { ModeIntroService } from './mode-intro.service';
     AccountChipComponent,
     AmbientBackdropComponent,
     AmbientDuelComponent,
+    AudioToggleComponent,
     LanguageToggleComponent,
     ManiacCreditComponent,
     OnlineLobbyComponent,
@@ -37,6 +40,7 @@ import { ModeIntroService } from './mode-intro.service';
     <main class="app-shell relative z-10 flex min-h-[100dvh] flex-col">
       <div class="absolute right-3 top-3 z-20 flex items-center gap-2">
         <app-account-chip />
+        <app-audio-toggle />
         <app-language-toggle />
       </div>
       <section class="fade-in flex flex-1 flex-col items-center justify-center py-6 text-center">
@@ -252,7 +256,7 @@ import { ModeIntroService } from './mode-intro.service';
           type="button"
           class="glass-soft mt-3 flex w-full max-w-2xl items-center gap-3 rounded-2xl p-4 text-left transition hover:bg-white/10"
           [attr.aria-label]="i18n.t('home.rulesAria')"
-          (click)="rulesOpen.set(true)"
+          (click)="openRules()"
         >
           <span
             class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-300/25 bg-cyan-400/10 text-cyan-300"
@@ -421,6 +425,7 @@ export class HomeComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly modeIntro = inject(ModeIntroService);
+  private readonly audio = inject(AudioService);
 
   private readonly difficultyKeys: Record<BotDifficulty, 'difficulty.easy' | 'difficulty.normal' | 'difficulty.hard' | 'difficulty.expert'> = {
     easy: 'difficulty.easy',
@@ -451,38 +456,51 @@ export class HomeComponent {
   }
 
   protected setDifficulty(value: BotDifficulty): void {
+    this.audio.playSfx('ui-toggle');
     this.difficulty.set(value);
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('elemental.bot.difficulty', value);
     }
   }
 
+  protected openRules(): void {
+    this.audio.playSfx('ui-open');
+    this.rulesOpen.set(true);
+  }
+
   protected openCasual(): void {
+    this.audio.playSfx('mode-transition');
     void this.modeIntro.play('duel', () => this.onlineModal.set('duel'));
   }
 
   protected openBot(): void {
+    this.audio.playSfx('mode-transition');
     void this.modeIntro.play('bot', () => this.pendingMode.set('bot'));
   }
 
   protected startDev(): void {
+    this.audio.playSfx('mode-transition');
     void this.modeIntro.play('dev', () => this.pendingMode.set('dev'));
   }
 
   protected openRoyale(): void {
+    this.audio.playSfx('mode-transition');
     void this.modeIntro.play('royale', () => this.onlineModal.set('royale'));
   }
 
   protected closeOnlineModal(): void {
+    this.audio.playSfx('ui-close');
     this.onlineModal.set(null);
     this.online.leave();
   }
 
   protected openStory(): void {
+    this.audio.playSfx('mode-transition');
     void this.modeIntro.play('story', () => this.router.navigate(['/story']));
   }
 
   protected openCinema(): void {
+    this.audio.playSfx('mode-transition');
     void this.modeIntro.play('cinema', () => {
       this.cinemaError.set(false);
       this.cinemaOpen.set(true);
@@ -490,6 +508,7 @@ export class HomeComponent {
   }
 
   protected closeCinema(): void {
+    this.audio.playSfx('ui-close');
     this.cinemaOpen.set(false);
   }
 
@@ -504,6 +523,7 @@ export class HomeComponent {
   }
 
   protected confirmStart(mode: 'bot' | 'dev'): void {
+    this.audio.playSfx('lobby-start');
     this.pendingMode.set(null);
     const playerName = this.auth.user()?.username;
     if (mode === 'bot') {

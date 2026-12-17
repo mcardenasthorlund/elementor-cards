@@ -568,9 +568,11 @@ export const en: Record<TranslationKey, string> = {
   'story.backMap': 'Back to map',
   'story.worldTag': 'Open world',
   'story.worldOf': 'World of {element}',
+  'story.world.fuego': 'Eternal Fire',
   'story.entering': 'Entering {element}',
   'story.skipIntro': 'Skip',
   'story.moveHint': 'WASD / arrows',
+  'story.joystickAria': 'Movement joystick',
   'story.worldHint': 'Explore the world and talk to the guardian when you are close.',
   'story.npcName': 'Elemental guardian',
   'story.npcLine':
@@ -743,6 +745,18 @@ export const en: Record<TranslationKey, string> = {
   'rules.reminder.title': 'Reminder',
   'rules.reminder.text':
     'The game ends when a player reaches 0 health. If both fall on the same hit, it is a draw. Online, the rematch starts when both players vote.',
+
+  // Audio
+  'audio.menu': 'Audio',
+  'audio.title': 'Audio',
+  'audio.subtitle': 'Turn the game sounds on or off.',
+  'audio.sfx': 'Sound effects',
+  'audio.sfxHint': 'Dice, attacks, cards, interface and results.',
+  'audio.music': 'Background music',
+  'audio.musicHint': 'Ready for future music tracks.',
+  'audio.on': 'On',
+  'audio.off': 'Off',
+  'audio.toggleAria': 'Open audio settings',
 
   // Language switch
   'language.switchAria': 'Change language',

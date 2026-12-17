@@ -14,10 +14,17 @@ import { DEFAULT_AVATAR } from '@shared/index';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { themeFor } from '../../core/element-theme';
-import { AccountChipComponent } from '../../shared/components/account-chip.component';
 import { PlayerAvatarComponent } from '../../shared/components/player-avatar.component';
 import { StoryService } from './story.service';
 import { StoryEntryFxComponent } from './story-entry-fx.component';
+import {
+  combineMoveVectors,
+  computeJoystick,
+  normalizeMoveVector,
+  movementFacing,
+  type MoveVector,
+} from './story-joystick';
+import { storyWorldBackground } from './story-world-background';
 import {
   phaseById,
   storyWorldFor,
@@ -34,30 +41,43 @@ const NPC_RANGE = 115;
 @Component({
   selector: 'app-story-world',
   standalone: true,
-  imports: [AccountChipComponent, PlayerAvatarComponent, StoryEntryFxComponent],
+  imports: [PlayerAvatarComponent, StoryEntryFxComponent],
   template: `
     @if (phase(); as current) {
-      <main class="app-shell flex min-h-[100dvh] flex-col">
-        <header class="glass flex items-center justify-between gap-2 rounded-2xl px-3 py-2.5">
+      <main
+        class="app-shell flex min-h-[100dvh] flex-col"
+        [class.story-world-page--entering]="entryActive()"
+      >
+        <header class="story-world__header glass grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-2xl px-3 py-2.5">
           <button
             type="button"
-            class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10"
+            class="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10"
+            [attr.aria-label]="i18n.t('story.backMap')"
+            [attr.title]="i18n.t('story.backMap')"
             (click)="backToMap()"
           >
-            ← {{ i18n.t('story.backMap') }}
+            <svg
+              class="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <path d="M16 17l5-5-5-5" />
+              <path d="M21 12H9" />
+            </svg>
           </button>
           <div class="min-w-0 text-center">
             <p class="text-[9px] font-bold uppercase tracking-[0.28em] text-fuchsia-300">
               {{ i18n.t('story.worldTag') }}
             </p>
-            <h1 class="text-lg font-black text-white">{{ phaseName() }}</h1>
+            <h1 class="text-lg font-black text-white">{{ worldTitle() }}</h1>
           </div>
-          <div class="flex items-center gap-2">
-            <app-account-chip />
-            <span class="hidden rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-slate-400 sm:inline">
-              {{ i18n.t('story.moveHint') }}
-            </span>
-          </div>
+          <span class="h-8 w-8" aria-hidden="true"></span>
         </header>
 
         <section
@@ -120,13 +140,30 @@ const NPC_RANGE = 115;
 
           <div class="story-world__vignette" aria-hidden="true"></div>
 
-          <div class="absolute bottom-3 left-3 grid grid-cols-3 gap-1.5 sm:hidden">
-            <span></span>
-            <button type="button" class="story-dpad" (pointerdown)="press('up', $event)" (pointerup)="release('up')" (pointerleave)="release('up')" (pointercancel)="release('up')" aria-label="Arriba">▲</button>
-            <span></span>
-            <button type="button" class="story-dpad" (pointerdown)="press('left', $event)" (pointerup)="release('left')" (pointerleave)="release('left')" (pointercancel)="release('left')" aria-label="Izquierda">◀</button>
-            <button type="button" class="story-dpad" (pointerdown)="press('down', $event)" (pointerup)="release('down')" (pointerleave)="release('down')" (pointercancel)="release('down')" aria-label="Abajo">▼</button>
-            <button type="button" class="story-dpad" (pointerdown)="press('right', $event)" (pointerup)="release('right')" (pointerleave)="release('right')" (pointercancel)="release('right')" aria-label="Derecha">▶</button>
+          <div class="story-joystick" aria-hidden="false">
+            <div
+              class="story-joystick__base"
+              [class.story-joystick__base--active]="joystickActive()"
+              role="group"
+              [attr.aria-label]="i18n.t('story.joystickAria')"
+              (pointerdown)="onJoystickDown($event)"
+              (pointermove)="onJoystickMove($event)"
+              (pointerup)="onJoystickUp($event)"
+              (pointercancel)="onJoystickUp($event)"
+              (lostpointercapture)="onJoystickUp($event)"
+            >
+              <span class="story-joystick__arrow story-joystick__arrow--up" aria-hidden="true"></span>
+              <span class="story-joystick__arrow story-joystick__arrow--down" aria-hidden="true"></span>
+              <span class="story-joystick__arrow story-joystick__arrow--left" aria-hidden="true"></span>
+              <span class="story-joystick__arrow story-joystick__arrow--right" aria-hidden="true"></span>
+              <span
+                class="story-joystick__knob"
+                [style.transform]="
+                  'translate(' + joystickKnob().x + 'px, ' + joystickKnob().y + 'px)'
+                "
+                aria-hidden="true"
+              ></span>
+            </div>
           </div>
 
           @if (nearNpc() && !dialogueOpen()) {
@@ -162,7 +199,7 @@ const NPC_RANGE = 115;
           }
         </section>
 
-        <p class="mt-2 text-center text-[10px] text-slate-500">
+        <p class="story-world__hint mt-2 text-center text-[10px] text-slate-500">
           {{ i18n.t('story.worldHint') }}
         </p>
       </main>
@@ -170,7 +207,7 @@ const NPC_RANGE = 115;
       @if (entryActive()) {
         <app-story-entry-fx
           [element]="current.element"
-          [name]="phaseName()"
+          [name]="worldTitle()"
           (done)="finishEntry()"
         />
       }
@@ -201,6 +238,8 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
   protected readonly nearNpc = signal(false);
   protected readonly dialogueOpen = signal(false);
   protected readonly entryActive = signal(true);
+  protected readonly joystickActive = signal(false);
+  protected readonly joystickKnob = signal<MoveVector>({ x: 0, y: 0 });
 
   protected readonly accent = computed(() =>
     this.phase() ? themeFor(this.phase()!.element).color : '#67e8f9',
@@ -210,6 +249,8 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
   );
 
   private readonly directions = new Set<Direction>();
+  private joystickPointerId: number | null = null;
+  private joystickVector: MoveVector = { x: 0, y: 0 };
   private frame: number | null = null;
   private lastFrame = 0;
   private viewWidth = 0;
@@ -244,6 +285,7 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     this.frame = null;
     this.observer?.disconnect();
     this.observer = null;
+    this.resetJoystick();
   }
 
   @HostListener('window:keydown', ['$event'])
@@ -272,20 +314,38 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
   @HostListener('window:blur')
   onBlur(): void {
     this.directions.clear();
+    this.resetJoystick();
   }
 
-  protected press(direction: Direction, event: PointerEvent): void {
+  protected onJoystickDown(event: PointerEvent): void {
     event.preventDefault();
-    this.directions.add(direction);
+    if (this.dialogueOpen() || this.entryActive()) return;
+    const element = event.currentTarget as HTMLElement;
+    element.setPointerCapture?.(event.pointerId);
+    this.joystickPointerId = event.pointerId;
+    this.joystickActive.set(true);
+    this.updateJoystick(event);
   }
 
-  protected release(direction: Direction): void {
-    this.directions.delete(direction);
+  protected onJoystickMove(event: PointerEvent): void {
+    if (this.joystickPointerId !== event.pointerId) return;
+    event.preventDefault();
+    this.updateJoystick(event);
+  }
+
+  protected onJoystickUp(event: PointerEvent): void {
+    if (this.joystickPointerId !== null && this.joystickPointerId !== event.pointerId) return;
+    const element = event.currentTarget as HTMLElement | null;
+    if (element?.hasPointerCapture?.(event.pointerId)) {
+      element.releasePointerCapture(event.pointerId);
+    }
+    this.resetJoystick();
   }
 
   protected openDialogue(): void {
     if (!this.nearNpc()) return;
     this.directions.clear();
+    this.resetJoystick();
     this.moving.set(false);
     this.dialogueOpen.set(true);
   }
@@ -312,13 +372,16 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     return phase ? this.i18n.td(`element.${phase.element}`) : '';
   }
 
+  protected worldTitle(): string {
+    const phase = this.phase();
+    if (!phase) return '';
+    return phase.worldTitleKey
+      ? this.i18n.td(phase.worldTitleKey)
+      : this.i18n.t('story.worldOf', { element: this.phaseName() });
+  }
+
   protected worldBackground(): string {
-    const color = this.accent();
-    return [
-      `radial-gradient(circle at 28% 22%, ${color}33, transparent 42%)`,
-      `radial-gradient(circle at 76% 74%, ${color}22, transparent 48%)`,
-      'linear-gradient(160deg, #0b1220, #050912 58%, #070b14)',
-    ].join(', ');
+    return storyWorldBackground(this.accent());
   }
 
   private tick = (now: number): void => {
@@ -339,14 +402,18 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     let dx = 0;
     let dy = 0;
     if (!this.dialogueOpen() && !this.entryActive()) {
-      dx = (this.directions.has('right') ? 1 : 0) - (this.directions.has('left') ? 1 : 0);
-      dy = (this.directions.has('down') ? 1 : 0) - (this.directions.has('up') ? 1 : 0);
-      if (dx !== 0 && dy !== 0) dy = 0;
+      const keyX = (this.directions.has('right') ? 1 : 0) - (this.directions.has('left') ? 1 : 0);
+      const keyY = (this.directions.has('down') ? 1 : 0) - (this.directions.has('up') ? 1 : 0);
+      const keyboard = normalizeMoveVector(keyX, keyY);
+      const combined = combineMoveVectors(keyboard, this.joystickVector);
+      dx = combined.x;
+      dy = combined.y;
     }
 
-    this.moving.set(dx !== 0 || dy !== 0);
-    if (dx !== 0 || dy !== 0) {
-      this.facing.set(dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up');
+    const magnitude = Math.hypot(dx, dy);
+    this.moving.set(magnitude > 0.001);
+    if (magnitude > 0.001) {
+      this.facing.set(movementFacing({ x: dx, y: dy }));
       const position = this.player();
       const step = PLAYER_SPEED * delta;
       const nextX = this.clamp(position.x + dx * step, PLAYER_RADIUS, world.width - PLAYER_RADIUS);
@@ -384,6 +451,24 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
       y - PLAYER_RADIUS < obstacle.y + obstacle.height &&
       y + PLAYER_RADIUS > obstacle.y
     );
+  }
+
+  private updateJoystick(event: PointerEvent): void {
+    const element = event.currentTarget as HTMLElement;
+    const rect = element.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.3);
+    const result = computeJoystick(event.clientX - cx, event.clientY - cy, radius);
+    this.joystickKnob.set({ x: result.knobX, y: result.knobY });
+    this.joystickVector = result.vector;
+  }
+
+  private resetJoystick(): void {
+    this.joystickPointerId = null;
+    this.joystickVector = { x: 0, y: 0 };
+    this.joystickKnob.set({ x: 0, y: 0 });
+    this.joystickActive.set(false);
   }
 
   private measure(element: HTMLElement): void {
