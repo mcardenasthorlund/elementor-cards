@@ -773,6 +773,13 @@ export class GameBoardComponent {
     });
 
     effect(() => {
+      const phase = this.phase();
+      const sudden = this.suddenDeath();
+      if (phase !== 'PLAY' || this.battleIntro()) return;
+      this.audio.playMusic(sudden ? 'game' : 'game-calm');
+    });
+
+    effect(() => {
       const current = this.state();
       const key = current ? `${current.turnNumber}:${current.activePlayer}` : '';
       if (key === this.lastTurnKey) return;

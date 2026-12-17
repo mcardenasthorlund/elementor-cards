@@ -49,6 +49,6 @@ describe('BattleStartFxComponent', () => {
     vi.advanceTimersByTime(BATTLE_INTRO_MS + 60);
 
     expect(done).toBe(true);
-    expect(playSpy).toHaveBeenCalledWith('game');
+    expect(playSpy).toHaveBeenCalledWith('game-calm');
   });
 });

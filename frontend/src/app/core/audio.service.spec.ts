@@ -99,8 +99,17 @@ describe('AudioService', () => {
     expect(playSpy).toHaveBeenCalled();
   });
 
-  it('usa un volumen bajo y homogéneo para ambas pistas', () => {
+  it('permite cambiar entre la pista tranquila y la de sudden death', () => {
+    const service = createService();
+    service.playMusic('game-calm');
+    expect(service.musicTrack()).toBe('game-calm');
+    service.playMusic('game');
+    expect(service.musicTrack()).toBe('game');
+  });
+
+  it('usa un volumen bajo y homogéneo para todas las pistas', () => {
     expect(MUSIC_TRACK_VOLUME.menu).toBe(MUSIC_TRACK_VOLUME.game);
+    expect(MUSIC_TRACK_VOLUME.menu).toBe(MUSIC_TRACK_VOLUME['game-calm']);
     expect(MUSIC_TRACK_VOLUME.menu).toBeGreaterThan(0);
     expect(MUSIC_TRACK_VOLUME.menu).toBeLessThan(0.3);
   });

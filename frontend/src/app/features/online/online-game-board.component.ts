@@ -765,6 +765,13 @@ export class OnlineGameBoardComponent {
     });
 
     effect(() => {
+      const phase = this.phase();
+      const sudden = this.suddenDeath();
+      if (phase !== 'PLAY' || this.battleIntro()) return;
+      this.audio.playMusic(sudden ? 'game' : 'game-calm');
+    });
+
+    effect(() => {
       const view = this.view();
       if (!view) return;
       this.selectedAttackerId.set(null);

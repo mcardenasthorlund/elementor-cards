@@ -44,16 +44,18 @@ export interface AudioSettings {
   music: boolean;
 }
 
-export type MusicTrackId = 'menu' | 'game';
+export type MusicTrackId = 'menu' | 'game-calm' | 'game';
 
-/** Nivel bajo y homogéneo para ambas pistas, por debajo de los efectos. */
+/** Nivel bajo y homogéneo para todas las pistas, por debajo de los efectos. */
 export const MUSIC_TRACK_VOLUME: Record<MusicTrackId, number> = {
   menu: 0.18,
+  'game-calm': 0.18,
   game: 0.18,
 };
 
 const MUSIC_TRACK_SOURCES: Record<MusicTrackId, string> = {
   menu: 'assets/audios/menu.mp3',
+  'game-calm': 'assets/audios/juego-tranquilo.mp3',
   game: 'assets/audios/juego.mp3',
 };
 
