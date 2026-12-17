@@ -713,6 +713,12 @@ export const es = {
   'rules.quick': 'Reglamento rápido',
   'rules.title': 'Cómo jugar',
   'rules.close': 'Cerrar',
+  'rules.videoLabel': 'Vídeo de ayuda',
+  'rules.videoHint': 'Vídeo orientativo · reglamento completo debajo',
+  'rules.videoError': 'No se pudo cargar el vídeo de ayuda.',
+  'rules.videoOpen': 'Abrir vídeo en otra pestaña',
+  'rules.videoPlay': 'Reproducir vídeo de ayuda',
+  'rules.videoPause': 'Pausar vídeo de ayuda',
   'rules.objective.title': 'Objetivo',
   'rules.objective.text':
     'Deja al rival a 0 de vida. Cada jugador empieza con 10 puntos de vida y pierde 1 cada vez que una de sus cartas es eliminada.',
@@ -749,6 +755,10 @@ export const es = {
   'rules.reminder.title': 'Recordatorio',
   'rules.reminder.text':
     'La partida termina cuando un jugador llega a 0 de vida. Si ambos caen en el mismo golpe, es empate. En online, la revancha se activa cuando votan los dos jugadores.',
+
+  // Pantalla de inicio
+  'start.begin': 'Comenzar la batalla',
+  'start.imageAlt': 'La Muerte y Arcángel con el logo de Elemental Fights',
 
   // Audio
   'audio.menu': 'Audio',

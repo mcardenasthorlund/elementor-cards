@@ -1,6 +1,7 @@
 import { Component, DestroyRef, inject, input, output, effect } from '@angular/core';
 import type { CardDefinition, CardInstance, Element } from '@shared/models/card.model';
 import { BATTLE_INTRO_MS } from '@shared/index';
+import { AudioService } from '../../core/audio.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ElementalCardComponent } from './elemental-card.component';
 
@@ -100,6 +101,7 @@ function showcaseCard(options: ShowcaseOptions): CardInstance {
 })
 export class BattleStartFxComponent {
   protected readonly i18n = inject(I18nService);
+  private readonly audio = inject(AudioService);
   readonly active = input(false);
   readonly done = output<void>();
 
@@ -138,8 +140,10 @@ export class BattleStartFxComponent {
     effect((onCleanup) => {
       if (!this.active()) return;
       this.clearTimer();
+      this.audio.fadeOutMusic(140);
       this.timer = setTimeout(() => {
         this.timer = null;
+        this.audio.playMusic('game');
         this.done.emit();
       }, BATTLE_INTRO_MS + 60);
       onCleanup(() => this.clearTimer());

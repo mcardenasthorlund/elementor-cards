@@ -762,6 +762,7 @@ export class GameBoardComponent {
         return;
       }
       if (current.phase === 'PREPARE') {
+        this.audio.playMusic('menu');
         sawPrepare = true;
         return;
       }

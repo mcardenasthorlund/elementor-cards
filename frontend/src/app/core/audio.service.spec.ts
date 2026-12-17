@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AudioService } from './audio.service';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AudioService, MUSIC_TRACK_VOLUME } from './audio.service';
 
 const STORAGE_KEY = 'elemental.audio.settings';
 
@@ -12,9 +12,12 @@ function createService(): AudioService {
 describe('AudioService', () => {
   beforeEach(() => {
     localStorage.removeItem(STORAGE_KEY);
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.removeItem(STORAGE_KEY);
     TestBed.resetTestingModule();
   });
@@ -58,12 +61,48 @@ describe('AudioService', () => {
     expect(service.settingsOpen()).toBe(false);
   });
 
-  it('keeps the music bus ready for future tracks', () => {
+  it('reproduce y cambia entre las pistas de menú y juego', () => {
     const service = createService();
-    service.playMusic('main-theme');
-    expect(service.musicTrack()).toBe('main-theme');
+    service.playMusic('menu');
+    expect(service.musicTrack()).toBe('menu');
+    service.playMusic('game');
+    expect(service.musicTrack()).toBe('game');
     service.stopMusic();
     expect(service.musicTrack()).toBeNull();
+  });
+
+  it('respeta el ajuste de música y reanuda la pista al activarlo', () => {
+    const playSpy = vi.mocked(HTMLMediaElement.prototype.play);
+    playSpy.mockClear();
+    const service = createService();
+    service.setMusic(false);
+    service.playMusic('menu');
+    expect(service.musicTrack()).toBe('menu');
+    expect(playSpy).not.toHaveBeenCalled();
+
+    service.setMusic(true);
+    expect(playSpy).toHaveBeenCalled();
+  });
+
+  it('suspende y reanuda la música mientras se reproduce un vídeo', () => {
+    const playSpy = vi.mocked(HTMLMediaElement.prototype.play);
+    const pauseSpy = vi.mocked(HTMLMediaElement.prototype.pause);
+    const service = createService();
+    service.playMusic('menu');
+    playSpy.mockClear();
+
+    service.suspendMusic();
+    expect(pauseSpy).toHaveBeenCalled();
+    expect(playSpy).not.toHaveBeenCalled();
+
+    service.resumeMusic();
+    expect(playSpy).toHaveBeenCalled();
+  });
+
+  it('usa un volumen bajo y homogéneo para ambas pistas', () => {
+    expect(MUSIC_TRACK_VOLUME.menu).toBe(MUSIC_TRACK_VOLUME.game);
+    expect(MUSIC_TRACK_VOLUME.menu).toBeGreaterThan(0);
+    expect(MUSIC_TRACK_VOLUME.menu).toBeLessThan(0.3);
   });
 
   it('does not throw when playing effects without an AudioContext', () => {

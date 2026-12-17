@@ -754,6 +754,7 @@ export class OnlineGameBoardComponent {
         return;
       }
       if (view.phase === 'PREPARE') {
+        this.audio.playMusic('menu');
         sawPrepare = true;
         return;
       }

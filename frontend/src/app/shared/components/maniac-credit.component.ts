@@ -1,20 +1,22 @@
-import { Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, inject, input, signal, viewChild } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-maniac-credit',
   standalone: true,
   template: `
-    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-[70] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+6px)]">
-      <button
-        type="button"
-        class="pointer-events-auto rounded-full border border-white/10 bg-slate-950/70 px-3 py-1 text-[10px] font-semibold text-slate-500 shadow-lg shadow-black/20 backdrop-blur transition hover:border-white/20 hover:text-slate-300"
-        aria-haspopup="dialog"
-        (click)="openModal()"
-      >
-        {{ i18n.t('maniac.madeBy') }} <span class="font-black text-slate-300">ManIAcStudio</span>
-      </button>
-    </div>
+    @if (showTrigger()) {
+      <div class="pointer-events-none fixed inset-x-0 bottom-0 z-[70] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+6px)]">
+        <button
+          type="button"
+          class="pointer-events-auto rounded-full border border-white/10 bg-slate-950/70 px-3 py-1 text-[10px] font-semibold text-slate-500 shadow-lg shadow-black/20 backdrop-blur transition hover:border-white/20 hover:text-slate-300"
+          aria-haspopup="dialog"
+          (click)="openModal()"
+        >
+          {{ i18n.t('maniac.madeBy') }} <span class="font-black text-slate-300">ManIAcStudio</span>
+        </button>
+      </div>
+    }
 
     @if (open()) {
       <div
@@ -69,6 +71,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 })
 export class ManiacCreditComponent {
   protected readonly i18n = inject(I18nService);
+  readonly showTrigger = input(true);
   protected readonly open = signal(false);
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
 
@@ -90,7 +93,7 @@ export class ManiacCreditComponent {
     });
   }
 
-  protected openModal(): void {
+  openModal(): void {
     this.open.set(true);
   }
 

@@ -710,6 +710,12 @@ export const en: Record<TranslationKey, string> = {
   'rules.quick': 'Quick rules',
   'rules.title': 'How to play',
   'rules.close': 'Close',
+  'rules.videoLabel': 'Help video',
+  'rules.videoHint': 'Overview video · full rules below',
+  'rules.videoError': 'The help video could not be loaded.',
+  'rules.videoOpen': 'Open video in a new tab',
+  'rules.videoPlay': 'Play help video',
+  'rules.videoPause': 'Pause help video',
   'rules.objective.title': 'Objective',
   'rules.objective.text':
     'Reduce the rival to 0 health. Each player starts with 10 health points and loses 1 every time one of their cards is defeated.',
@@ -746,6 +752,10 @@ export const en: Record<TranslationKey, string> = {
   'rules.reminder.title': 'Reminder',
   'rules.reminder.text':
     'The game ends when a player reaches 0 health. If both fall on the same hit, it is a draw. Online, the rematch starts when both players vote.',
+
+  // Start screen
+  'start.begin': 'Start battle',
+  'start.imageAlt': 'Death and Archangel with the Elemental Fights logo',
 
   // Audio
   'audio.menu': 'Audio',

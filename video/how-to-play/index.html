@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Elemental Fights · Cómo jugar</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="stage">
+    <div class="bg" id="bg"></div>
+    <div class="grid-overlay"></div>
+
+    <section class="scene" id="scene-intro">
+      <img class="intro-logo" src="/frontend/public/assets/logo.webp" alt="" />
+      <h1 id="intro-title"></h1>
+      <p id="intro-sub"></p>
+    </section>
+
+    <section class="scene" id="scene-objective">
+      <h2 class="scene-title" data-i18n="objectiveTitle"></h2>
+      <div class="objective-layout">
+        <div class="hand">
+          <img class="card card-a" src="/frontend/public/assets/cards/fuego.webp" alt="" />
+          <img class="card card-b" src="/frontend/public/assets/cards/agua.webp" alt="" />
+          <img class="card card-c" src="/frontend/public/assets/cards/tierra.webp" alt="" />
+        </div>
+        <div class="hp-panel">
+          <span class="hp-label" data-i18n="healthLabel"></span>
+          <strong class="hp-value">10</strong>
+          <span class="hp-note" data-i18n="objectiveNote"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-prep">
+      <h2 class="scene-title" data-i18n="prepTitle"></h2>
+      <div class="prep-layout">
+        <div class="hand hand-small">
+          <img class="card card-a" src="/frontend/public/assets/cards/rayo.webp" alt="" />
+          <img class="card card-b" src="/frontend/public/assets/cards/hielo.webp" alt="" />
+          <img class="card card-c" src="/frontend/public/assets/cards/aire.webp" alt="" />
+        </div>
+        <div class="dice-wrap">
+          <div class="die" id="prepDie"><span>5</span></div>
+          <span class="pill" data-i18n="initiative"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-attack">
+      <h2 class="scene-title" data-i18n="attackTitle"></h2>
+      <div class="battle-row">
+        <div class="side">
+          <img class="card battle-card" src="/frontend/public/assets/cards/fuego.webp" alt="" />
+          <span class="tag tag-blue" data-i18n="attacker"></span>
+        </div>
+        <svg class="attack-arrow" viewBox="0 0 300 120" aria-hidden="true">
+          <path id="arrowPath" d="M10 60 C90 8 210 8 286 60" fill="none" stroke="#67e8f9" stroke-width="9" stroke-linecap="round" />
+          <polygon points="286,60 258,42 264,68" fill="#67e8f9" />
+        </svg>
+        <div class="side">
+          <img class="card battle-card" src="/frontend/public/assets/cards/agua.webp" alt="" />
+          <span class="tag tag-red" data-i18n="target"></span>
+        </div>
+        <div class="callout damage" id="damagePop">-3 VID</div>
+        <div class="callout counter" id="counterPop" data-i18n="counter"></div>
+        <div class="dice-wrap dice-attack" id="attackDice">
+          <div class="die"><span>5</span></div>
+          <span class="pill" data-i18n="attackDie"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-actions">
+      <h2 class="scene-title" data-i18n="actionsTitle"></h2>
+      <div class="actions-layout">
+        <div class="action-box">
+          <div class="swap-pair">
+            <img class="card mini" src="/frontend/public/assets/cards/fuego.webp" alt="" />
+            <span class="swap-arrows">⇄</span>
+            <img class="card mini" src="/frontend/public/assets/cards/tierra.webp" alt="" />
+          </div>
+          <p data-i18n="swapText"></p>
+        </div>
+        <div class="action-box">
+          <div class="ability-badge">
+            <span class="ability-icon">✦</span>
+            <span class="ability-cd">CD 3</span>
+          </div>
+          <p data-i18n="abilityText"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-fusion">
+      <h2 class="scene-title" data-i18n="fusionTitle"></h2>
+      <div class="fusion-stage">
+        <img class="fusion-source fusion-left" src="/frontend/public/assets/cards/fuego.webp" alt="" />
+        <img class="fusion-source fusion-right" src="/frontend/public/assets/cards/fuego.webp" alt="" />
+        <div class="fusion-glow"></div>
+        <img class="fusion-result" src="/frontend/public/assets/cards/fuego-nivel2.webp" alt="" />
+      </div>
+    </section>
+
+    <section class="scene" id="scene-time">
+      <h2 class="scene-title" data-i18n="timeTitle"></h2>
+      <div class="timer-wrap">
+        <div class="timer-ring" id="timerRing">
+          <span id="timerValue">30s</span>
+        </div>
+        <span class="sudden" id="suddenLabel" data-i18n="sudden"></span>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-modes">
+      <h2 class="scene-title" data-i18n="modesTitle"></h2>
+      <div class="modes-list">
+        <span class="mode-chip" data-i18n="mode1"></span>
+        <span class="mode-chip" data-i18n="mode2"></span>
+        <span class="mode-chip" data-i18n="mode3"></span>
+        <span class="mode-chip" data-i18n="mode4"></span>
+        <span class="mode-chip" data-i18n="mode5"></span>
+      </div>
+      <p class="final-note" data-i18n="modesNote"></p>
+    </section>
+
+    <div class="subtitle-bar">
+      <span id="subtitleText"></span>
+    </div>
+    <div class="progress"><span id="progressFill"></span></div>
+  </div>
+  <script type="module" src="./timeline.js"></script>
+</body>
+</html>

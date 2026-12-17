@@ -44,6 +44,19 @@ export interface AudioSettings {
   music: boolean;
 }
 
+export type MusicTrackId = 'menu' | 'game';
+
+/** Nivel bajo y homogéneo para ambas pistas, por debajo de los efectos. */
+export const MUSIC_TRACK_VOLUME: Record<MusicTrackId, number> = {
+  menu: 0.18,
+  game: 0.18,
+};
+
+const MUSIC_TRACK_SOURCES: Record<MusicTrackId, string> = {
+  menu: 'assets/audios/menu.mp3',
+  game: 'assets/audios/juego.mp3',
+};
+
 const STORAGE_KEY = 'elemental.audio.settings';
 const DEFAULT_SETTINGS: AudioSettings = { sfx: true, music: true };
 
@@ -90,18 +103,29 @@ export class AudioService {
   readonly sfxEnabled = computed(() => this.settingsState().sfx);
   readonly musicEnabled = computed(() => this.settingsState().music);
   readonly settingsOpen = signal(false);
-  readonly musicTrack = signal<string | null>(null);
+  readonly musicTrack = signal<MusicTrackId | null>(null);
 
   private context: AudioContext | null = null;
   private sfxGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private readonly lastPlayed = new Map<SfxId, number>();
+  private readonly tracks = new Map<MusicTrackId, HTMLAudioElement>();
+  private readonly fadeTimers = new Map<MusicTrackId, ReturnType<typeof setInterval>>();
+  private desiredTrack: MusicTrackId | null = null;
+  private activeTrack: MusicTrackId | null = null;
+  private suspendedForVideo = false;
 
   constructor() {
     if (typeof document === 'undefined') return;
-    const unlock = (): void => this.unlock();
+    const unlock = (): void => this.unlockAudio();
     document.addEventListener('pointerdown', unlock, { capture: true, passive: true });
     document.addEventListener('keydown', unlock, { capture: true, passive: true });
+  }
+
+  /** Debe llamarse dentro de un gesto del usuario para desbloquear audio y música. */
+  unlockAudio(): void {
+    this.unlock();
+    this.startDesiredMusic();
   }
 
   openSettings(): void {
@@ -127,6 +151,11 @@ export class AudioService {
     if (this.settingsState().music === enabled) return;
     this.updateSettings({ music: enabled });
     this.syncGains();
+    if (!enabled) {
+      this.pauseAllMusic(false);
+      return;
+    }
+    this.startDesiredMusic();
   }
 
   playSfx(id: SfxId): void {
@@ -287,14 +316,139 @@ export class AudioService {
     }
   }
 
-  /** Deja preparada la reproducción de música para cuando existan pistas. */
-  playMusic(trackId: string): void {
+  /** Solicita una pista en bucle; respeta el ajuste de música del usuario. */
+  playMusic(trackId: MusicTrackId): void {
+    this.desiredTrack = trackId;
     this.musicTrack.set(trackId);
-    if (this.settingsState().music) this.syncGains();
+    if (!this.settingsState().music || this.suspendedForVideo) {
+      this.pauseAllMusic(false);
+      return;
+    }
+    this.startTrack(trackId);
   }
 
+  /** Pausa la música de la app mientras se reproduce un vídeo con audio propio. */
+  suspendMusic(): void {
+    this.suspendedForVideo = true;
+    this.pauseAllMusic(false);
+  }
+
+  /** Reanuda la pista que correspondía cuando termina o se pausa el vídeo. */
+  resumeMusic(): void {
+    this.suspendedForVideo = false;
+    this.startDesiredMusic();
+  }
+
+  /** Detiene la música inmediatamente y limpia la pista deseada. */
   stopMusic(): void {
+    this.desiredTrack = null;
     this.musicTrack.set(null);
+    this.activeTrack = null;
+    this.pauseAllMusic(true);
+  }
+
+  /** Apaga la pista actual con un fade muy corto, sin borrar la preferencia. */
+  fadeOutMusic(durationMs = 140): void {
+    this.desiredTrack = null;
+    this.musicTrack.set(null);
+    this.activeTrack = null;
+    if (durationMs <= 0) {
+      this.pauseAllMusic(true);
+      return;
+    }
+    for (const [trackId, element] of this.tracks) {
+      this.cancelFade(trackId);
+      if (element.paused) {
+        element.currentTime = 0;
+        element.volume = MUSIC_TRACK_VOLUME[trackId];
+        continue;
+      }
+      const startVolume = element.volume;
+      const startedAt = Date.now();
+      const timer = setInterval(() => {
+        const progress = Math.min(1, (Date.now() - startedAt) / durationMs);
+        element.volume = Math.max(0, startVolume * (1 - progress));
+        if (progress >= 1) {
+          this.clearFadeTimer(trackId);
+          element.pause();
+          element.currentTime = 0;
+          element.volume = MUSIC_TRACK_VOLUME[trackId];
+        }
+      }, 20);
+      this.fadeTimers.set(trackId, timer);
+    }
+  }
+
+  private startDesiredMusic(): void {
+    if (!this.settingsState().music || this.suspendedForVideo) return;
+    if (this.desiredTrack) this.startTrack(this.desiredTrack);
+  }
+
+  private startTrack(trackId: MusicTrackId): void {
+    const element = this.getTrackElement(trackId);
+    if (!element) return;
+    this.cancelFade(trackId);
+
+    for (const [otherId, other] of this.tracks) {
+      if (otherId === trackId) continue;
+      this.cancelFade(otherId);
+      if (!other.paused) other.pause();
+      other.currentTime = 0;
+      other.volume = MUSIC_TRACK_VOLUME[otherId];
+    }
+
+    if (this.activeTrack !== trackId) {
+      element.currentTime = 0;
+      this.activeTrack = trackId;
+    }
+    element.loop = true;
+    element.volume = MUSIC_TRACK_VOLUME[trackId];
+    try {
+      const playback = element.play();
+      if (playback && typeof playback.catch === 'function') {
+        void playback.catch(() => undefined);
+      }
+    } catch {
+      // El navegador puede bloquear el autoplay hasta la siguiente interacción.
+    }
+  }
+
+  private pauseAllMusic(reset: boolean): void {
+    for (const [trackId, element] of this.tracks) {
+      this.cancelFade(trackId);
+      element.pause();
+      if (reset) element.currentTime = 0;
+      element.volume = MUSIC_TRACK_VOLUME[trackId];
+    }
+  }
+
+  private getTrackElement(trackId: MusicTrackId): HTMLAudioElement | null {
+    const existing = this.tracks.get(trackId);
+    if (existing) return existing;
+    if (typeof Audio === 'undefined') return null;
+    try {
+      const element = new Audio(MUSIC_TRACK_SOURCES[trackId]);
+      element.loop = true;
+      element.preload = 'auto';
+      element.volume = MUSIC_TRACK_VOLUME[trackId];
+      this.tracks.set(trackId, element);
+      return element;
+    } catch {
+      return null;
+    }
+  }
+
+  private cancelFade(trackId: MusicTrackId): void {
+    const timer = this.fadeTimers.get(trackId);
+    if (!timer) return;
+    clearInterval(timer);
+    this.fadeTimers.delete(trackId);
+  }
+
+  private clearFadeTimer(trackId: MusicTrackId): void {
+    const timer = this.fadeTimers.get(trackId);
+    if (timer) clearInterval(timer);
+    this.fadeTimers.delete(trackId);
   }
 
   private updateSettings(patch: Partial<AudioSettings>): void {
