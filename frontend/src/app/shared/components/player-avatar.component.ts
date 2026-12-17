@@ -287,6 +287,44 @@ const darken = (hex: string, amount: number): string => mixColor(hex, [0, 0, 0],
           <path d="M44 22 C50 16 61 14 70 17 C61 16 52 18 46 25 Z" [attr.fill]="c().hairLight" opacity=".55" />
           <path d="M37 42 C37 47 38 51 40 53 M83 42 C83 47 82 51 80 53" stroke="#ffffff" stroke-width="1" opacity=".18" />
         }
+        @case ('curly') {
+          <g [attr.fill]="'url(#hair-' + uid + ')'">
+            <circle cx="36" cy="31" r="9" />
+            <circle cx="84" cy="31" r="9" />
+            <circle cx="33" cy="43" r="8" />
+            <circle cx="87" cy="43" r="8" />
+            <circle cx="36" cy="55" r="7" />
+            <circle cx="84" cy="55" r="7" />
+            <circle cx="42" cy="64" r="5.5" />
+            <circle cx="78" cy="64" r="5.5" />
+            <circle cx="44" cy="19" r="8.5" />
+            <circle cx="60" cy="14" r="9.5" />
+            <circle cx="76" cy="19" r="8.5" />
+            <circle cx="53" cy="23" r="7" />
+            <circle cx="67" cy="23" r="7" />
+            <circle cx="60" cy="24" r="6.5" />
+            <circle cx="44" cy="29" r="4.8" />
+            <circle cx="76" cy="29" r="4.8" />
+            <path d="M38 38 C42 32 50 31 55 34 C52 39 44 42 38 38 Z" />
+            <path d="M82 38 C78 32 70 31 65 34 C68 39 76 42 82 38 Z" />
+          </g>
+          <g fill="none" stroke-linecap="round">
+            <path d="M38 20 C42 14 50 13 55 16" [attr.stroke]="c().hairLight" stroke-width="1.8" opacity=".6" />
+            <path d="M55 11 C61 8 68 10 72 14" [attr.stroke]="c().hairLight" stroke-width="1.8" opacity=".55" />
+            <path d="M78 15 C84 18 88 23 88 29" [attr.stroke]="c().hairLight" stroke-width="1.6" opacity=".45" />
+            <path d="M32 33 C30 38 31 44 34 48" [attr.stroke]="c().hairLight" stroke-width="1.5" opacity=".45" />
+            <path d="M42 22 C46 19 51 19 55 21 M64 17 C69 15 74 17 77 20" [attr.stroke]="c().hairDark" stroke-width="1.4" opacity=".45" />
+            <path d="M36 58 C38 62 42 64 46 63 M84 58 C82 62 78 64 74 63" [attr.stroke]="c().hairDark" stroke-width="1.4" opacity=".4" />
+          </g>
+          <g [attr.fill]="c().hairLight" opacity=".38">
+            <circle cx="32" cy="29" r="2.2" />
+            <circle cx="43" cy="16" r="2.6" />
+            <circle cx="57" cy="11" r="2.8" />
+            <circle cx="72" cy="16" r="2.4" />
+            <circle cx="30" cy="42" r="2" />
+            <circle cx="34" cy="54" r="1.8" />
+          </g>
+        }
       }
 
       <!-- Cejas y ojos -->

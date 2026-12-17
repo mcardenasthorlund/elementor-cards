@@ -4,7 +4,7 @@ export type AvatarSex = (typeof AVATAR_SEXES)[number];
 export const AVATAR_SKIN_TONES = ['porcelain', 'fair', 'tan', 'olive', 'brown', 'deep'] as const;
 export type AvatarSkinTone = (typeof AVATAR_SKIN_TONES)[number];
 
-export const AVATAR_HAIR_STYLES = ['short', 'long', 'ponytail', 'spiky', 'bob', 'bald'] as const;
+export const AVATAR_HAIR_STYLES = ['short', 'long', 'ponytail', 'spiky', 'bob', 'curly', 'bald'] as const;
 export type AvatarHairStyle = (typeof AVATAR_HAIR_STYLES)[number];
 
 export const AVATAR_HAIR_COLORS = [

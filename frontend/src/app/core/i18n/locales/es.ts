@@ -540,6 +540,7 @@ export const es = {
   'avatar.hair.ponytail': 'Coleta',
   'avatar.hair.spiky': 'Punky',
   'avatar.hair.bob': 'Bob',
+  'avatar.hair.curly': 'Rizado',
   'avatar.hair.bald': 'Calvo',
   'avatar.hairColor': 'Color de pelo',
   'avatar.hairColor.black': 'Negro',

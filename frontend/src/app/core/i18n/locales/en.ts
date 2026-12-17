@@ -533,6 +533,7 @@ export const en: Record<TranslationKey, string> = {
   'avatar.hair.ponytail': 'Ponytail',
   'avatar.hair.spiky': 'Spiky',
   'avatar.hair.bob': 'Bob',
+  'avatar.hair.curly': 'Curly',
   'avatar.hair.bald': 'Bald',
   'avatar.hairColor': 'Hair color',
   'avatar.hairColor.black': 'Black',
