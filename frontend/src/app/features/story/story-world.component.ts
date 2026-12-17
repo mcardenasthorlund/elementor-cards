@@ -45,7 +45,7 @@ const NPC_RANGE = 115;
   template: `
     @if (phase(); as current) {
       <main
-        class="app-shell flex min-h-[100dvh] flex-col"
+        class="story-world-page app-shell flex flex-col"
         [class.story-world-page--entering]="entryActive()"
       >
         <header class="story-world__header glass grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-2xl px-3 py-2.5">
@@ -82,7 +82,7 @@ const NPC_RANGE = 115;
 
         <section
           #viewport
-          class="story-world-viewport relative mt-3 min-h-[420px] flex-1 overflow-hidden rounded-3xl border border-white/10"
+          class="story-world-viewport relative mt-3 flex-1 overflow-hidden rounded-3xl border border-white/10"
           [style.--world-accent]="accent()"
         >
           @if (world(); as map) {
@@ -169,15 +169,29 @@ const NPC_RANGE = 115;
           @if (nearNpc() && !dialogueOpen()) {
             <button
               type="button"
-              class="story-talk absolute bottom-4 right-4 rounded-2xl border border-emerald-300/40 bg-emerald-400/20 px-4 py-2.5 text-xs font-black text-emerald-100 shadow-lg transition hover:bg-emerald-400/30"
+              class="story-talk"
+              [attr.aria-label]="i18n.t('story.talk')"
               (click)="openDialogue()"
             >
-              💬 {{ i18n.t('story.talk') }} <span class="opacity-60">(E)</span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z" />
+                <path d="M8 10h8M8 14h5" />
+              </svg>
+              <span>{{ i18n.t('story.talk') }}</span>
+              <kbd class="story-talk__key">E</kbd>
             </button>
           }
 
           @if (dialogueOpen()) {
-            <div class="absolute inset-x-3 bottom-3 z-20 sm:inset-x-6">
+            <div class="absolute inset-x-3 bottom-3 z-40 sm:inset-x-6">
               <div class="glass rounded-2xl border-white/15 p-4">
                 <p class="text-[9px] font-bold uppercase tracking-[0.24em] text-fuchsia-300">
                   {{ i18n.t('story.npcName') }}
