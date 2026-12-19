@@ -1,5 +1,5 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
-import type { Element } from '@shared/models/card.model';
+import type { CardInstance, Element } from '@shared/models/card.model';
 import type {
   AbilityTarget,
   ActionResult,
@@ -33,7 +33,7 @@ import {
   PLAYER_DEFEAT_MS,
   PLAYER_VICTORY_MS,
   TURN_MS,
-  turnDurationForHp,
+  turnDurationForState,
   type BotAction,
   type BotDifficulty,
   type BotIntent,
@@ -94,6 +94,7 @@ export class LocalGameService {
   readonly difficulty = signal<BotDifficulty>('normal');
   readonly botThinking = signal(false);
   readonly botIntent = signal<BotIntent | null>(null);
+  readonly botActor = signal<PlayerId | null>(null);
   readonly dice = signal<DiceState | null>(null);
   readonly error = signal<string | null>(null);
   readonly lastEvents = signal<GameEvent[]>([]);
@@ -115,21 +116,31 @@ export class LocalGameService {
       const state = this.state();
       if (!state) return;
       const botMode = this.mode() === 'bot';
-      const player1 = this.i18n.t('common.player1');
-      const player2 = botMode ? this.i18n.t('common.bot') : this.i18n.t('common.player2');
-      const knownPlayer1 = ['Jugador 1', 'Player 1'];
-      const knownPlayer2 = ['Jugador 2', 'Player 2', 'Bot Sistema', 'System Bot'];
-      const p1Changed = knownPlayer1.includes(state.players.P1.name) && state.players.P1.name !== player1;
-      const p2Changed = knownPlayer2.includes(state.players.P2.name) && state.players.P2.name !== player2;
-      if (!p1Changed && !p2Changed) return;
-      this.state.set({
-        ...state,
-        players: {
-          ...state.players,
-          P1: p1Changed ? { ...state.players.P1, name: player1 } : state.players.P1,
-          P2: p2Changed ? { ...state.players.P2, name: player2 } : state.players.P2,
-        },
-      });
+      const botName = this.i18n.t('common.bot');
+      const defaults: Record<PlayerId, string> = {
+        P1: this.i18n.t('common.player1'),
+        P2: botMode ? botName : this.i18n.t('common.player2'),
+        P3: botMode ? `${botName} 2` : this.i18n.t('common.player3'),
+        P4: this.i18n.t('common.player4'),
+      };
+      const known: Record<PlayerId, string[]> = {
+        P1: ['Jugador 1', 'Player 1'],
+        P2: ['Jugador 2', 'Player 2', 'Bot Sistema', 'System Bot'],
+        P3: ['Jugador 3', 'Player 3', 'Bot Sistema 2', 'System Bot 2'],
+        P4: ['Jugador 4', 'Player 4'],
+      };
+      let changed = false;
+      const players = { ...state.players };
+      for (const id of state.playerOrder) {
+        const player = players[id];
+        if (!player) continue;
+        const target = defaults[id];
+        if (known[id].includes(player.name) && player.name !== target) {
+          players[id] = { ...player, name: target };
+          changed = true;
+        }
+      }
+      if (changed) this.state.set({ ...state, players });
     });
   }
 
@@ -180,39 +191,48 @@ export class LocalGameService {
   private pendingBotAction: BotAction | null = null;
 
   startGame(p1Name: string, p2Name: string): void {
-    this.startGameWithMode(p1Name, p2Name, 'dev', this.difficulty());
-  }
-
-  startDevGame(p1Name?: string): void {
     this.startGameWithMode(
-      p1Name ?? this.i18n.t('common.player1'),
-      this.i18n.t('common.player2'),
+      [
+        { id: 'P1', name: p1Name },
+        { id: 'P2', name: p2Name },
+      ],
       'dev',
       this.difficulty(),
     );
   }
 
-  startBotGame(difficulty: BotDifficulty, p1Name?: string): void {
-    this.startGameWithMode(
-      p1Name ?? this.i18n.t('common.player1'),
-      this.i18n.t('common.bot'),
-      'bot',
-      difficulty,
-    );
+  startDevGame(p1Name?: string, playerCount: 2 | 3 = 2): void {
+    const seats: { id?: PlayerId; name: string }[] = [
+      { id: 'P1', name: p1Name ?? this.i18n.t('common.player1') },
+      { id: 'P2', name: this.i18n.t('common.player2') },
+    ];
+    if (playerCount === 3) seats.push({ id: 'P3', name: this.i18n.t('common.player3') });
+    this.startGameWithMode(seats, 'dev', this.difficulty());
+  }
+
+  startBotGame(difficulty: BotDifficulty, p1Name?: string, playerCount: 2 | 3 = 2): void {
+    const botName = this.i18n.t('common.bot');
+    const seats: { id?: PlayerId; name: string }[] = [
+      { id: 'P1', name: p1Name ?? this.i18n.t('common.player1') },
+      { id: 'P2', name: botName },
+    ];
+    if (playerCount === 3) seats.push({ id: 'P3', name: `${botName} 2` });
+    this.startGameWithMode(seats, 'bot', difficulty);
   }
 
   restartGame(): void {
-    const p1Name = this.state()?.players.P1.name;
+    const state = this.state();
+    const p1Name = state?.players.P1.name;
+    const count = state && state.playerOrder.length >= 3 ? 3 : 2;
     if (this.mode() === 'bot') {
-      this.startBotGame(this.difficulty(), p1Name);
+      this.startBotGame(this.difficulty(), p1Name, count);
     } else {
-      this.startDevGame(p1Name);
+      this.startDevGame(p1Name, count);
     }
   }
 
   private startGameWithMode(
-    p1Name: string,
-    p2Name: string,
+    seats: readonly { id?: PlayerId; name: string }[],
     mode: LocalGameMode,
     difficulty: BotDifficulty,
   ): void {
@@ -227,7 +247,8 @@ export class LocalGameService {
     this.dice.set(null);
     this.error.set(null);
     this.lastEvents.set([]);
-    this.state.set(createGame({ p1Name, p2Name }));
+    this.botActor.set(null);
+    this.state.set(createGame({ players: seats }));
     this.syncTurnClock();
     this.maybeScheduleBot();
   }
@@ -236,6 +257,7 @@ export class LocalGameService {
     this.cancelAnimation();
     this.stopTurnClock();
     this.botThinking.set(false);
+    this.botActor.set(null);
     this.state.set(null);
     this.dice.set(null);
     this.error.set(null);
@@ -353,6 +375,7 @@ export class LocalGameService {
   private maybeScheduleBot(): void {
     if (this.mode() !== 'bot') {
       this.botThinking.set(false);
+      this.botActor.set(null);
       return;
     }
     if (this.pendingBotAction) return;
@@ -363,30 +386,43 @@ export class LocalGameService {
       this.scheduleBotTimer(hold + 30);
       return;
     }
-    if (!this.hasBotDecision()) {
+    const decision = this.nextBotDecision();
+    if (!decision) {
       this.botThinking.set(false);
+      this.botActor.set(null);
       return;
     }
 
+    this.botActor.set(decision.botId);
     this.botThinking.set(true);
     this.scheduleBotTimer(BOT_DELAY_MS);
   }
 
-  private hasBotDecision(): boolean {
+  private nextBotDecision(): { botId: PlayerId } | null {
     const state = this.state();
-    if (!state || state.phase === 'GAME_OVER') return false;
+    if (!state || state.phase === 'GAME_OVER') return null;
+    const botIds = state.playerOrder.filter((id) => id !== 'P1');
+    if (botIds.length === 0) return null;
 
     if (state.phase === 'PREPARE') {
-      return state.players.P1.ready && !state.players.P2.ready;
+      if (!state.players.P1.ready) return null;
+      const pending = botIds.find((id) => !state.players[id]?.ready);
+      return pending ? { botId: pending } : null;
     }
-    if (state.phase === 'INITIATIVE_TIE') return true;
+    if (state.phase === 'INITIATIVE_TIE') return { botId: botIds[0]! };
 
     if (state.pendingAttack) {
       const prompt = this.prompt();
-      return prompt?.kind === 'defense' && prompt.playerId === 'P2';
+      if (prompt?.kind === 'defense' && prompt.playerId !== 'P1') {
+        return { botId: prompt.playerId };
+      }
+      return null;
     }
 
-    return state.phase === 'PLAY' && state.activePlayer === 'P2';
+    if (state.phase === 'PLAY' && state.activePlayer && state.activePlayer !== 'P1') {
+      return { botId: state.activePlayer };
+    }
+    return null;
   }
 
   private intentFor(action: BotAction): BotIntent | null {
@@ -412,10 +448,10 @@ export class LocalGameService {
     }
   }
 
-  private executeBotAction(action: BotAction): void {
+  private executeBotAction(action: BotAction, botId: PlayerId): void {
     switch (action.type) {
       case 'prepare':
-        this.prepare('P2', action.instanceIds);
+        this.prepare(botId, action.instanceIds);
         break;
       case 'rollInitiative':
         this.rollInitiative();
@@ -457,10 +493,11 @@ export class LocalGameService {
 
     if (this.pendingBotAction) {
       const action = this.pendingBotAction;
+      const actor = this.botActor() ?? 'P2';
       this.pendingBotAction = null;
       this.botIntent.set(null);
       this.botThinking.set(false);
-      this.executeBotAction(action);
+      this.executeBotAction(action, actor);
       if (this.error()) {
         this.botThinking.set(false);
         return;
@@ -469,14 +506,17 @@ export class LocalGameService {
       return;
     }
 
-    if (!this.hasBotDecision()) {
+    const decision = this.nextBotDecision();
+    if (!decision) {
       this.maybeScheduleBot();
       return;
     }
+    const botId = decision.botId;
+    this.botActor.set(botId);
 
     let action: BotAction;
     try {
-      action = chooseBotAction(state, 'P2', this.difficulty());
+      action = chooseBotAction(state, botId, this.difficulty());
     } catch {
       this.botThinking.set(false);
       return;
@@ -491,7 +531,7 @@ export class LocalGameService {
       return;
     }
 
-    this.executeBotAction(action);
+    this.executeBotAction(action, botId);
     if (this.error()) {
       this.botThinking.set(false);
       return;
@@ -526,11 +566,11 @@ export class LocalGameService {
       }
       this.error.set(null);
 
-      const death = buildDeathFx(
-        { P1: preState.players.P1.field, P2: preState.players.P2.field },
-        result.events,
-        this.deathSeq + 1,
-      );
+      const previousField: Partial<Record<PlayerId, CardInstance[]>> = {};
+      for (const id of preState.playerOrder) {
+        previousField[id] = preState.players[id]?.field ?? [];
+      }
+      const death = buildDeathFx(previousField, result.events, this.deathSeq + 1);
       if (death) this.deathSeq += 1;
       const hpFx = buildHpFx(result.events, this.hpSeq + 1);
       if (hpFx.length > 0) this.hpSeq += hpFx.length;
@@ -845,15 +885,15 @@ export class LocalGameService {
       return;
     }
 
-    const duration = turnDurationForHp(state.players.P1.hp, state.players.P2.hp);
+    const duration = turnDurationForState(state);
     this.turnDurationMs.set(duration);
     if (this.turnRemainingMs > duration) {
       this.turnRemainingMs = duration;
       this.updateTurnDeadline();
     }
 
-    if (this.mode() === 'bot' && state.activePlayer === 'P2') {
-      // El bot decide en milisegundos; no debe perder por tiempo.
+    if (this.mode() === 'bot' && state.activePlayer !== 'P1') {
+      // Los bots deciden en milisegundos; no deben perder por tiempo.
       this.pauseTurnClock();
       return;
     }
@@ -972,7 +1012,7 @@ export class LocalGameService {
     this.turnDeadline.set(null);
     const state = this.state();
     if (!state || state.phase !== 'PLAY') return;
-    if (this.mode() === 'bot' && state.activePlayer === 'P2') return;
+    if (this.mode() === 'bot' && state.activePlayer !== 'P1') return;
     const pending = state.pendingAttack;
     if (pending && !(pending.stage === 'ROLL' && pending.roll === null)) return;
     this.run(() => passTurn(this.requireState()));
@@ -1024,6 +1064,7 @@ export class LocalGameService {
     this.resultFx.set(null);
     this.botThinking.set(false);
     this.botIntent.set(null);
+    this.botActor.set(null);
     this.pendingBotAction = null;
     this.fusionFx.set(null);
     this.curseFx.set(null);

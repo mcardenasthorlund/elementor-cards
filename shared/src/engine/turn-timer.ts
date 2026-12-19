@@ -1,4 +1,4 @@
-import type { GameState } from '../models/game-state.model';
+import type { GameState, PlayerId } from '../models/game-state.model';
 
 export const TURN_MS = 30_000;
 export const SUDDEN_DEATH_TURN_MS = 15_000;
@@ -13,12 +13,19 @@ export function turnDurationForHp(p1Hp: number, p2Hp: number): number {
   return isSuddenDeathHp(p1Hp, p2Hp) ? SUDDEN_DEATH_TURN_MS : TURN_MS;
 }
 
-export function isSuddenDeath(state: GameState): boolean {
-  const alive = state.playerOrder.filter((playerId) => !state.players[playerId]?.eliminated);
+export function isSuddenDeathPlayers(
+  players: Partial<Record<PlayerId, { hp: number; eliminated?: boolean }>>,
+  playerOrder: readonly PlayerId[],
+): boolean {
+  const alive = playerOrder.filter((playerId) => players[playerId] && !players[playerId]!.eliminated);
   return (
     alive.length === 2 &&
-    alive.every((playerId) => (state.players[playerId]?.hp ?? 0) <= SUDDEN_DEATH_HP)
+    alive.every((playerId) => (players[playerId]?.hp ?? 0) <= SUDDEN_DEATH_HP)
   );
+}
+
+export function isSuddenDeath(state: GameState): boolean {
+  return isSuddenDeathPlayers(state.players, state.playerOrder);
 }
 
 export function turnDurationForState(state: GameState): number {

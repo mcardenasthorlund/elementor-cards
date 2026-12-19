@@ -3,13 +3,20 @@ import type {
   AbilityTarget,
   GameState,
   PlayerId,
+  PlayerState,
 } from '../models/game-state.model';
 import {
   getActiveAbility,
   isAlive,
 } from '../engine/abilities';
-import { opponentOf } from '../engine/state-utils';
 import { isFusionBase } from '../data/card-factory';
+
+function opponentsOf(state: GameState, playerId: PlayerId): PlayerState[] {
+  return state.playerOrder
+    .filter((id) => id !== playerId)
+    .map((id) => state.players[id])
+    .filter((player): player is PlayerState => Boolean(player) && !player.eliminated);
+}
 
 export type TurnAction =
   | { type: 'attack'; attackerId: string; targetIds: string[] }
@@ -34,16 +41,17 @@ function combinations<T>(items: readonly T[], min: number, max: number): T[][] {
 
 export function attackActions(state: GameState, playerId: PlayerId): TurnAction[] {
   const player = state.players[playerId];
-  const defender = state.players[opponentOf(playerId)];
   const attackers = player.field.filter(
     (card) =>
       isAlive(card) &&
       !card.actedThisTurn &&
       state.turnNumber >= card.exhaustedUntilTurn,
   );
-  const aliveTargets = defender.field.filter(isAlive);
-  if (aliveTargets.length === 0) return [];
-  const targets = aliveTargets;
+  const targetGroups = opponentsOf(state, playerId)
+    .map((opponent) => opponent.field.filter(isAlive))
+    .filter((cards) => cards.length > 0);
+  const targets = targetGroups.flat();
+  if (targets.length === 0) return [];
 
   const result: TurnAction[] = [];
   for (const attacker of attackers) {
@@ -58,13 +66,17 @@ export function attackActions(state: GameState, playerId: PlayerId): TurnAction[
 
   for (const attacker of attackers) {
     if (!attacker.definition.splitAttack) continue;
-    for (let first = 0; first < targets.length; first += 1) {
-      for (let second = first + 1; second < targets.length; second += 1) {
-        result.push({
-          type: 'attack',
-          attackerId: attacker.instanceId,
-          targetIds: [targets[first]!.instanceId, targets[second]!.instanceId],
-        });
+    // El motor exige que los dos objetivos del ataque repartido pertenezcan
+    // al mismo defensor.
+    for (const group of targetGroups) {
+      for (let first = 0; first < group.length; first += 1) {
+        for (let second = first + 1; second < group.length; second += 1) {
+          result.push({
+            type: 'attack',
+            attackerId: attacker.instanceId,
+            targetIds: [group[first]!.instanceId, group[second]!.instanceId],
+          });
+        }
       }
     }
   }
@@ -97,6 +109,13 @@ export function fusionActions(state: GameState, playerId: PlayerId): TurnAction[
         type: 'fuse',
         instanceIds: [a.instanceId, b.instanceId],
       });
+      // El orden decide qué pasiva se hereda cuando las cartas son distintas.
+      if (JSON.stringify(a.definition.passive) !== JSON.stringify(b.definition.passive)) {
+        result.push({
+          type: 'fuse',
+          instanceIds: [b.instanceId, a.instanceId],
+        });
+      }
     }
   }
   return result;
@@ -160,7 +179,7 @@ export function abilityActions(state: GameState, playerId: PlayerId): TurnAction
   const player = state.players[playerId];
   if (player.activeUsedThisTurn) return [];
 
-  const enemy = state.players[opponentOf(playerId)];
+  const enemyField = opponentsOf(state, playerId).flatMap((opponent) => opponent.field);
   const result: TurnAction[] = [];
   const seen = new Set<string>();
 
@@ -175,7 +194,7 @@ export function abilityActions(state: GameState, playerId: PlayerId): TurnAction
         candidates.push({ kind: 'card', instanceId: ally.instanceId });
       }
     }
-    for (const victim of enemy.field) {
+    for (const victim of enemyField) {
       if (isAlive(victim)) {
         candidates.push({ kind: 'card', instanceId: victim.instanceId });
       }
@@ -190,7 +209,7 @@ export function abilityActions(state: GameState, playerId: PlayerId): TurnAction
           target,
           card,
           player.field,
-          enemy.field,
+          enemyField,
         );
         if (!check.valid) {
           valid = false;

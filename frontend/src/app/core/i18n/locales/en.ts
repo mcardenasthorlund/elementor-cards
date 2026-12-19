@@ -28,6 +28,8 @@ export const en: Record<TranslationKey, string> = {
   'common.player': 'Player',
   'common.player1': 'Player 1',
   'common.player2': 'Player 2',
+  'common.player3': 'Player 3',
+  'common.player4': 'Player 4',
   'common.bot': 'System Bot',
   'common.rival': 'Rival',
   'common.you': 'you',
@@ -117,13 +119,13 @@ export const en: Record<TranslationKey, string> = {
   'home.join': 'Join',
   'home.singlePlayerMode': 'Single-player mode',
   'home.botMode': 'Bot Mode',
-  'home.botIntro': 'Player 1 against the System Bot.',
+  'home.botIntro': 'Player 1 against one or two robots. Choose 2 or 3 players.',
   'home.difficultyGroup': 'Bot difficulty',
   'home.chooseDifficulty': 'Choose difficulty',
   'home.playBot': 'Play against the Bot',
   'home.testMode': 'Test mode',
   'home.devMode': 'DEV Mode',
-  'home.devIntro': 'Pass-and-play: Player 1 against Player 2 on the same device.',
+  'home.devIntro': 'Pass-and-play: 2 or 3 players on the same device.',
   'home.devHint': 'Includes the Superadmin menu with a triple click on “Turn”.',
   'home.openDev': 'Open DEV mode',
   'home.learn': 'Learn to play',
@@ -133,7 +135,12 @@ export const en: Record<TranslationKey, string> = {
   'home.footer': 'Elemental Fights · v0.4.0-beta',
   'home.confirmMatch': 'Confirm match',
   'home.confirmBotLine': 'Player 1 against the System Bot · {difficulty} difficulty.',
+  'home.confirmBotLine3': 'Player 1 against 2 robots · {difficulty} difficulty.',
   'home.confirmDevLine': 'Player 1 against Player 2 on the same device.',
+  'home.confirmDevLine3': 'Three players on the same device.',
+  'home.playerCountGroup': 'Players',
+  'home.twoPlayers': '2 players',
+  'home.threePlayers': '3 players',
   'home.startYes': 'Yes, start',
 
   // Online lobby
@@ -804,6 +811,8 @@ export const en: Record<TranslationKey, string> = {
 
   // Start screen
   'start.begin': 'Start battle',
+  'start.loadingLabel': 'Preparing the battlefield',
+  'start.loading': 'Loading assets… {percent}%',
   'start.imageAlt': 'Death and Archangel with the Elemental Fights logo',
 
   // Audio

@@ -366,9 +366,40 @@ import { ModeIntroService } from './mode-intro.service';
             @if (mode === 'bot') {
               {{ i18n.t('home.chooseDifficulty') }}
             } @else {
-              {{ i18n.t('home.confirmDevLine') }}
+              {{ i18n.t(playerCount() === 3 ? 'home.confirmDevLine3' : 'home.confirmDevLine') }}
             }
           </p>
+          <div class="mt-3">
+            <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              {{ i18n.t('home.playerCountGroup') }}
+            </p>
+            <div class="mt-1.5 grid grid-cols-2 gap-1.5" role="group">
+              <button
+                type="button"
+                [attr.aria-pressed]="playerCount() === 2"
+                [class]="
+                  playerCount() === 2
+                    ? 'rounded-lg border border-cyan-300/60 bg-cyan-400/20 px-2 py-2 text-[10px] font-black text-cyan-100'
+                    : 'rounded-lg border border-white/10 bg-white/5 px-2 py-2 text-[10px] font-bold text-slate-400 transition hover:bg-white/10'
+                "
+                (click)="setPlayerCount(2)"
+              >
+                {{ i18n.t('home.twoPlayers') }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="playerCount() === 3"
+                [class]="
+                  playerCount() === 3
+                    ? 'rounded-lg border border-cyan-300/60 bg-cyan-400/20 px-2 py-2 text-[10px] font-black text-cyan-100'
+                    : 'rounded-lg border border-white/10 bg-white/5 px-2 py-2 text-[10px] font-bold text-slate-400 transition hover:bg-white/10'
+                "
+                (click)="setPlayerCount(3)"
+              >
+                {{ i18n.t('home.threePlayers') }}
+              </button>
+            </div>
+          </div>
           @if (mode === 'bot') {
             <div
               class="mt-3 grid grid-cols-2 gap-1.5"
@@ -391,7 +422,12 @@ import { ModeIntroService } from './mode-intro.service';
               }
             </div>
             <p class="mt-2 text-[10px] text-slate-500">
-              {{ i18n.t('home.confirmBotLine', { difficulty: difficultyLabel() }) }}
+              {{
+                i18n.t(
+                  playerCount() === 3 ? 'home.confirmBotLine3' : 'home.confirmBotLine',
+                  { difficulty: difficultyLabel() }
+                )
+              }}
             </p>
           }
           <div class="mt-4 flex flex-col gap-2">
@@ -441,6 +477,7 @@ export class HomeComponent {
     this.i18n.t(this.difficultyKeys[this.difficulty()]),
   );
   protected readonly pendingMode = signal<'bot' | 'dev' | null>(null);
+  protected readonly playerCount = signal<2 | 3>(this.readPlayerCount());
   protected readonly onlineModal = signal<'duel' | 'royale' | null>(null);
   protected readonly cinemaOpen = signal(false);
   protected readonly cinemaError = signal(false);
@@ -461,6 +498,19 @@ export class HomeComponent {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('elemental.bot.difficulty', value);
     }
+  }
+
+  protected setPlayerCount(value: 2 | 3): void {
+    this.audio.playSfx('ui-toggle');
+    this.playerCount.set(value);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('elemental.local.playerCount', String(value));
+    }
+  }
+
+  private readPlayerCount(): 2 | 3 {
+    if (typeof localStorage === 'undefined') return 2;
+    return localStorage.getItem('elemental.local.playerCount') === '3' ? 3 : 2;
   }
 
   protected openRules(): void {
@@ -527,9 +577,9 @@ export class HomeComponent {
     this.pendingMode.set(null);
     const playerName = this.auth.user()?.username;
     if (mode === 'bot') {
-      this.local.startBotGame(this.difficulty(), playerName);
+      this.local.startBotGame(this.difficulty(), playerName, this.playerCount());
     } else {
-      this.local.startDevGame(playerName);
+      this.local.startDevGame(playerName, this.playerCount());
     }
     void this.router.navigate(['/game']);
   }

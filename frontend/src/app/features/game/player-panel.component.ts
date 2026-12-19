@@ -63,7 +63,7 @@ interface TriangleCardLayout {
             [style.color]="accent()"
             [style.background]="accentSoft()"
           >
-            {{ player().id === 'P1' ? '1' : '2' }}
+            {{ player().id.slice(1) }}
           </div>
           <div class="min-w-0">
             <h2 class="truncate text-sm font-black text-white">{{ player().name }}</h2>
@@ -217,10 +217,18 @@ export class PlayerPanelComponent {
     if (pct > 30) return '#fbbf24';
     return '#fb7185';
   });
-  readonly accent = computed(() => (this.player().id === 'P1' ? '#67e8f9' : '#c4b5fd'));
-  readonly accentSoft = computed(() =>
-    this.player().id === 'P1' ? 'rgba(103,232,249,.12)' : 'rgba(196,181,253,.12)',
-  );
+  readonly accent = computed(() => {
+    if (this.player().id === 'P1') return '#67e8f9';
+    if (this.player().id === 'P3') return '#fcd34d';
+    if (this.player().id === 'P4') return '#fda4af';
+    return '#c4b5fd';
+  });
+  readonly accentSoft = computed(() => {
+    if (this.player().id === 'P1') return 'rgba(103,232,249,.12)';
+    if (this.player().id === 'P3') return 'rgba(252,211,77,.12)';
+    if (this.player().id === 'P4') return 'rgba(253,164,175,.12)';
+    return 'rgba(196,181,253,.12)';
+  });
 
   readonly activeCards = computed(() => {
     if (this.player().activeUsedThisTurn) return [];

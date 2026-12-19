@@ -85,32 +85,69 @@
         </div>
       </header>
 
-      <div class="game-board mt-2 grid min-w-0 gap-2">
-        <app-player-panel
-          [player]="s.players.P2"
-          [isCurrent]="s.activePlayer === 'P2'"
-          [hasInitiative]="s.initiativeWinner === 'P2'"
-          [selectedAttackerId]="botMode() ? botAttackerId() : selectedId()"
-          [abilityInstanceId]="botMode() ? botAbilityCardId() : null"
-          [selectedIds]="botMode() ? botSwapIds() : selectedSwap()"
-          [targetId]="botMode() ? (botTargetIdsOnP2()[0] ?? null) : (selectedTarget()?.instanceId ?? null)"
-          [secondaryTargetId]="botMode() ? (botTargetIdsOnP2()[1] ?? null) : (selectedSecondaryTarget()?.instanceId ?? null)"
-          [selectionOwner]="botMode() ? 'rival' : 'self'"
-          [currentTurn]="s.turnNumber"
-          [hpFx]="hpFx()"
-          [hiddenIds]="hiddenIds()"
-          [spawnIds]="spawnIds()"
-          [pending]="!!s.pendingAttack"
-          [phase]="s.phase"
-          [targetableIds]="targetableIds()"
-          [showAbilities]="!botMode() && s.activePlayer === 'P2'"
-          [controllable]="!botMode() && s.activePlayer === 'P2'"
-          [swapMode]="swapMode()"
-          (fieldCardClick)="onFieldCardClick('P2', $event)"
-          (useAbility)="openPicker('P2', $event)"
-          (inspect)="inspectCard.set($event)"
-          (hoverCard)="onHoverCard('P2', $event)"
-        />
+      <div class="game-board mt-2 grid min-w-0 gap-2" [class.game-board--royale]="isThreePlayers()">
+        @if (isThreePlayers()) {
+          <div class="royale-opponent-area">
+            <div class="royale-opponents" [style.--opponents]="opponentIds().length">
+              @for (opponentId of opponentIds(); track opponentId; let index = $index) {
+                <app-player-panel
+                  [layout]="!isLandscape() ? 'triangle' : 'row'"
+                  [triangleSide]="index === 0 ? 'left' : 'right'"
+                  [abilityLayout]="!isLandscape() ? 'side' : 'row'"
+                  [player]="s.players[opponentId]"
+                  [isCurrent]="s.activePlayer === opponentId"
+                  [hasInitiative]="s.initiativeWinner === opponentId"
+                  [selectedAttackerId]="botMode() ? botAttackerId() : selectedId()"
+                  [abilityInstanceId]="botMode() ? botAbilityCardId() : null"
+                  [selectedIds]="botMode() ? botSwapIds() : selectedSwap()"
+                  [targetId]="botMode() ? (botTargetsOn(opponentId)[0] ?? null) : (selectedTarget()?.instanceId ?? null)"
+                  [secondaryTargetId]="botMode() ? (botTargetsOn(opponentId)[1] ?? null) : (selectedSecondaryTarget()?.instanceId ?? null)"
+                  [selectionOwner]="botMode() && botTargetsOn(opponentId).length > 0 ? 'rival' : 'self'"
+                  [currentTurn]="s.turnNumber"
+                  [hpFx]="hpFx()"
+                  [hiddenIds]="hiddenIds()"
+                  [spawnIds]="spawnIds()"
+                  [pending]="!!s.pendingAttack"
+                  [phase]="s.phase"
+                  [targetableIds]="targetableIds()"
+                  [showAbilities]="!botMode() && s.activePlayer === opponentId"
+                  [controllable]="!botMode() && s.activePlayer === opponentId"
+                  [swapMode]="swapMode()"
+                  (fieldCardClick)="onFieldCardClick(opponentId, $event)"
+                  (useAbility)="openPicker(opponentId, $event)"
+                  (inspect)="inspectCard.set($event)"
+                  (hoverCard)="onHoverCard(opponentId, $event)"
+                />
+              }
+            </div>
+          </div>
+        } @else {
+          <app-player-panel
+            [player]="s.players.P2"
+            [isCurrent]="s.activePlayer === 'P2'"
+            [hasInitiative]="s.initiativeWinner === 'P2'"
+            [selectedAttackerId]="botMode() ? botAttackerId() : selectedId()"
+            [abilityInstanceId]="botMode() ? botAbilityCardId() : null"
+            [selectedIds]="botMode() ? botSwapIds() : selectedSwap()"
+            [targetId]="botMode() ? (botTargetsOn('P2')[0] ?? null) : (selectedTarget()?.instanceId ?? null)"
+            [secondaryTargetId]="botMode() ? (botTargetsOn('P2')[1] ?? null) : (selectedSecondaryTarget()?.instanceId ?? null)"
+            [selectionOwner]="botMode() ? 'rival' : 'self'"
+            [currentTurn]="s.turnNumber"
+            [hpFx]="hpFx()"
+            [hiddenIds]="hiddenIds()"
+            [spawnIds]="spawnIds()"
+            [pending]="!!s.pendingAttack"
+            [phase]="s.phase"
+            [targetableIds]="targetableIds()"
+            [showAbilities]="!botMode() && s.activePlayer === 'P2'"
+            [controllable]="!botMode() && s.activePlayer === 'P2'"
+            [swapMode]="swapMode()"
+            (fieldCardClick)="onFieldCardClick('P2', $event)"
+            (useAbility)="openPicker('P2', $event)"
+            (inspect)="inspectCard.set($event)"
+            (hoverCard)="onHoverCard('P2', $event)"
+          />
+        }
 
         <section class="battle-panel glass min-w-0 rounded-2xl px-2 py-2 sm:px-3 sm:py-3">
           <div class="battle-bar min-w-0">
@@ -129,6 +166,7 @@
                   [value]="diceValue()"
                   [purpose]="dicePurpose()"
                   [seq]="diceSeq()"
+                  [compact]="isThreePlayers() && !isLandscape()"
                 />
               } @else {
                 <span class="max-w-full truncate text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
@@ -219,13 +257,14 @@
 
         <app-player-panel
           [player]="s.players.P1"
+          [abilityLayout]="isThreePlayers() && !isLandscape() ? 'side' : 'row'"
           [isCurrent]="s.activePlayer === 'P1'"
           [hasInitiative]="s.initiativeWinner === 'P1'"
           [selectedAttackerId]="selectedId()"
           [selectedIds]="selectedSwap()"
-          [targetId]="botMode() ? (botTargetIdsOnP1()[0] ?? null) : (selectedTarget()?.instanceId ?? null)"
-          [secondaryTargetId]="botMode() ? (botTargetIdsOnP1()[1] ?? null) : null"
-          [selectionOwner]="botMode() && botTargetIdsOnP1().length > 0 ? 'rival' : 'self'"
+          [targetId]="botMode() ? (botTargetsOn('P1')[0] ?? null) : (selectedTarget()?.instanceId ?? null)"
+          [secondaryTargetId]="botMode() ? (botTargetsOn('P1')[1] ?? null) : (selectedSecondaryTarget()?.instanceId ?? null)"
+          [selectionOwner]="botMode() && botTargetsOn('P1').length > 0 ? 'rival' : 'self'"
           [currentTurn]="s.turnNumber"
           [hpFx]="hpFx()"
           [hiddenIds]="hiddenIds()"
@@ -256,14 +295,19 @@
             <p class="mt-2 text-sm text-slate-400">{{ i18n.t('game.winnerDesc') }}</p>
           }
           <div class="mt-4 grid grid-cols-2 gap-2">
-            <div class="glass-soft rounded-2xl p-3">
-              <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ s.players.P1.name }}</div>
-              <div class="text-lg font-black text-emerald-300">{{ s.players.P1.hp }}/10</div>
-            </div>
-            <div class="glass-soft rounded-2xl p-3">
-              <div class="text-[9px] uppercase tracking-wider text-slate-500">{{ s.players.P2.name }}</div>
-              <div class="text-lg font-black text-emerald-300">{{ s.players.P2.hp }}/10</div>
-            </div>
+            @for (player of ranking(); track player.id) {
+              <div class="glass-soft rounded-2xl p-3" [class.opacity-60]="player.eliminated">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="truncate text-[9px] uppercase tracking-wider text-slate-500">{{ player.name }}</div>
+                  @if (player.placement; as place) {
+                    <span class="rounded-full bg-white/10 px-1.5 py-0.5 text-[8px] font-black text-slate-300">
+                      {{ i18n.t('online.placement', { place }) }}
+                    </span>
+                  }
+                </div>
+                <div class="text-lg font-black text-emerald-300">{{ player.hp }}/10</div>
+              </div>
+            }
           </div>
           <div class="mt-4 flex flex-col gap-2">
             <button

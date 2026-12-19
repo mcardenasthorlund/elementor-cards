@@ -1,4 +1,5 @@
-import type { CardInstance } from '../models/card.model';
+import type { CardAbility, CardInstance } from '../models/card.model';
+import type { FusionElement } from '../data/card-factory';
 import type { GameState, PlayerId } from '../models/game-state.model';
 import {
   damageForCard,
@@ -7,16 +8,101 @@ import {
   effectsOf,
   isAlive,
 } from '../engine/abilities';
-import { opponentOf } from '../engine/state-utils';
+import type { PlayerState } from '../models/game-state.model';
 import type { TurnAction } from './legal-actions';
 import type { BotDifficulty } from './types';
 
 export const CARD_WEIGHT = 5;
 export const KILL_BONUS = 18;
 export const AVERAGE_CARD_VALUE = 23;
-export const MAGMA_VALUE = 29;
+/** Valor base de una carta fusionada (11 VID, ATQ alto, CA, ataque dividido). */
+export const FUSED_CARD_BASE_VALUE = 27.5;
+/**
+ * Bonus por la pasiva fija de cada fusión. La base común ya incluye VID, ATQ,
+ * CA y ataque dividido; esto mide lo que aporta cada efecto especial.
+ */
+export const FUSION_ELEMENT_VALUE: Record<FusionElement, number> = {
+  fuego: 3,
+  gravedad: 3.5,
+  hielo: 2.5,
+  viento: 2,
+  rayo: 3,
+  agua: 2.5,
+  oscuridad: 3,
+  luz: 4,
+  tierra: 4,
+};
+export const FUSION_TURN_COST = 4;
 
 const ALLY_HP_PENALTY = 0.8;
+
+/** Valor aproximado de una pasiva heredada por la carta fusionada. */
+function passiveValue(passive: CardAbility | null | undefined): number {
+  if (!passive) return 0;
+  let value = 0;
+  for (const effect of passive.effects) {
+    switch (effect.type) {
+      case 'damageReduction':
+        value += effect.amount * 2;
+        break;
+      case 'lifesteal':
+      case 'regen':
+        value += effect.amount * 1.5;
+        break;
+      case 'bonusCounterDamage':
+      case 'bonusCounterIfSurvived':
+        value += effect.amount * 0.8;
+        break;
+      case 'bonusDamageIfRoll':
+        value += effect.amount * 0.6;
+        break;
+      case 'bonusDamageVsElement':
+      case 'bonusDamageIfLowHp':
+        value += effect.amount * 0.5;
+        break;
+      case 'minRollVsElement':
+      case 'modifyNextRoll':
+        value += 0.6;
+        break;
+      default:
+        break;
+    }
+  }
+  return value;
+}
+
+export function fusionResultValue(
+  element: FusionElement,
+  inheritedPassive: CardAbility | null | undefined,
+): number {
+  return (
+    FUSED_CARD_BASE_VALUE +
+    (FUSION_ELEMENT_VALUE[element] ?? 0) +
+    passiveValue(inheritedPassive)
+  );
+}
+
+function opponentsOf(state: GameState, playerId: PlayerId): PlayerState[] {
+  return state.playerOrder
+    .filter((id) => id !== playerId)
+    .map((id) => state.players[id])
+    .filter((player): player is PlayerState => Boolean(player) && !player.eliminated);
+}
+
+function findOpponentCard(
+  state: GameState,
+  actorId: PlayerId,
+  instanceId: string,
+): CardInstance | undefined {
+  for (const playerId of state.playerOrder) {
+    if (playerId === actorId) continue;
+    const card = state.players[playerId]?.field.find(
+      (candidate) => candidate.instanceId === instanceId,
+    );
+    if (card) return card;
+  }
+  return undefined;
+}
 
 function reductionOf(card: CardInstance): number {
   return effectsOf(card, 'damageReduction').reduce(
@@ -43,6 +129,7 @@ export function cardValue(card: CardInstance): number {
   if (effectsOf(card, 'regen').length > 0) value += 1.5;
   if (effectsOf(card, 'bonusCounterDamage').length > 0) value += 0.8;
   if (effectsOf(card, 'bonusCounterIfSurvived').length > 0) value += 0.8;
+  if (card.definition.tier === 2) value += 2;
   if (card.actedThisTurn) value -= 1.2;
 
   return Math.max(0.5, value);
@@ -70,20 +157,30 @@ export function terminalValue(state: GameState, botId: PlayerId): number {
 export function evaluateState(state: GameState, botId: PlayerId): number {
   if (state.phase === 'GAME_OVER') return terminalValue(state, botId);
 
-  const opponentId = opponentOf(botId);
   const own = state.players[botId];
-  const rival = state.players[opponentId];
+  const opponents = opponentsOf(state, botId);
+  const count = Math.max(1, opponents.length);
+  const opponentHp = opponents.reduce((total, rival) => total + rival.hp, 0);
+  const opponentMaterial = opponents.reduce(
+    (total, rival) => total + sumMaterial(rival.field),
+    0,
+  );
+  const opponentTempo = opponents.reduce(
+    (total, rival) => total + readyCount(rival.field),
+    0,
+  );
+  const ownMaterial = sumMaterial(own.field);
 
-  const hpScore = (rival.hp - own.hp) * 100;
-  const material = sumMaterial(rival.field) - sumMaterial(own.field);
-  const tempo = readyCount(own.field) - readyCount(rival.field);
+  const hpScore = (own.hp * count - opponentHp) * 100;
+  const material = ownMaterial * count - opponentMaterial;
+  const tempo = readyCount(own.field) * count - opponentTempo;
   const turnBonus =
-    state.activePlayer === botId ? 2 : state.activePlayer === opponentId ? -2 : 0;
+    state.activePlayer === botId ? 2 : state.activePlayer ? -2 : 0;
 
   return hpScore + material * CARD_WEIGHT + tempo * 2 + turnBonus;
 }
 
-function approxDamage(
+export function approxDamage(
   attacker: CardInstance,
   target: CardInstance,
   roll: number,
@@ -142,12 +239,11 @@ function scoreAttackAction(
   actorId: PlayerId,
   difficulty: BotDifficulty,
 ): number {
-  const opponentId = opponentOf(actorId);
   const attacker = findCard(state, actorId, action.attackerId);
   if (!attacker || !isAlive(attacker)) return -1000;
 
   const targets = action.targetIds
-    .map((instanceId) => findCard(state, opponentId, instanceId))
+    .map((instanceId) => findOpponentCard(state, actorId, instanceId))
     .filter((card): card is CardInstance => Boolean(card && isAlive(card)));
   if (targets.length === 0) return -1000;
 
@@ -198,7 +294,7 @@ function targetCardForAbility(
   }
   return (
     findCard(state, actorId, action.target.instanceId) ??
-    findCard(state, opponentOf(actorId), action.target.instanceId)
+    findOpponentCard(state, actorId, action.target.instanceId)
   );
 }
 
@@ -211,7 +307,6 @@ function scoreAbilityAction(
   const ability = card?.definition.active;
   if (!card || !ability) return -1000;
 
-  const opponentId = opponentOf(actorId);
   let score = 0;
 
   for (const effect of ability.effects) {
@@ -232,7 +327,7 @@ function scoreAbilityAction(
         } else {
           const victim =
             action.target.kind === 'card'
-              ? findCard(state, opponentId, action.target.instanceId)
+              ? findOpponentCard(state, actorId, action.target.instanceId)
               : undefined;
           if (victim) score -= effect.amount * 1.5;
         }
@@ -241,7 +336,7 @@ function scoreAbilityAction(
       case 'directCardDamage': {
         const victim =
           action.target.kind === 'card'
-            ? findCard(state, opponentId, action.target.instanceId)
+            ? findOpponentCard(state, actorId, action.target.instanceId)
             : undefined;
         if (victim) {
           score += effect.amount;
@@ -277,6 +372,27 @@ function scoreSwapAction(
   return materialDelta * 0.5 - lostHp * 1.4 - 4;
 }
 
+function fusionResultFor(
+  first: CardInstance,
+  second: CardInstance,
+): number {
+  const element = first.definition.element;
+  if (
+    element !== 'fuego' &&
+    element !== 'gravedad' &&
+    element !== 'hielo' &&
+    element !== 'viento' &&
+    element !== 'rayo' &&
+    element !== 'agua' &&
+    element !== 'oscuridad' &&
+    element !== 'luz' &&
+    element !== 'tierra'
+  ) {
+    return 0;
+  }
+  return fusionResultValue(element, first.definition.passive);
+}
+
 function scoreFusionAction(
   state: GameState,
   action: Extract<TurnAction, { type: 'fuse' }>,
@@ -286,7 +402,13 @@ function scoreFusionAction(
   const first = findCard(state, actorId, firstId);
   const second = findCard(state, actorId, secondId);
   if (!first || !second) return -1000;
-  return MAGMA_VALUE + AVERAGE_CARD_VALUE - cardValue(first) - cardValue(second) - 4;
+  return (
+    fusionResultFor(first, second) +
+    AVERAGE_CARD_VALUE -
+    cardValue(first) -
+    cardValue(second) -
+    FUSION_TURN_COST
+  );
 }
 
 /** Puntuación heurística de una acción, en unidades de "daño/valor". */
@@ -332,7 +454,7 @@ function hiddenMaterialDelta(
     const first = findCard(state, actorId, firstId);
     const second = findCard(state, actorId, secondId);
     if (!first || !second) return 0;
-    return MAGMA_VALUE + AVERAGE_CARD_VALUE - cardValue(first) - cardValue(second);
+    return fusionResultFor(first, second) + AVERAGE_CARD_VALUE - cardValue(first) - cardValue(second);
   }
 
   return 0;
@@ -350,7 +472,7 @@ export function hiddenActionValue(
   botId: PlayerId,
 ): number {
   const materialDelta = hiddenMaterialDelta(state, action, actorId);
-  const sign = actorId === botId ? -1 : 1;
+  const sign = actorId === botId ? 1 : -1;
   const tempo = actorId === botId ? -4 : 4;
 
   return (

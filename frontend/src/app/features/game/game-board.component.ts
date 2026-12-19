@@ -1,8 +1,9 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, GameState, PlayerId } from '@shared/models/game-state.model';
-import { isSuddenDeathHp } from '@shared/engine/turn-timer';
+import { isSuddenDeathPlayers } from '@shared/engine/turn-timer';
+// Dynamic player layouts support 2 and 3 local players.
 import {
   fusedCardNameKey,
   isFrozen,
@@ -98,6 +99,7 @@ export class GameBoardComponent {
   readonly difficulty = this.game.difficulty;
   readonly botThinking = this.game.botThinking;
   readonly botIntent = this.game.botIntent;
+  readonly botActor = this.game.botActor;
   readonly dice = this.game.dice;
   readonly prompt = this.game.prompt;
   readonly error = this.game.error;
@@ -113,13 +115,13 @@ export class GameBoardComponent {
   readonly turnDeadline = this.game.turnDeadline;
   readonly turnDurationMs = this.game.turnDurationMs;
 
+  readonly playerOrder = computed<PlayerId[]>(() => this.state()?.playerOrder ?? ['P1', 'P2']);
+  readonly isThreePlayers = computed(() => this.playerOrder().length >= 3);
+  readonly opponentIds = computed(() => this.playerOrder().filter((id) => id !== 'P1'));
+
   readonly suddenDeath = computed(() => {
     const state = this.state();
-    return Boolean(
-      state &&
-        state.phase === 'PLAY' &&
-        isSuddenDeathHp(state.players.P1.hp, state.players.P2.hp),
-    );
+    return Boolean(state && state.phase === 'PLAY' && isSuddenDeathPlayers(state.players, state.playerOrder));
   });
 
   readonly botMode = computed(() => this.mode() === 'bot');
@@ -131,19 +133,24 @@ export class GameBoardComponent {
     if (state.phase === 'INITIATIVE_TIE') return true;
     if (state.pendingAttack) {
       const prompt = this.prompt();
-      if (prompt) return prompt.playerId === 'P2';
-      return state.activePlayer === 'P2';
+      if (prompt) return prompt.playerId !== 'P1';
+      return state.activePlayer !== null && state.activePlayer !== 'P1';
     }
-    return state.phase === 'PLAY' && state.activePlayer === 'P2';
+    return state.phase === 'PLAY' && state.activePlayer !== null && state.activePlayer !== 'P1';
   });
+
+  protected readonly isLandscape = signal(false);
 
   readonly botIntentView = computed<BotIntentView | null>(() => {
     const intent = this.botIntent();
     const state = this.state();
     if (!intent || !state || !this.botMode()) return null;
 
-    const bot = state.players.P2;
-    const human = state.players.P1;
+    const botId =
+      this.botActor() ??
+      (state.activePlayer && state.activePlayer !== 'P1' ? state.activePlayer : 'P2');
+    const bot = state.players[botId];
+    if (!bot) return null;
 
     switch (intent.type) {
       case 'attack': {
@@ -152,11 +159,11 @@ export class GameBoardComponent {
         );
         if (!attacker) return null;
         const targets = intent.targetIds
-          .map((instanceId) =>
-            human.field.find(
-              (card) => card.instanceId === instanceId && card.currentHp > 0,
-            ),
-          )
+          .map((instanceId) => {
+            const owner = this.findOwner(state, instanceId);
+            if (!owner || owner.playerId === botId) return null;
+            return owner.card.currentHp > 0 ? owner.card : null;
+          })
           .filter((card): card is CardInstance => Boolean(card));
         if (targets.length === 0) return null;
         return { type: 'attack', attacker, targets };
@@ -181,20 +188,18 @@ export class GameBoardComponent {
         if (!card) return null;
 
         if (intent.target.kind === 'self') {
-          return { type: 'ability', card, target: card, targetOwner: 'P2' };
+          return { type: 'ability', card, target: card, targetOwner: botId };
         }
 
-        const targetId = intent.target.instanceId;
-        const humanTarget = human.field.find((c) => c.instanceId === targetId);
-        if (humanTarget) {
-          return { type: 'ability', card, target: humanTarget, targetOwner: 'P1' };
+        const owner = this.findOwner(state, intent.target.instanceId);
+        if (!owner) {
+          return { type: 'ability', card, target: null, targetOwner: null };
         }
-        const botTarget = bot.field.find((c) => c.instanceId === targetId);
         return {
           type: 'ability',
           card,
-          target: botTarget ?? null,
-          targetOwner: botTarget ? 'P2' : null,
+          target: owner.card,
+          targetOwner: owner.playerId,
         };
       }
       default:
@@ -221,26 +226,30 @@ export class GameBoardComponent {
     return new Set<string>();
   });
 
-  readonly botTargetIdsOnP1 = computed<string[]>(() => {
+  readonly botTargetsByPlayer = computed<Partial<Record<PlayerId, string[]>>>(() => {
+    const state = this.state();
     const view = this.botIntentView();
-    if (!view) return [];
+    const map: Partial<Record<PlayerId, string[]>> = {};
+    if (!state || !view) return map;
+
+    const add = (playerId: PlayerId, instanceId: string): void => {
+      map[playerId] = [...(map[playerId] ?? []), instanceId];
+    };
+
     if (view.type === 'attack') {
-      return view.targets.map((card) => card.instanceId);
+      for (const card of view.targets) {
+        const owner = this.findOwner(state, card.instanceId);
+        if (owner) add(owner.playerId, card.instanceId);
+      }
+    } else if (view.type === 'ability' && view.targetOwner && view.target) {
+      add(view.targetOwner, view.target.instanceId);
     }
-    if (view.type === 'ability' && view.targetOwner === 'P1' && view.target) {
-      return [view.target.instanceId];
-    }
-    return [];
+    return map;
   });
 
-  readonly botTargetIdsOnP2 = computed<string[]>(() => {
-    const view = this.botIntentView();
-    if (!view) return [];
-    if (view.type === 'ability' && view.targetOwner === 'P2' && view.target) {
-      return [view.target.instanceId];
-    }
-    return [];
-  });
+  protected botTargetsOn(playerId: PlayerId): string[] {
+    return this.botTargetsByPlayer()[playerId] ?? [];
+  }
 
   readonly botIntentText = computed<string | null>(() => {
     const view = this.botIntentView();
@@ -367,12 +376,20 @@ export class GameBoardComponent {
   readonly debugPlayers = computed<DebugPlayer[]>(() => {
     const state = this.state();
     if (!state) return [];
-    return (['P1', 'P2'] as const).map((playerId) => ({
+    return state.playerOrder.map((playerId) => ({
       id: playerId,
       name: state.players[playerId].name,
       hp: state.players[playerId].hp,
       field: state.players[playerId].field,
     }));
+  });
+
+  readonly ranking = computed(() => {
+    const state = this.state();
+    if (!state) return [];
+    return state.playerOrder
+      .map((id) => ({ ...state.players[id], id }))
+      .sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99));
   });
 
   readonly turnNumber = computed(() => this.state()?.turnNumber ?? 1);
@@ -529,12 +546,16 @@ export class GameBoardComponent {
     if (!state || !targetId || !attacker || state.phase !== 'PLAY' || state.pendingAttack) {
       return null;
     }
-    const defenderId = this.opponent(state.activePlayer);
-    const card = state.players[defenderId].field.find(
-      (candidate) => candidate.instanceId === targetId,
-    );
-    if (!card || card.currentHp <= 0 || !this.targetableIds().has(targetId)) return null;
-    return card;
+    const owner = this.findOwner(state, targetId);
+    if (
+      !owner ||
+      owner.playerId === state.activePlayer ||
+      owner.card.currentHp <= 0 ||
+      !this.targetableIds().has(targetId)
+    ) {
+      return null;
+    }
+    return owner.card;
   });
 
   readonly selectedSecondaryTarget = computed<CardInstance | null>(() => {
@@ -544,19 +565,20 @@ export class GameBoardComponent {
     if (!state || !targetId || !attacker || state.phase !== 'PLAY' || state.pendingAttack) {
       return null;
     }
-    const defenderId = this.opponent(state.activePlayer);
-    const card = state.players[defenderId].field.find(
-      (candidate) => candidate.instanceId === targetId,
-    );
+    const owner = this.findOwner(state, targetId);
+    const primary = this.selectedTarget();
+    const primaryOwner = primary ? this.findOwner(state, primary.instanceId) : null;
     if (
-      !card ||
-      card.currentHp <= 0 ||
-      card.instanceId === this.selectedTarget()?.instanceId ||
-      !this.targetableIds().has(targetId)
+      !owner ||
+      owner.playerId === state.activePlayer ||
+      owner.card.currentHp <= 0 ||
+      owner.card.instanceId === primary?.instanceId ||
+      !this.targetableIds().has(targetId) ||
+      (primaryOwner && owner.playerId !== primaryOwner.playerId)
     ) {
       return null;
     }
-    return card;
+    return owner.card;
   });
 
   readonly isSplitAttacker = computed(
@@ -598,12 +620,12 @@ export class GameBoardComponent {
     if (!state || !attacker || state.phase !== 'PLAY' || state.pendingAttack) {
       return new Set<string>();
     }
-    const defenderId = this.opponent(state.activePlayer);
-    const defender = state.players[defenderId];
     const result = new Set<string>();
-    for (const card of defender.field) {
-      if (card.currentHp <= 0) continue;
-      result.add(card.instanceId);
+    for (const playerId of state.playerOrder) {
+      if (playerId === state.activePlayer) continue;
+      for (const card of state.players[playerId].field) {
+        if (card.currentHp > 0) result.add(card.instanceId);
+      }
     }
     return result;
   });
@@ -618,7 +640,10 @@ export class GameBoardComponent {
     const ability = card.definition.active;
     if (!ability || ability.timing !== 'active') return null;
 
-    const enemy = state.players[this.opponent(pick.ownerId)];
+    const enemies = state.playerOrder
+      .filter((id) => id !== pick.ownerId)
+      .map((id) => state.players[id])
+      .filter((player) => !player.eliminated);
     const targets: PickerTarget[] = [];
 
     for (const effect of ability.effects) {
@@ -660,12 +685,31 @@ export class GameBoardComponent {
               target: { kind: 'self' },
             });
           } else {
+            for (const enemy of enemies) {
+              for (const victim of enemy.field) {
+                if (victim.currentHp <= 0) continue;
+                targets.push({
+                  label: this.i18n.t('picker.buffEnemy', {
+                    amount: `${effect.amount > 0 ? '+' : ''}${effect.amount}`,
+                    name: cardName(this.i18n, victim.definition),
+                  }),
+                  target: { kind: 'card', instanceId: victim.instanceId },
+                });
+              }
+            }
+          }
+          break;
+        }
+        case 'directCardDamage': {
+          for (const enemy of enemies) {
             for (const victim of enemy.field) {
               if (victim.currentHp <= 0) continue;
               targets.push({
-                label: this.i18n.t('picker.buffEnemy', {
-                  amount: `${effect.amount > 0 ? '+' : ''}${effect.amount}`,
+                label: this.i18n.t('picker.damage', {
+                  amount: effect.amount,
                   name: cardName(this.i18n, victim.definition),
+                  hp: victim.currentHp,
+                  max: victim.maxHp,
                 }),
                 target: { kind: 'card', instanceId: victim.instanceId },
               });
@@ -673,30 +717,17 @@ export class GameBoardComponent {
           }
           break;
         }
-        case 'directCardDamage': {
-          for (const victim of enemy.field) {
-            if (victim.currentHp <= 0) continue;
-            targets.push({
-              label: this.i18n.t('picker.damage', {
-                amount: effect.amount,
-                name: cardName(this.i18n, victim.definition),
-                hp: victim.currentHp,
-                max: victim.maxHp,
-              }),
-              target: { kind: 'card', instanceId: victim.instanceId },
-            });
-          }
-          break;
-        }
         case 'freezeCard': {
-          for (const victim of enemy.field) {
-            if (victim.currentHp <= 0) continue;
-            targets.push({
-              label: this.i18n.t('picker.freeze', {
-                name: cardName(this.i18n, victim.definition),
-              }),
-              target: { kind: 'card', instanceId: victim.instanceId },
-            });
+          for (const enemy of enemies) {
+            for (const victim of enemy.field) {
+              if (victim.currentHp <= 0) continue;
+              targets.push({
+                label: this.i18n.t('picker.freeze', {
+                  name: cardName(this.i18n, victim.definition),
+                }),
+                target: { kind: 'card', instanceId: victim.instanceId },
+              });
+            }
           }
           break;
         }
@@ -738,6 +769,7 @@ export class GameBoardComponent {
   private lastTurnKey = '';
 
   constructor() {
+    this.updateLandscape();
     const state = this.game.state();
     if (!state) {
       void this.router.navigate(['/']);
@@ -748,7 +780,10 @@ export class GameBoardComponent {
         this.preparing.set('P1');
         this.privacyFor.set(null);
       } else {
-        const first = state.players.P1.ready ? 'P2' : 'P1';
+        const first =
+          state.playerOrder.find((id) => !state.players[id]?.ready) ??
+          state.playerOrder[0] ??
+          'P1';
         this.preparing.set(first);
         this.privacyFor.set(first);
       }
@@ -791,10 +826,28 @@ export class GameBoardComponent {
     });
   }
 
+  @HostListener('window:resize')
+  protected onWindowResize(): void {
+    this.updateLandscape();
+  }
+
+  private updateLandscape(): void {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    this.isLandscape.set(
+      window.matchMedia('(orientation: landscape) and (min-width: 700px)').matches,
+    );
+  }
+
   protected playerName(id: PlayerId): string {
     return (
-      this.state()?.players[id].name ??
-      (id === 'P1' ? this.i18n.t('common.player1') : this.i18n.t('common.player2'))
+      this.state()?.players[id]?.name ??
+      (id === 'P1'
+        ? this.i18n.t('common.player1')
+        : id === 'P2'
+          ? this.i18n.t('common.player2')
+          : id === 'P3'
+            ? this.i18n.t('common.player3')
+            : this.i18n.t('common.player4'))
     );
   }
 
@@ -855,9 +908,7 @@ export class GameBoardComponent {
     return cardName(this.i18n, card.definition);
   }
 
-  protected opponent(id: PlayerId | null): PlayerId {
-    return id === 'P2' ? 'P1' : 'P2';
-  }
+
 
   protected phaseLabel(): string {
     switch (this.phase()) {
@@ -893,9 +944,9 @@ export class GameBoardComponent {
     if (state.phase === 'INITIATIVE_TIE') return true;
     if (state.pendingAttack) {
       const prompt = this.prompt();
-      return prompt ? prompt.playerId === 'P2' : true;
+      return prompt ? prompt.playerId !== 'P1' : true;
     }
-    return state.phase === 'PLAY' && state.activePlayer === 'P2';
+    return state.phase === 'PLAY' && state.activePlayer !== 'P1';
   }
 
   protected onPrepare(instanceIds: string[]): void {
@@ -906,12 +957,13 @@ export class GameBoardComponent {
     if (!state) return;
     if (state.phase === 'PREPARE') {
       if (this.botMode()) {
-        // El humano ya confirmó; el driver prepara al bot y revela.
+        // El humano ya confirmó; el driver prepara a los bots y revela.
         this.preparing.set('P1');
         this.privacyFor.set(null);
         return;
       }
-      const next: PlayerId = playerId === 'P1' ? 'P2' : 'P1';
+      const next =
+        state.playerOrder.find((id) => !state.players[id]?.ready) ?? playerId;
       this.preparing.set(next);
       this.privacyFor.set(next);
     } else {
@@ -1001,6 +1053,8 @@ export class GameBoardComponent {
         return;
       }
       if (!this.selectedSecondaryTargetId()) {
+        const primary = this.findOwner(state, this.selectedTargetId()!);
+        if (!primary || primary.playerId !== ownerId) return;
         this.selectedSecondaryTargetId.set(card.instanceId);
       }
       return;
@@ -1265,8 +1319,8 @@ export class GameBoardComponent {
     state: GameState,
     instanceId: string,
   ): { playerId: PlayerId; card: CardInstance } | null {
-    for (const playerId of ['P1', 'P2'] as const) {
-      const card = state.players[playerId].field.find(
+    for (const playerId of state.playerOrder) {
+      const card = state.players[playerId]?.field.find(
         (candidate) => candidate.instanceId === instanceId,
       );
       if (card) return { playerId, card };

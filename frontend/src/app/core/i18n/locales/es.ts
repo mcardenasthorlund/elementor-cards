@@ -32,6 +32,8 @@ export const es = {
   'common.player': 'Jugador',
   'common.player1': 'Jugador 1',
   'common.player2': 'Jugador 2',
+  'common.player3': 'Jugador 3',
+  'common.player4': 'Jugador 4',
   'common.bot': 'Bot Sistema',
   'common.rival': 'Rival',
   'common.you': 'tú',
@@ -121,13 +123,13 @@ export const es = {
   'home.join': 'Unirse',
   'home.singlePlayerMode': 'Modo un jugador',
   'home.botMode': 'Modo Bot',
-  'home.botIntro': 'Jugador 1 contra Bot Sistema.',
+  'home.botIntro': 'Jugador 1 contra uno o dos robots. Elige 2 o 3 jugadores.',
   'home.difficultyGroup': 'Dificultad del bot',
   'home.chooseDifficulty': 'Elige dificultad',
   'home.playBot': 'Jugar contra el Bot',
   'home.testMode': 'Modo de pruebas',
   'home.devMode': 'Modo DEV',
-  'home.devIntro': 'Pass-and-play: Jugador 1 contra Jugador 2 en el mismo dispositivo.',
+  'home.devIntro': 'Pass-and-play: 2 o 3 jugadores en el mismo dispositivo.',
   'home.devHint': 'Incluye el menú Superadmin con triple clic sobre “Turno”.',
   'home.openDev': 'Abrir modo DEV',
   'home.learn': 'Aprende a jugar',
@@ -137,7 +139,12 @@ export const es = {
   'home.footer': 'Elemental Fights · v0.4.0-beta',
   'home.confirmMatch': 'Confirmar partida',
   'home.confirmBotLine': 'Jugador 1 contra Bot Sistema · dificultad {difficulty}.',
+  'home.confirmBotLine3': 'Jugador 1 contra 2 robots · dificultad {difficulty}.',
   'home.confirmDevLine': 'Jugador 1 contra Jugador 2 en el mismo dispositivo.',
+  'home.confirmDevLine3': 'Tres jugadores en el mismo dispositivo.',
+  'home.playerCountGroup': 'Jugadores',
+  'home.twoPlayers': '2 jugadores',
+  'home.threePlayers': '3 jugadores',
   'home.startYes': 'Sí, empezar',
 
   // Lobby online
@@ -807,6 +814,8 @@ export const es = {
 
   // Pantalla de inicio
   'start.begin': 'Comenzar la batalla',
+  'start.loadingLabel': 'Preparando el campo de batalla',
+  'start.loading': 'Cargando recursos… {percent}%',
   'start.imageAlt': 'La Muerte y Arcángel con el logo de Elemental Fights',
 
   // Audio

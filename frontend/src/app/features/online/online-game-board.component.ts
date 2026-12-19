@@ -2,7 +2,7 @@ import { Component, computed, effect, HostListener, inject, signal } from '@angu
 import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, PlayerId } from '@shared/models/game-state.model';
-import { isSuddenDeathHp } from '@shared/engine/turn-timer';
+import { isSuddenDeathPlayers } from '@shared/engine/turn-timer';
 import { isFrozen, isFusionBase, type AvatarConfig, type StickerId } from '@shared/index';
 import type { PlayerView } from '@shared/online/view';
 import { AudioService } from '../../core/audio.service';
@@ -104,7 +104,7 @@ export class OnlineGameBoardComponent {
     return Boolean(
       view &&
         view.phase === 'PLAY' &&
-        isSuddenDeathHp(view.players.P1.hp, view.players.P2.hp),
+        isSuddenDeathPlayers(view.players, view.playerOrder),
     );
   });
   readonly error = this.game.error;
