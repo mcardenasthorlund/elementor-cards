@@ -1,4 +1,5 @@
 import type { GameEvent } from '@shared/index';
+import type { Element } from '@shared/models/card.model';
 import type { AudioService, SfxId } from './audio.service';
 
 /**
@@ -6,8 +7,10 @@ import type { AudioService, SfxId } from './audio.service';
  * Los dados se omiten aquí porque suenan sincronizados con DiceRollerComponent.
  */
 export interface GameAudioContext {
-  /** Jugador cuya perspectiva se está mostrando; define victoria o derrota. */
+  /** Jugador cuya perspectiva se está mostrando. */
   viewerId?: string | null;
+  /** Elemento de la carta atacante para elegir el impacto elemental. */
+  attackElement?: Element | null;
 }
 
 export function playGameEvents(
@@ -51,9 +54,6 @@ export function playGameEvents(
       case 'freeze':
         cues.add('freeze');
         break;
-      case 'fusion':
-        cues.add('fusion');
-        break;
       case 'turn':
         cues.add('turn');
         break;
@@ -67,16 +67,20 @@ export function playGameEvents(
         cues.add('elimination');
         break;
       case 'gameover':
+        // Victoria y derrota se sincronizan con sus animaciones en MatchResultFx.
         if (event.winner === 'draw') cues.add('draw');
-        else if (context.viewerId && event.winner !== context.viewerId) cues.add('defeat');
-        else cues.add('victory');
         break;
       case 'dice':
         break;
     }
   }
 
-  if (damage > 0) cues.add(damage >= 3 ? 'hit-heavy' : 'hit');
-
   for (const cue of cues) audio.playSfx(cue);
+  if (damage > 0) {
+    if (context.attackElement) {
+      audio.playCardImpact(context.attackElement, damage >= 3);
+    } else {
+      audio.playSfx(damage >= 3 ? 'hit-heavy' : 'hit');
+    }
+  }
 }

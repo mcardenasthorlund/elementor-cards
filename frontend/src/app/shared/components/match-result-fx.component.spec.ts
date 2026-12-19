@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AudioService } from '../../core/audio.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import type { PlayerResultFx } from '../../core/result-fx';
 import { MatchResultFxComponent } from './match-result-fx.component';
@@ -13,6 +14,7 @@ function setFx(fx: PlayerResultFx | null) {
 
 describe('MatchResultFxComponent', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     TestBed.inject(I18nService).setLocale('es');
   });
 
@@ -50,5 +52,37 @@ describe('MatchResultFxComponent', () => {
     expect(fixture.nativeElement.querySelector('.victory-fx__trophy')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Ana');
     expect(fixture.nativeElement.textContent).toContain('Victoria');
+  });
+
+  it('lanza el tema grave en derrota y la fanfarria al pasar a victoria', () => {
+    const audio = TestBed.inject(AudioService);
+    const duckSpy = vi.spyOn(audio, 'duckMusic').mockImplementation(() => undefined);
+    const restoreSpy = vi.spyOn(audio, 'restoreMusic').mockImplementation(() => undefined);
+    const defeatSpy = vi.spyOn(audio, 'playDefeatCinematic').mockImplementation(() => undefined);
+    const stopThemeSpy = vi.spyOn(audio, 'stopDefeatTheme').mockImplementation(() => undefined);
+    const victorySpy = vi.spyOn(audio, 'playVictoryCinematic').mockImplementation(() => undefined);
+
+    const fixture = setFx({
+      id: 1,
+      kind: 'defeat',
+      playerId: 'P2',
+      playerName: 'Luis',
+    });
+    expect(duckSpy).toHaveBeenCalledWith(220);
+    expect(defeatSpy).toHaveBeenCalledOnce();
+
+    fixture.componentRef.setInput('fx', {
+      id: 2,
+      kind: 'victory',
+      playerId: 'P1',
+      playerName: 'Ana',
+    });
+    fixture.detectChanges();
+    expect(stopThemeSpy).toHaveBeenCalled();
+    expect(victorySpy).toHaveBeenCalledOnce();
+
+    fixture.componentRef.setInput('fx', null);
+    fixture.detectChanges();
+    expect(restoreSpy).toHaveBeenCalledWith(700);
   });
 });

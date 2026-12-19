@@ -141,9 +141,10 @@ export class BattleStartFxComponent {
       if (!this.active()) return;
       this.clearTimer();
       this.audio.fadeOutMusic(140);
+      this.audio.playBattleStart(this.duration);
       this.timer = setTimeout(() => {
         this.timer = null;
-        this.audio.playMusic('game-calm');
+        this.audio.playMusic('game-calm', { fadeInMs: 900 });
         this.done.emit();
       }, BATTLE_INTRO_MS + 60);
       onCleanup(() => this.clearTimer());

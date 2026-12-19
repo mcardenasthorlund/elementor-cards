@@ -3,12 +3,18 @@ import type { GameEvent } from '@shared/index';
 import { playGameEvents } from './audio-events';
 import type { AudioService, SfxId } from './audio.service';
 
-function fakeAudio(): { audio: AudioService; played: SfxId[] } {
+function fakeAudio(): {
+  audio: AudioService;
+  played: SfxId[];
+  impacts: Array<{ element: string; heavy: boolean }>;
+} {
   const played: SfxId[] = [];
+  const impacts: Array<{ element: string; heavy: boolean }> = [];
   const audio = {
     playSfx: vi.fn((id: SfxId) => played.push(id)),
+    playCardImpact: vi.fn((element: string, heavy = false) => impacts.push({ element, heavy })),
   } as unknown as AudioService;
-  return { audio, played };
+  return { audio, played, impacts };
 }
 
 describe('playGameEvents', () => {
@@ -33,7 +39,7 @@ describe('playGameEvents', () => {
     expect(heavy.played).toContain('hit-heavy');
   });
 
-  it('maps effects and results from the viewer perspective', () => {
+  it('mapea efectos básicos y deja victoria, derrota y fusión a sus animaciones', () => {
     const win = fakeAudio();
     playGameEvents(
       win.audio,
@@ -44,15 +50,35 @@ describe('playGameEvents', () => {
       ],
       { viewerId: 'P1' },
     );
-    expect(win.played).toEqual(expect.arrayContaining(['heal', 'fusion', 'victory']));
+    expect(win.played).toEqual(['heal']);
 
     const lose = fakeAudio();
     playGameEvents(lose.audio, [{ type: 'gameover', winner: 'P2' }], { viewerId: 'P1' });
-    expect(lose.played).toContain('defeat');
+    expect(lose.played).toEqual([]);
 
     const draw = fakeAudio();
     playGameEvents(draw.audio, [{ type: 'gameover', winner: 'draw' }], { viewerId: 'P1' });
-    expect(draw.played).toContain('draw');
+    expect(draw.played).toEqual(['draw']);
+  });
+
+  it('usa el impacto elemental cuando se conoce el elemento atacante', () => {
+    const light = fakeAudio();
+    playGameEvents(
+      light.audio,
+      [{ type: 'damage', target: 'card', playerId: 'P2', instanceId: 'c1', amount: 1, blocked: 0 }],
+      { attackElement: 'agua' },
+    );
+    expect(light.impacts).toEqual([{ element: 'agua', heavy: false }]);
+    expect(light.played).not.toContain('hit');
+
+    const heavy = fakeAudio();
+    playGameEvents(
+      heavy.audio,
+      [{ type: 'damage', target: 'card', playerId: 'P2', instanceId: 'c1', amount: 4, blocked: 0 }],
+      { attackElement: 'tierra' },
+    );
+    expect(heavy.impacts).toEqual([{ element: 'tierra', heavy: true }]);
+    expect(heavy.played).not.toContain('hit-heavy');
   });
 
   it('plays one impact even if several damage events happen together', () => {

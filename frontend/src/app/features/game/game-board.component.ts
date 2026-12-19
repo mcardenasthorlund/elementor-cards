@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, GameState, PlayerId } from '@shared/models/game-state.model';
@@ -797,7 +797,9 @@ export class GameBoardComponent {
         return;
       }
       if (current.phase === 'PREPARE') {
-        this.audio.playMusic('menu');
+        if (untracked(() => this.audio.musicTrack()) !== null) {
+          this.audio.fadeOutMusic(220);
+        }
         sawPrepare = true;
         return;
       }
@@ -810,8 +812,21 @@ export class GameBoardComponent {
     effect(() => {
       const phase = this.phase();
       const sudden = this.suddenDeath();
-      if (phase !== 'PLAY' || this.battleIntro()) return;
-      this.audio.playMusic(sudden ? 'game' : 'game-calm');
+      const intro = this.battleIntro();
+      if (phase === 'GAME_OVER') {
+        if (untracked(() => this.audio.musicTrack()) !== null) {
+          this.audio.duckMusic(300);
+        }
+        return;
+      }
+      if (phase !== 'PLAY' || intro) return;
+      const target = sudden ? 'game' : 'game-calm';
+      if (untracked(() => this.audio.musicTrack()) === target) return;
+      if (sudden) {
+        this.audio.transitionMusic('game', { fadeOutMs: 800, fadeInMs: 1200 });
+      } else {
+        this.audio.playMusic('game-calm', { fadeInMs: 700 });
+      }
     });
 
     effect(() => {
@@ -1130,7 +1145,6 @@ export class GameBoardComponent {
     const pair = this.attackConfirm();
     this.attackConfirm.set(null);
     if (!pair) return;
-    this.audio.playSfx('attack');
     this.game.attack(
       pair.attacker.instanceId,
       pair.targets[0]!.instanceId,

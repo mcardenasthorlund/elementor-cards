@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AudioService, MUSIC_TRACK_VOLUME } from './audio.service';
+import { AudioService, MUSIC_DUCK_VOLUME, MUSIC_TRACK_VOLUME } from './audio.service';
 
 const STORAGE_KEY = 'elemental.audio.settings';
 
@@ -17,6 +17,7 @@ describe('AudioService', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     localStorage.removeItem(STORAGE_KEY);
     TestBed.resetTestingModule();
@@ -117,7 +118,98 @@ describe('AudioService', () => {
   it('does not throw when playing effects without an AudioContext', () => {
     const service = createService();
     expect(() => service.playSfx('ui-click')).not.toThrow();
+    expect(() => service.playSfx('fusion')).not.toThrow();
     service.setSfx(false);
     expect(() => service.playSfx('victory')).not.toThrow();
+  });
+
+  it('no lanza errores con los nuevos cues de ataque, inicio, derrota y victoria', () => {
+    const service = createService();
+    for (const element of [
+      'fuego',
+      'agua',
+      'tierra',
+      'rayo',
+      'viento',
+      'hielo',
+      'luz',
+      'oscuridad',
+      'gravedad',
+      'arcoiris',
+    ] as const) {
+      expect(() => service.playAttack(element)).not.toThrow();
+      expect(() => service.playCardImpact(element, true)).not.toThrow();
+    }
+    expect(() => service.playBattleStart(2_600)).not.toThrow();
+    expect(() => service.playDefeatCinematic()).not.toThrow();
+    expect(() => service.stopDefeatTheme(120)).not.toThrow();
+    expect(() => service.playVictoryCinematic()).not.toThrow();
+  });
+
+  it('inicia una pista con fade in progresivo', () => {
+    vi.useFakeTimers();
+    const service = createService();
+    service.playMusic('game-calm', { fadeInMs: 400 });
+    const tracks = (service as unknown as { tracks: Map<string, HTMLAudioElement> }).tracks;
+    const element = tracks.get('game-calm')!;
+    expect(element.volume).toBe(0);
+    vi.advanceTimersByTime(200);
+    expect(element.volume).toBeGreaterThan(0);
+    expect(element.volume).toBeLessThan(MUSIC_TRACK_VOLUME['game-calm']);
+    vi.advanceTimersByTime(220);
+    expect(element.volume).toBeCloseTo(MUSIC_TRACK_VOLUME['game-calm'], 3);
+  });
+
+  it('atenúa la música sin pausarla ni reiniciarla y luego la restaura', () => {
+    vi.useFakeTimers();
+    const playSpy = vi.mocked(HTMLMediaElement.prototype.play);
+    const pauseSpy = vi.mocked(HTMLMediaElement.prototype.pause);
+    const service = createService();
+    service.playMusic('game-calm');
+    const tracks = (service as unknown as { tracks: Map<string, HTMLAudioElement> }).tracks;
+    const element = tracks.get('game-calm')!;
+    Object.defineProperty(element, 'paused', { configurable: true, value: false });
+    element.volume = MUSIC_TRACK_VOLUME['game-calm'];
+    playSpy.mockClear();
+    pauseSpy.mockClear();
+
+    service.duckMusic(300);
+    expect(service.musicTrack()).toBe('game-calm');
+    vi.advanceTimersByTime(320);
+    expect(element.volume).toBeCloseTo(MUSIC_DUCK_VOLUME, 3);
+    expect(pauseSpy).not.toHaveBeenCalled();
+    expect(playSpy).not.toHaveBeenCalled();
+
+    service.restoreMusic(500);
+    vi.advanceTimersByTime(520);
+    expect(element.volume).toBeCloseTo(MUSIC_TRACK_VOLUME['game-calm'], 3);
+    expect(pauseSpy).not.toHaveBeenCalled();
+    expect(playSpy).not.toHaveBeenCalled();
+  });
+
+  it('atenúa la pista actual y luego entra la nueva con volumen progresivo', () => {
+    vi.useFakeTimers();
+    const service = createService();
+    service.playMusic('game-calm');
+    const tracks = (service as unknown as { tracks: Map<string, HTMLAudioElement> }).tracks;
+    const calm = tracks.get('game-calm')!;
+    Object.defineProperty(calm, 'paused', { configurable: true, value: false });
+    calm.volume = MUSIC_TRACK_VOLUME['game-calm'];
+
+    service.transitionMusic('game', { fadeOutMs: 400, fadeInMs: 600 });
+    expect(service.musicTrack()).toBe('game');
+    vi.advanceTimersByTime(200);
+    expect(calm.volume).toBeLessThan(MUSIC_TRACK_VOLUME['game-calm']);
+    expect(tracks.has('game')).toBe(false);
+
+    vi.advanceTimersByTime(220);
+    const sudden = tracks.get('game')!;
+    expect(sudden).toBeTruthy();
+    expect(sudden.volume).toBeLessThan(MUSIC_TRACK_VOLUME.game);
+    vi.advanceTimersByTime(300);
+    expect(sudden.volume).toBeGreaterThan(0);
+    expect(sudden.volume).toBeLessThan(MUSIC_TRACK_VOLUME.game);
+    vi.advanceTimersByTime(320);
+    expect(sudden.volume).toBeCloseTo(MUSIC_TRACK_VOLUME.game, 3);
   });
 });

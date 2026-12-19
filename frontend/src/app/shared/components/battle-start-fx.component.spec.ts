@@ -22,11 +22,15 @@ describe('BattleStartFxComponent', () => {
     const audio = TestBed.inject(AudioService);
     const fadeSpy = vi.spyOn(audio, 'fadeOutMusic').mockImplementation(() => undefined);
     const playSpy = vi.spyOn(audio, 'playMusic').mockImplementation(() => undefined);
+    const battleStartSpy = vi
+      .spyOn(audio, 'playBattleStart')
+      .mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(BattleStartFxComponent);
     fixture.componentRef.setInput('active', true);
     fixture.detectChanges();
 
     expect(fadeSpy).toHaveBeenCalledWith(140);
+    expect(battleStartSpy).toHaveBeenCalledWith(BATTLE_INTRO_MS);
     expect(playSpy).not.toHaveBeenCalled();
 
     const cards = fixture.nativeElement.querySelectorAll('.battle-start__card');
@@ -49,6 +53,6 @@ describe('BattleStartFxComponent', () => {
     vi.advanceTimersByTime(BATTLE_INTRO_MS + 60);
 
     expect(done).toBe(true);
-    expect(playSpy).toHaveBeenCalledWith('game-calm');
+    expect(playSpy).toHaveBeenCalledWith('game-calm', { fadeInMs: 900 });
   });
 });

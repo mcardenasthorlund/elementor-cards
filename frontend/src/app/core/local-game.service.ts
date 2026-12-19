@@ -293,6 +293,9 @@ export class LocalGameService {
     mode?: 'collapse',
   ): void {
     const before = this.state();
+    const attackerElement = before
+      ? this.findFieldElement(before, attackerInstanceId)
+      : null;
     this.run(() =>
       declareAttack(
         this.requireState(),
@@ -304,6 +307,7 @@ export class LocalGameService {
     );
     if (this.error()) return;
     if (this.state() === before) return;
+    if (attackerElement) this.audio.playAttack(attackerElement);
     // Confirmar el ataque lanza el dado automáticamente.
     this.rollCurrent();
   }
@@ -582,6 +586,7 @@ export class LocalGameService {
       );
       if (fusionEvent) {
         this.state.set(result.state);
+        this.audio.duckMusic(300);
         this.audio.playSfx('fusion');
         this.fusionFx.set(fusionFxFromEvent(fusionEvent));
         this.animating.set(true);
@@ -592,6 +597,7 @@ export class LocalGameService {
           this.fusionFx.set(null);
           this.animating.set(false);
           if (spawn.size > 0) this.flashSpawn(spawn);
+          this.audio.restoreMusic(900);
           this.syncTurnClock();
           this.maybeScheduleBot();
         }, FUSION_ANIMATION_MS);
@@ -699,6 +705,7 @@ export class LocalGameService {
   ): void {
     playGameEvents(this.audio, this.lastEvents(), {
       viewerId: this.mode() === 'bot' ? 'P1' : null,
+      attackElement: battleFx?.sourceElement ?? null,
     });
     this.enqueueResultFx(this.lastEvents(), nextState);
 
@@ -945,6 +952,16 @@ export class LocalGameService {
       this.syncTurnClock();
       this.maybeScheduleBot();
     }, BATTLE_INTRO_MS);
+  }
+
+  private findFieldElement(state: GameState, instanceId: string): Element | null {
+    for (const playerId of state.playerOrder) {
+      const card = state.players[playerId]?.field.find(
+        (candidate) => candidate.instanceId === instanceId,
+      );
+      if (card) return card.definition.element;
+    }
+    return null;
   }
 
   private enqueueResultFx(events: readonly GameEvent[], state: GameState): void {

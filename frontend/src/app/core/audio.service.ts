@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
+import type { Element } from '@shared/models/card.model';
 
 export type SfxId =
   | 'ui-click'
@@ -46,12 +47,24 @@ export interface AudioSettings {
 
 export type MusicTrackId = 'menu' | 'game-calm' | 'game';
 
+export interface PlayMusicOptions {
+  fadeInMs?: number;
+}
+
+export interface TransitionMusicOptions {
+  fadeOutMs?: number;
+  fadeInMs?: number;
+}
+
 /** Nivel bajo y homogéneo para todas las pistas, por debajo de los efectos. */
 export const MUSIC_TRACK_VOLUME: Record<MusicTrackId, number> = {
   menu: 0.18,
   'game-calm': 0.18,
   game: 0.18,
 };
+
+/** Volumen de fondo mientras suena una cinemática encima de la música. */
+export const MUSIC_DUCK_VOLUME = 0.04;
 
 const MUSIC_TRACK_SOURCES: Record<MusicTrackId, string> = {
   menu: 'assets/audios/menu.mp3',
@@ -116,6 +129,8 @@ export class AudioService {
   private desiredTrack: MusicTrackId | null = null;
   private activeTrack: MusicTrackId | null = null;
   private suspendedForVideo = false;
+  private defeatGain: GainNode | null = null;
+  private defeatNodes: AudioScheduledSourceNode[] = [];
 
   constructor() {
     if (typeof document === 'undefined') return;
@@ -263,10 +278,7 @@ export class AudioService {
         this.tone(ctx, { freq: 900, endFreq: 1400, duration: 0.22, type: 'sine', volume: 0.07, delay: 0.07 });
         break;
       case 'fusion':
-        this.tone(ctx, { freq: 220, endFreq: 880, duration: 0.55, type: 'sawtooth', volume: 0.055 });
-        this.tone(ctx, { freq: 440, endFreq: 1320, duration: 0.45, type: 'sine', volume: 0.08, delay: 0.12 });
-        this.noise(ctx, { duration: 0.35, volume: 0.15, filter: 'bandpass', freq: 600, endFreq: 3400, q: 1 });
-        this.tone(ctx, { freq: 1046, duration: 0.4, type: 'triangle', volume: 0.12, delay: 0.5 });
+        this.playFusionCue(ctx);
         break;
       case 'curse':
         this.tone(ctx, { freq: 160, endFreq: 55, duration: 0.65, type: 'sawtooth', volume: 0.09 });
@@ -294,14 +306,10 @@ export class AudioService {
         this.tone(ctx, { freq: 240, endFreq: 110, duration: 0.5, type: 'square', volume: 0.1 });
         break;
       case 'victory':
-        [523, 659, 784, 1046].forEach((freq, index) => {
-          this.tone(ctx, { freq, duration: index === 3 ? 0.42 : 0.16, type: 'triangle', volume: 0.12, delay: index * 0.13 });
-        });
+        this.playVictoryMelody(ctx, 0);
         break;
       case 'defeat':
-        [392, 330, 262, 196].forEach((freq, index) => {
-          this.tone(ctx, { freq, duration: index === 3 ? 0.5 : 0.2, type: 'sawtooth', volume: 0.075, delay: index * 0.15 });
-        });
+        this.playDefeatCrumble(ctx, 0);
         break;
       case 'draw':
         this.tone(ctx, { freq: 440, duration: 0.22, type: 'triangle', volume: 0.09 });
@@ -318,15 +326,387 @@ export class AudioService {
     }
   }
 
+  /** Ataque elemental: el timbre cambia según la carta atacante. */
+  playAttack(element: Element | null | undefined): void {
+    const ctx = this.sfxContext();
+    if (!ctx) return;
+    switch (element) {
+      case 'fuego':
+        this.noise(ctx, { duration: 0.34, volume: 0.14, filter: 'bandpass', freq: 320, endFreq: 2400, q: 0.8 });
+        this.noise(ctx, { duration: 0.2, volume: 0.09, filter: 'highpass', freq: 1700, endFreq: 3400, delay: 0.08 });
+        this.tone(ctx, { freq: 150, endFreq: 68, duration: 0.28, type: 'sawtooth', volume: 0.055 });
+        break;
+      case 'agua':
+        this.noise(ctx, { duration: 0.4, volume: 0.13, filter: 'bandpass', freq: 560, endFreq: 1900, q: 1.2 });
+        this.noise(ctx, { duration: 0.28, volume: 0.08, filter: 'highpass', freq: 850, endFreq: 2600, delay: 0.13 });
+        this.tone(ctx, { freq: 230, endFreq: 115, duration: 0.32, type: 'sine', volume: 0.065 });
+        break;
+      case 'tierra':
+        this.noise(ctx, { duration: 0.24, volume: 0.21, filter: 'lowpass', freq: 440, endFreq: 140 });
+        this.noise(ctx, { duration: 0.15, volume: 0.13, filter: 'bandpass', freq: 280, endFreq: 130, q: 1.4, delay: 0.04 });
+        this.tone(ctx, { freq: 100, endFreq: 40, duration: 0.34, type: 'square', volume: 0.12 });
+        break;
+      case 'rayo':
+        this.noise(ctx, { duration: 0.12, volume: 0.19, filter: 'highpass', freq: 2300, endFreq: 4400 });
+        this.noise(ctx, { duration: 0.2, volume: 0.12, filter: 'bandpass', freq: 3400, endFreq: 900, q: 2.4, delay: 0.035 });
+        this.tone(ctx, { freq: 1280, endFreq: 230, duration: 0.11, type: 'square', volume: 0.075 });
+        break;
+      case 'viento':
+        this.noise(ctx, { duration: 0.44, volume: 0.12, filter: 'bandpass', freq: 1500, endFreq: 520, q: 1.6 });
+        this.noise(ctx, { duration: 0.3, volume: 0.075, filter: 'bandpass', freq: 720, endFreq: 1600, q: 1.3, delay: 0.09 });
+        this.tone(ctx, { freq: 420, endFreq: 260, duration: 0.36, type: 'sine', volume: 0.03 });
+        break;
+      case 'hielo':
+        this.tone(ctx, { freq: 1320, endFreq: 1760, duration: 0.2, type: 'sine', volume: 0.075 });
+        this.tone(ctx, { freq: 1760, duration: 0.25, type: 'triangle', volume: 0.06, delay: 0.055 });
+        this.noise(ctx, { duration: 0.23, volume: 0.085, filter: 'highpass', freq: 2500, endFreq: 4300, delay: 0.02 });
+        break;
+      case 'luz':
+        [523, 659, 784, 1046].forEach((freq, index) => {
+          this.tone(ctx, { freq, duration: index === 3 ? 0.24 : 0.12, type: 'triangle', volume: 0.065, delay: index * 0.045 });
+        });
+        this.noise(ctx, { duration: 0.22, volume: 0.06, filter: 'highpass', freq: 3200, endFreq: 5200 });
+        break;
+      case 'oscuridad':
+        this.tone(ctx, { freq: 145, endFreq: 52, duration: 0.38, type: 'sawtooth', volume: 0.1 });
+        this.noise(ctx, { duration: 0.32, volume: 0.1, filter: 'lowpass', freq: 380, endFreq: 110 });
+        break;
+      case 'gravedad':
+        this.tone(ctx, { freq: 170, endFreq: 42, duration: 0.4, type: 'sine', volume: 0.13 });
+        this.tone(ctx, { freq: 85, endFreq: 36, duration: 0.36, type: 'square', volume: 0.045, delay: 0.03 });
+        this.noise(ctx, { duration: 0.3, volume: 0.07, filter: 'bandpass', freq: 260, endFreq: 150, q: 1.8 });
+        break;
+      default:
+        [784, 988, 1175, 1568].forEach((freq, index) => {
+          this.tone(ctx, { freq, duration: 0.14, type: 'sine', volume: 0.06, delay: index * 0.05 });
+        });
+        this.noise(ctx, { duration: 0.24, volume: 0.075, filter: 'highpass', freq: 2800, endFreq: 5200 });
+        break;
+    }
+  }
+
+  /** Impacto elemental (más grave en golpes fuertes). */
+  playCardImpact(element: Element | null | undefined, heavy = false): void {
+    const ctx = this.sfxContext();
+    if (!ctx) return;
+    const scale = heavy ? 1.25 : 0.95;
+    const slower = heavy ? 1.15 : 1;
+    switch (element) {
+      case 'fuego':
+        this.noise(ctx, { duration: 0.2 * slower, volume: 0.17 * scale, filter: 'bandpass', freq: 950, endFreq: 300, q: 0.9 });
+        this.noise(ctx, { duration: 0.16, volume: 0.09 * scale, filter: 'highpass', freq: 1900, endFreq: 3600, delay: 0.05 });
+        this.tone(ctx, { freq: 125, endFreq: 58, duration: 0.22 * slower, type: 'sawtooth', volume: 0.07 * scale });
+        break;
+      case 'agua':
+        this.noise(ctx, { duration: 0.26 * slower, volume: 0.15 * scale, filter: 'bandpass', freq: 1100, endFreq: 420, q: 1.3 });
+        this.noise(ctx, { duration: 0.2, volume: 0.08 * scale, filter: 'lowpass', freq: 600, endFreq: 220, delay: 0.04 });
+        this.tone(ctx, { freq: 190, endFreq: 92, duration: 0.2, type: 'sine', volume: 0.06 * scale });
+        break;
+      case 'tierra':
+        this.noise(ctx, { duration: 0.22 * slower, volume: 0.23 * scale, filter: 'lowpass', freq: 360, endFreq: 120 });
+        this.noise(ctx, { duration: 0.12, volume: 0.11 * scale, filter: 'bandpass', freq: 240, endFreq: 120, q: 1.5, delay: 0.03 });
+        this.tone(ctx, { freq: 92, endFreq: 38, duration: 0.26 * slower, type: 'triangle', volume: 0.16 * scale });
+        break;
+      case 'rayo':
+        this.noise(ctx, { duration: 0.1, volume: 0.2 * scale, filter: 'highpass', freq: 2600, endFreq: 5000 });
+        this.noise(ctx, { duration: 0.16, volume: 0.13 * scale, filter: 'bandpass', freq: 3600, endFreq: 1100, q: 2.6, delay: 0.025 });
+        this.tone(ctx, { freq: 1450, endFreq: 300, duration: 0.09, type: 'square', volume: 0.07 * scale });
+        break;
+      case 'viento':
+        this.noise(ctx, { duration: 0.26 * slower, volume: 0.14 * scale, filter: 'bandpass', freq: 1700, endFreq: 480, q: 1.7 });
+        this.noise(ctx, { duration: 0.18, volume: 0.08 * scale, filter: 'lowpass', freq: 600, endFreq: 260, delay: 0.03 });
+        break;
+      case 'hielo':
+        this.tone(ctx, { freq: 1480, endFreq: 980, duration: 0.18, type: 'sine', volume: 0.08 * scale });
+        this.noise(ctx, { duration: 0.2, volume: 0.11 * scale, filter: 'highpass', freq: 2900, endFreq: 4800 });
+        this.tone(ctx, { freq: 2200, duration: 0.16, type: 'triangle', volume: 0.045 * scale, delay: 0.04 });
+        break;
+      case 'luz':
+        [659, 880, 1100, 1320].forEach((freq, index) => {
+          this.tone(ctx, { freq, duration: index === 3 ? 0.24 : 0.12, type: 'sine', volume: 0.06 * scale, delay: index * 0.04 });
+        });
+        this.noise(ctx, { duration: 0.18, volume: 0.08 * scale, filter: 'highpass', freq: 3500, endFreq: 5600 });
+        break;
+      case 'oscuridad':
+        this.tone(ctx, { freq: 110, endFreq: 45, duration: 0.3 * slower, type: 'sawtooth', volume: 0.12 * scale });
+        this.noise(ctx, { duration: 0.25, volume: 0.12 * scale, filter: 'lowpass', freq: 340, endFreq: 100 });
+        break;
+      case 'gravedad':
+        this.tone(ctx, { freq: 135, endFreq: 36, duration: 0.3 * slower, type: 'sine', volume: 0.15 * scale });
+        this.noise(ctx, { duration: 0.22, volume: 0.09 * scale, filter: 'bandpass', freq: 230, endFreq: 110, q: 1.9 });
+        break;
+      default:
+        [988, 1318, 1568, 2093].forEach((freq, index) => {
+          this.tone(ctx, { freq, duration: 0.13, type: 'triangle', volume: 0.055 * scale, delay: index * 0.035 });
+        });
+        this.noise(ctx, { duration: 0.18, volume: 0.08 * scale, filter: 'highpass', freq: 3200, endFreq: 5400 });
+        break;
+    }
+  }
+
+  /** Trompetas de inicio de batalla con explosión sincronizada con el choque. */
+  playBattleStart(durationMs: number): void {
+    const ctx = this.sfxContext();
+    if (!ctx) return;
+    const collision = Math.max(0.25, (durationMs * 0.63) / 1000);
+    const fanfare = [392, 523, 659, 784, 1046];
+    const step = Math.min(0.16, Math.max(0.06, (collision - 0.25) / fanfare.length));
+    fanfare.forEach((freq, index) => {
+      const delay = index * step;
+      this.tone(ctx, { freq, duration: index === fanfare.length - 1 ? 0.34 : 0.17, type: 'sawtooth', volume: 0.07, delay });
+      this.tone(ctx, { freq: freq * 1.006, duration: index === fanfare.length - 1 ? 0.34 : 0.17, type: 'triangle', volume: 0.06, delay });
+      this.tone(ctx, { freq: freq * 0.5, duration: 0.18, type: 'triangle', volume: 0.045, delay });
+    });
+    this.noise(ctx, {
+      duration: Math.max(0.2, collision - 0.3),
+      volume: 0.06,
+      filter: 'bandpass',
+      freq: 520,
+      endFreq: 2600,
+      q: 0.9,
+      delay: Math.max(0, collision - 0.5),
+    });
+    this.noise(ctx, { duration: 0.7, volume: 0.3, filter: 'lowpass', freq: 1900, endFreq: 150, delay: collision });
+    this.noise(ctx, { duration: 0.42, volume: 0.18, filter: 'bandpass', freq: 2700, endFreq: 600, q: 1.1, delay: collision + 0.02 });
+    this.tone(ctx, { freq: 120, endFreq: 36, duration: 0.72, type: 'sawtooth', volume: 0.21, delay: collision });
+  }
+
+  /** Derrota: tema grave de fondo y sonido de destrozo al romperse la carta. */
+  playDefeatCinematic(): void {
+    this.stopDefeatTheme(0);
+    const ctx = this.sfxContext();
+    if (!ctx) return;
+    this.startDefeatTheme(ctx);
+    this.playDefeatCrumble(ctx, 0);
+  }
+
+  stopDefeatTheme(fadeMs = 160): void {
+    const ctx = this.context;
+    const gain = this.defeatGain;
+    const nodes = this.defeatNodes;
+    this.defeatGain = null;
+    this.defeatNodes = [];
+    if (!ctx || !gain) {
+      for (const node of nodes) {
+        try {
+          node.stop();
+        } catch {
+          // Nodo ya detenido.
+        }
+      }
+      return;
+    }
+    try {
+      const now = ctx.currentTime;
+      const fadeSeconds = Math.max(0, fadeMs / 1000);
+      const current = Math.max(0.0001, gain.gain.value);
+      if (typeof gain.gain.cancelAndHoldAtTime === 'function') {
+        gain.gain.cancelAndHoldAtTime(now);
+      } else {
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(current, now);
+      }
+      gain.gain.linearRampToValueAtTime(0.0001, now + fadeSeconds);
+      for (const node of nodes) {
+        try {
+          node.stop(now + fadeSeconds + 0.05);
+        } catch {
+          // Nodo ya detenido.
+        }
+      }
+    } catch {
+      for (const node of nodes) {
+        try {
+          node.stop();
+        } catch {
+          // Nodo ya detenido.
+        }
+      }
+    }
+  }
+
+  /** Victoria: melodía alegre y brillo al aparecer el trofeo. */
+  playVictoryCinematic(): void {
+    this.stopDefeatTheme(140);
+    const ctx = this.sfxContext();
+    if (!ctx) return;
+    this.playVictoryMelody(ctx, 0);
+    [1046, 1318, 1568, 2093].forEach((freq, index) => {
+      this.tone(ctx, { freq, duration: index === 3 ? 0.6 : 0.22, type: 'triangle', volume: 0.09, delay: 3.2 + index * 0.08 });
+    });
+    this.noise(ctx, { duration: 0.5, volume: 0.08, filter: 'highpass', freq: 3000, endFreq: 5600, delay: 3.2 });
+  }
+
+  private sfxContext(): AudioContext | null {
+    if (!this.settingsState().sfx) return null;
+    const ctx = this.ensureContext();
+    if (!ctx) return null;
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+    return ctx;
+  }
+
+  private playFusionCue(ctx: AudioContext): void {
+    // Torbellino: ráfagas giratorias que suben de intensidad hasta el choque.
+    this.noise(ctx, { duration: 1.6, volume: 0.1, filter: 'bandpass', freq: 280, endFreq: 1250, q: 1.3 });
+    this.noise(ctx, { duration: 1.5, volume: 0.1, filter: 'bandpass', freq: 360, endFreq: 1650, q: 1.4, delay: 0.7 });
+    this.noise(ctx, { duration: 1.4, volume: 0.11, filter: 'bandpass', freq: 420, endFreq: 1950, q: 1.4, delay: 1.45 });
+    this.noise(ctx, { duration: 1.15, volume: 0.13, filter: 'bandpass', freq: 500, endFreq: 2700, q: 1.5, delay: 2.35 });
+    this.tone(ctx, { freq: 130, endFreq: 620, duration: 3.4, type: 'sawtooth', volume: 0.045 });
+    this.tone(ctx, { freq: 210, endFreq: 880, duration: 2.9, type: 'sine', volume: 0.05, delay: 0.35 });
+
+    // Explosión al chocar las cartas (~3.6 s según la animación).
+    this.noise(ctx, { duration: 0.68, volume: 0.29, filter: 'lowpass', freq: 1900, endFreq: 150, delay: 3.58 });
+    this.noise(ctx, { duration: 0.4, volume: 0.18, filter: 'bandpass', freq: 2800, endFreq: 650, q: 1.2, delay: 3.6 });
+    this.tone(ctx, { freq: 115, endFreq: 36, duration: 0.72, type: 'sawtooth', volume: 0.21, delay: 3.58 });
+
+    // Fanfarria triunfal cuando aparece la nueva carta (~4.2 s).
+    const victoryNotes = [523, 659, 784, 1046, 1318];
+    victoryNotes.forEach((freq, index) => {
+      const delay = 4.2 + index * 0.12;
+      this.tone(ctx, { freq, duration: index === victoryNotes.length - 1 ? 0.55 : 0.2, type: 'triangle', volume: 0.11, delay });
+      this.tone(ctx, { freq, duration: index === victoryNotes.length - 1 ? 0.55 : 0.2, type: 'sawtooth', volume: 0.035, delay });
+    });
+    [523, 659, 784, 1046].forEach((freq) => {
+      this.tone(ctx, { freq, duration: 0.9, type: 'triangle', volume: 0.065, delay: 4.92 });
+    });
+    this.noise(ctx, { duration: 0.5, volume: 0.07, filter: 'highpass', freq: 3200, endFreq: 5600, delay: 4.9 });
+  }
+
+  private playVictoryMelody(ctx: AudioContext, baseDelay: number): void {
+    const notes = [523, 659, 784, 1046, 1318];
+    notes.forEach((freq, index) => {
+      const delay = baseDelay + index * 0.13;
+      this.tone(ctx, { freq, duration: index === notes.length - 1 ? 0.5 : 0.18, type: 'triangle', volume: 0.13, delay });
+      this.tone(ctx, { freq, duration: index === notes.length - 1 ? 0.5 : 0.18, type: 'sawtooth', volume: 0.035, delay });
+    });
+    [659, 784, 988, 1318].forEach((freq) => {
+      this.tone(ctx, { freq, duration: 0.75, type: 'triangle', volume: 0.06, delay: baseDelay + 0.66 });
+    });
+  }
+
+  private playDefeatCrumble(ctx: AudioContext, baseDelay: number): void {
+    // Sonido de destrozo y grietas cuando la calavera rompe la carta (~1 s).
+    this.tone(ctx, { freq: 88, endFreq: 165, duration: 0.75, type: 'sawtooth', volume: 0.05, delay: baseDelay + 0.12 });
+    this.noise(ctx, { duration: 0.24, volume: 0.24, filter: 'lowpass', freq: 520, endFreq: 120, delay: baseDelay + 0.94 });
+    this.tone(ctx, { freq: 108, endFreq: 38, duration: 0.36, type: 'sawtooth', volume: 0.16, delay: baseDelay + 0.95 });
+    this.noise(ctx, { duration: 0.2, volume: 0.17, filter: 'bandpass', freq: 1450, endFreq: 420, q: 1.8, delay: baseDelay + 0.97 });
+    this.noise(ctx, { duration: 0.18, volume: 0.14, filter: 'bandpass', freq: 920, endFreq: 300, q: 1.7, delay: baseDelay + 1.07 });
+    this.noise(ctx, { duration: 0.22, volume: 0.12, filter: 'highpass', freq: 2400, endFreq: 4500, delay: baseDelay + 1.02 });
+    this.tone(ctx, { freq: 1320, endFreq: 660, duration: 0.24, type: 'triangle', volume: 0.07, delay: baseDelay + 1.04 });
+  }
+
+  private startDefeatTheme(ctx: AudioContext): void {
+    if (!this.sfxGain) return;
+    const now = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.35);
+    gain.gain.setValueAtTime(0.18, now + 2.4);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
+    gain.connect(this.sfxGain);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(220, now);
+    filter.frequency.exponentialRampToValueAtTime(120, now + 3.1);
+    filter.Q.value = 1.2;
+    filter.connect(gain);
+
+    const nodes: AudioScheduledSourceNode[] = [];
+    const specs: Array<{ freq: number; type: OscillatorType; volume: number }> = [
+      { freq: 41.2, type: 'sine', volume: 0.45 },
+      { freq: 55, type: 'sawtooth', volume: 0.22 },
+      { freq: 82.4, type: 'triangle', volume: 0.18 },
+    ];
+    for (const spec of specs) {
+      const osc = ctx.createOscillator();
+      osc.type = spec.type;
+      osc.frequency.setValueAtTime(spec.freq, now);
+      osc.frequency.linearRampToValueAtTime(spec.freq * 0.94, now + 3.2);
+      const oscGain = ctx.createGain();
+      oscGain.gain.value = spec.volume;
+      osc.connect(oscGain);
+      oscGain.connect(filter);
+      osc.start(now);
+      nodes.push(osc);
+    }
+
+    const frameCount = Math.max(1, Math.floor(ctx.sampleRate * 1.5));
+    const buffer = ctx.createBuffer(1, frameCount, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let index = 0; index < frameCount; index += 1) data[index] = Math.random() * 2 - 1;
+    const rumble = ctx.createBufferSource();
+    rumble.buffer = buffer;
+    rumble.loop = true;
+    const rumbleFilter = ctx.createBiquadFilter();
+    rumbleFilter.type = 'lowpass';
+    rumbleFilter.frequency.value = 95;
+    const rumbleGain = ctx.createGain();
+    rumbleGain.gain.value = 0.16;
+    rumble.connect(rumbleFilter);
+    rumbleFilter.connect(rumbleGain);
+    rumbleGain.connect(gain);
+    rumble.start(now);
+    nodes.push(rumble);
+
+    this.defeatGain = gain;
+    this.defeatNodes = nodes;
+  }
+
   /** Solicita una pista en bucle; respeta el ajuste de música del usuario. */
-  playMusic(trackId: MusicTrackId): void {
+  playMusic(trackId: MusicTrackId, options: PlayMusicOptions = {}): void {
     this.desiredTrack = trackId;
     this.musicTrack.set(trackId);
     if (!this.settingsState().music || this.suspendedForVideo) {
       this.pauseAllMusic(false);
       return;
     }
-    this.startTrack(trackId);
+    if (options.fadeInMs && options.fadeInMs > 0) {
+      this.startTrack(trackId, options.fadeInMs);
+    } else {
+      this.startTrack(trackId);
+    }
+  }
+
+  /**
+   * Cambia de pista atenuando primero la música actual y, cuando termina el
+   * fade out, arranca la nueva desde volumen cero con entrada progresiva.
+   */
+  transitionMusic(trackId: MusicTrackId, options: TransitionMusicOptions = {}): void {
+    const { fadeOutMs = 0, fadeInMs = 0 } = options;
+    this.desiredTrack = trackId;
+    this.musicTrack.set(trackId);
+    if (!this.settingsState().music || this.suspendedForVideo) {
+      this.pauseAllMusic(false);
+      return;
+    }
+
+    const others = [...this.tracks.entries()].filter(
+      ([otherId, element]) => otherId !== trackId && !element.paused,
+    );
+    if (fadeOutMs <= 0 || others.length === 0) {
+      this.startTrack(trackId, fadeInMs);
+      return;
+    }
+
+    let remaining = others.length;
+    let started = false;
+    const startTarget = (): void => {
+      if (started) return;
+      started = true;
+      this.startTrack(trackId, fadeInMs);
+    };
+
+    for (const [otherId, element] of others) {
+      const startVolume = element.volume;
+      this.fadeTrack(otherId, element, startVolume, 0, fadeOutMs, () => {
+        element.pause();
+        element.currentTime = 0;
+        element.volume = MUSIC_TRACK_VOLUME[otherId];
+        remaining -= 1;
+        if (remaining === 0) startTarget();
+      });
+    }
   }
 
   /** Pausa la música de la app mientras se reproduce un vídeo con audio propio. */
@@ -349,7 +729,7 @@ export class AudioService {
     this.pauseAllMusic(true);
   }
 
-  /** Apaga la pista actual con un fade muy corto, sin borrar la preferencia. */
+  /** Apaga la pista actual con un fade, sin borrar la preferencia. */
   fadeOutMusic(durationMs = 140): void {
     this.desiredTrack = null;
     this.musicTrack.set(null);
@@ -366,18 +746,32 @@ export class AudioService {
         continue;
       }
       const startVolume = element.volume;
-      const startedAt = Date.now();
-      const timer = setInterval(() => {
-        const progress = Math.min(1, (Date.now() - startedAt) / durationMs);
-        element.volume = Math.max(0, startVolume * (1 - progress));
-        if (progress >= 1) {
-          this.clearFadeTimer(trackId);
-          element.pause();
-          element.currentTime = 0;
-          element.volume = MUSIC_TRACK_VOLUME[trackId];
-        }
-      }, 20);
-      this.fadeTimers.set(trackId, timer);
+      this.fadeTrack(trackId, element, startVolume, 0, durationMs, () => {
+        element.pause();
+        element.currentTime = 0;
+        element.volume = MUSIC_TRACK_VOLUME[trackId];
+      });
+    }
+  }
+
+  /** Baja la música activa sin pausarla ni reiniciarla, para dejar protagonismo a una cinemática. */
+  duckMusic(durationMs = 300, volume = MUSIC_DUCK_VOLUME): void {
+    for (const [trackId, element] of this.tracks) {
+      if (element.paused) continue;
+      const target = Math.min(volume, MUSIC_TRACK_VOLUME[trackId]);
+      this.fadeTrack(trackId, element, element.volume, target, durationMs);
+    }
+  }
+
+  /** Devuelve la música activa a su volumen normal con una subida progresiva. */
+  restoreMusic(durationMs = 700): void {
+    for (const [trackId, element] of this.tracks) {
+      const target = MUSIC_TRACK_VOLUME[trackId];
+      if (element.paused) {
+        element.volume = target;
+        continue;
+      }
+      this.fadeTrack(trackId, element, element.volume, target, durationMs);
     }
   }
 
@@ -386,7 +780,7 @@ export class AudioService {
     if (this.desiredTrack) this.startTrack(this.desiredTrack);
   }
 
-  private startTrack(trackId: MusicTrackId): void {
+  private startTrack(trackId: MusicTrackId, fadeInMs = 0): void {
     const element = this.getTrackElement(trackId);
     if (!element) return;
     this.cancelFade(trackId);
@@ -404,7 +798,8 @@ export class AudioService {
       this.activeTrack = trackId;
     }
     element.loop = true;
-    element.volume = MUSIC_TRACK_VOLUME[trackId];
+    const targetVolume = MUSIC_TRACK_VOLUME[trackId];
+    element.volume = fadeInMs > 0 ? 0 : targetVolume;
     try {
       const playback = element.play();
       if (playback && typeof playback.catch === 'function') {
@@ -413,6 +808,37 @@ export class AudioService {
     } catch {
       // El navegador puede bloquear el autoplay hasta la siguiente interacción.
     }
+    if (fadeInMs > 0) {
+      this.fadeTrack(trackId, element, 0, targetVolume, fadeInMs);
+    }
+  }
+
+  private fadeTrack(
+    trackId: MusicTrackId,
+    element: HTMLAudioElement,
+    fromVolume: number,
+    toVolume: number,
+    durationMs: number,
+    onComplete?: () => void,
+  ): void {
+    this.cancelFade(trackId);
+    if (durationMs <= 0) {
+      element.volume = toVolume;
+      onComplete?.();
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      const progress = Math.min(1, (Date.now() - startedAt) / durationMs);
+      const volume = fromVolume + (toVolume - fromVolume) * progress;
+      element.volume = Math.max(0, Math.min(1, volume));
+      if (progress >= 1) {
+        clearInterval(timer);
+        this.fadeTimers.delete(trackId);
+        onComplete?.();
+      }
+    }, 20);
+    this.fadeTimers.set(trackId, timer);
   }
 
   private pauseAllMusic(reset: boolean): void {
@@ -444,12 +870,6 @@ export class AudioService {
     const timer = this.fadeTimers.get(trackId);
     if (!timer) return;
     clearInterval(timer);
-    this.fadeTimers.delete(trackId);
-  }
-
-  private clearFadeTimer(trackId: MusicTrackId): void {
-    const timer = this.fadeTimers.get(trackId);
-    if (timer) clearInterval(timer);
     this.fadeTimers.delete(trackId);
   }
 

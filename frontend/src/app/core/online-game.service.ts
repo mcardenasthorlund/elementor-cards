@@ -539,10 +539,19 @@ export class OnlineGameService {
 
   private applyUpdate(update: GameUpdate): void {
     this.events.set(update.events);
-    playGameEvents(this.audio, update.events, { viewerId: update.view.viewerId });
+    const previous = this.view();
+    if (update.fx && update.fx.kind === 'attack' && previous) {
+      const sourceOwner = this.findViewCardOwner(previous, update.fx.sourceInstanceId);
+      if (sourceOwner && sourceOwner !== update.view.viewerId) {
+        this.audio.playAttack(update.fx.sourceElement);
+      }
+    }
+    playGameEvents(this.audio, update.events, {
+      viewerId: update.view.viewerId,
+      attackElement: update.fx?.sourceElement ?? null,
+    });
     this.enqueueResultFx(update.events, update.view.players);
 
-    const previous = this.view();
     const previousField = previous
       ? { P1: previous.players.P1.field, P2: previous.players.P2.field }
       : { P1: [], P2: [] };
@@ -561,6 +570,8 @@ export class OnlineGameService {
       this.prompt.set(update.prompt);
       this.turnDeadline.set(update.turnDeadline);
       this.turnDurationMs.set(update.turnDurationMs);
+      this.audio.duckMusic(300);
+      this.audio.playSfx('fusion');
       this.fusionFx.set(fusionFxFromEvent(fusionEvent));
       this.animating.set(true);
       if (this.fusionTimer) clearTimeout(this.fusionTimer);
@@ -569,6 +580,7 @@ export class OnlineGameService {
         this.fusionFx.set(null);
         this.animating.set(false);
         if (spawn.size > 0) this.flashSpawn(spawn);
+        this.audio.restoreMusic(900);
         this.drainQueue();
       }, FUSION_ANIMATION_MS);
       return;
@@ -613,6 +625,18 @@ export class OnlineGameService {
     }
 
     this.applyViewWithPostFx(update, death, hpFx, spawn, hidden);
+  }
+
+  private findViewCardOwner(
+    view: GameView,
+    instanceId: string,
+  ): PlayerId | null {
+    for (const playerId of view.playerOrder) {
+      const player = view.players[playerId];
+      if (!player) continue;
+      if (player.field.some((card) => card.instanceId === instanceId)) return playerId;
+    }
+    return null;
   }
 
   private enqueueResultFx(

@@ -1,5 +1,6 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input } from '@angular/core';
 import type { PlayerResultFx } from '../../core/result-fx';
+import { AudioService } from '../../core/audio.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 interface OrbitCard {
@@ -137,7 +138,28 @@ const VICTORY_EXPLOSION_MS = 3_300;
 })
 export class MatchResultFxComponent {
   protected readonly i18n = inject(I18nService);
+  private readonly audio = inject(AudioService);
   readonly fx = input<PlayerResultFx | null>(null);
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    effect(() => {
+      const result = this.fx();
+      if (!result) {
+        this.audio.stopDefeatTheme(180);
+        this.audio.restoreMusic(700);
+        return;
+      }
+      this.audio.duckMusic(220);
+      if (result.kind === 'defeat') {
+        this.audio.playDefeatCinematic();
+      } else {
+        this.audio.stopDefeatTheme(140);
+        this.audio.playVictoryCinematic();
+      }
+    });
+    destroyRef.onDestroy(() => this.audio.stopDefeatTheme(80));
+  }
 
   protected readonly shards = [0, 1, 2, 3, 4, 5, 6, 7];
 
