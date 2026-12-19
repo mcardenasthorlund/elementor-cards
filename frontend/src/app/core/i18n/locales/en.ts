@@ -594,6 +594,22 @@ export const en: Record<TranslationKey, string> = {
   'story.npcLine':
     'You are in the {element} stage. Prepare for legendary elemental battles.',
   'story.talk': 'Talk',
+  'story.fire.volcanoGate': 'Path to the volcano',
+  'story.npc.fire.elder.name': 'Elder Brasa',
+  'story.npc.fire.elder.line':
+    'Welcome to the village, traveler. The volcano has been restless for days; we will soon need your help.',
+  'story.npc.fire.blacksmith.name': 'Blacksmith Yun',
+  'story.npc.fire.blacksmith.line':
+    'My weapons are ready. If the road burns, it is best to carry good steel.',
+  'story.npc.fire.merchant.name': 'Merchant Marco',
+  'story.npc.fire.merchant.line':
+    'Here you will find supplies for the journey. The market is always open for you!',
+  'story.npc.fire.explorer.name': 'Explorer Kael',
+  'story.npc.fire.explorer.line':
+    'The path to the volcano is still active. Nobody has returned from the summit yet.',
+  'story.npc.fire.enemyScout.name': 'Scout Rook',
+  'story.npc.fire.enemyScout.line':
+    'Halt. This camp is no place for curious travelers... for now.',
   'fusion.title': 'Fusion',
   'fusion.aria': 'The cards fuse into {name}.',
   'fusion.special': 'Special ability',

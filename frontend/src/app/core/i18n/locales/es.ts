@@ -601,6 +601,22 @@ export const es = {
   'story.npcLine':
     'Estás en la fase de {element}. Prepárate para batallas legendarias de elementos.',
   'story.talk': 'Hablar',
+  'story.fire.volcanoGate': 'Camino al volcán',
+  'story.npc.fire.elder.name': 'Anciano Brasa',
+  'story.npc.fire.elder.line':
+    'Bienvenido al pueblo, viajero. El volcán lleva días inquieto; pronto necesitaremos tu ayuda.',
+  'story.npc.fire.blacksmith.name': 'Herrera Yun',
+  'story.npc.fire.blacksmith.line':
+    'Mis armas están listas. Si el camino arde, mejor llevar buen acero.',
+  'story.npc.fire.merchant.name': 'Comerciante Marco',
+  'story.npc.fire.merchant.line':
+    'Aquí encontrarás provisiones para la ruta. ¡El mercado siempre está abierto para ti!',
+  'story.npc.fire.explorer.name': 'Explorador Kael',
+  'story.npc.fire.explorer.line':
+    'El sendero hacia el volcán sigue activo. Nadie ha vuelto desde la cima todavía.',
+  'story.npc.fire.enemyScout.name': 'Vigía Rook',
+  'story.npc.fire.enemyScout.line':
+    'Alto ahí. Este campamento no es lugar para curiosos... por ahora.',
   'fusion.title': 'Fusión',
   'fusion.aria': 'Las cartas se fusionan en {name}.',
   'fusion.special': 'Habilidad especial',

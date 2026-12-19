@@ -30,13 +30,14 @@ import {
   storyWorldFor,
   type StoryObstacle,
   type StoryWorldConfig,
+  type StoryWorldNpc,
 } from './story-phases';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 
 const PLAYER_RADIUS = 14;
 const PLAYER_SPEED = 230;
-const NPC_RANGE = 115;
+const NPC_RANGE = 140;
 
 @Component({
   selector: 'app-story-world',
@@ -88,42 +89,157 @@ const NPC_RANGE = 115;
           @if (world(); as map) {
             <div
               class="story-world"
-              [style.width.px]="map.width"
-              [style.height.px]="map.height"
-              [style.background]="worldBackground()"
-              [style.transform]="'translate(' + -camera().x + 'px, ' + -camera().y + 'px)'"
+              [class.story-world--fuego]="map.custom"
+              [style]="worldStyle()"
             >
-              @for (obstacle of map.obstacles; track $index) {
+              @if (map.paths?.length) {
+                <svg
+                  class="story-world__paths"
+                  [attr.width]="map.width"
+                  [attr.height]="map.height"
+                  [attr.viewBox]="'0 0 ' + map.width + ' ' + map.height"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <filter
+                      id="story-path-rough"
+                      x="-6%"
+                      y="-6%"
+                      width="112%"
+                      height="112%"
+                    >
+                      <feTurbulence
+                        type="fractalNoise"
+                        baseFrequency="0.018"
+                        numOctaves="2"
+                        seed="11"
+                        result="noise"
+                      />
+                      <feDisplacementMap
+                        in="SourceGraphic"
+                        in2="noise"
+                        scale="16"
+                        xChannelSelector="R"
+                        yChannelSelector="G"
+                      />
+                    </filter>
+                  </defs>
+                  <g filter="url(#story-path-rough)">
+                    @for (path of map.paths; track path.id) {
+                      <path
+                        class="story-world__path-edge"
+                        [attr.d]="path.d"
+                        [attr.stroke-width]="path.width + 22"
+                      />
+                      <path
+                        class="story-world__path-base"
+                        [attr.d]="path.d"
+                        [attr.stroke-width]="path.width"
+                      />
+                      <path
+                        class="story-world__path-highlight"
+                        [attr.d]="path.d"
+                        [attr.stroke-width]="path.width * 0.34"
+                      />
+                      <path
+                        class="story-world__path-grain"
+                        [attr.d]="path.d"
+                        [attr.stroke-width]="path.width * 0.72"
+                      />
+                    }
+                  </g>
+                </svg>
+              }
+
+              @if (map.plaza; as plaza) {
                 <div
-                  class="story-obstacle"
-                  [class]="'story-obstacle story-obstacle--' + obstacle.kind"
-                  [style.left.px]="obstacle.x"
-                  [style.top.px]="obstacle.y"
-                  [style.width.px]="obstacle.width"
-                  [style.height.px]="obstacle.height"
+                  class="story-world__plaza"
+                  [style.left.px]="plaza.x - plaza.width / 2"
+                  [style.top.px]="plaza.y - plaza.height / 2"
+                  [style.width.px]="plaza.width"
+                  [style.height.px]="plaza.height"
+                  [style.background-image]="
+                    map.floorTexture ? 'url(' + map.floorTexture + ')' : null
+                  "
                   aria-hidden="true"
                 ></div>
               }
 
-              <div
-                class="story-npc"
-                [style.left.px]="map.npc.x"
-                [style.top.px]="map.npc.y"
-                [class.story-npc--near]="nearNpc()"
-              >
-                <span class="story-npc__figure" aria-hidden="true">
-                  <svg viewBox="0 0 48 60" fill="none">
-                    <path d="M24 3 9 17l4 8-3 6 14 26 14-26-3-6 4-8L24 3Z" fill="currentColor" fill-opacity=".28" />
-                    <circle cx="24" cy="17" r="7" fill="#fde68a" />
-                    <path d="M11 28h26l-4 20H15l-4-20Z" fill="#1e1b4b" />
-                    <path d="m24 12 3 6 7 .9-5 4.7 1.2 6.9L24 27.2l-6.2 3.3L19 23.6l-5-4.7 7-.9 3-6Z" fill="#c084fc" />
-                  </svg>
-                </span>
-                <span class="story-npc__name">{{ i18n.t('story.npcName') }}</span>
-                @if (nearNpc() && !dialogueOpen()) {
-                  <span class="story-npc__prompt">{{ i18n.t('story.talk') }}</span>
+              @for (sprite of map.sprites ?? []; track sprite.id) {
+                <div
+                  class="story-world__sprite"
+                  [class.story-world__sprite--flip]="sprite.flip"
+                  [class.story-world__sprite--structure]="sprite.layer === 'structure'"
+                  [class.story-world__sprite--decor]="sprite.layer === 'decor'"
+                  [class.story-world__sprite--landmark]="sprite.layer === 'landmark'"
+                  [class.story-world__sprite--ground]="sprite.layer === 'ground'"
+                  [style.left.px]="sprite.x"
+                  [style.top.px]="sprite.y"
+                  [style.width.px]="sprite.width"
+                  [style.height.px]="sprite.height"
+                  [style.opacity]="sprite.opacity ?? 1"
+                  [style.background-image]="'url(' + sprite.src + ')'"
+                  [style.transform]="
+                    sprite.rotation ? 'rotate(' + sprite.rotation + 'deg)' : null
+                  "
+                  aria-hidden="true"
+                ></div>
+              }
+
+              @if (map.gate; as gate) {
+                <div
+                  class="story-world__gate"
+                  [style.left.px]="gate.x"
+                  [style.top.px]="gate.y"
+                >
+                  <span class="story-world__gate-glow" aria-hidden="true"></span>
+                  <span class="story-world__gate-label">{{ i18n.td(gate.labelKey) }}</span>
+                </div>
+              }
+
+              @if (!map.custom) {
+                @for (obstacle of map.obstacles; track $index) {
+                  <div
+                    class="story-obstacle"
+                    [class]="'story-obstacle story-obstacle--' + obstacle.kind"
+                    [style.left.px]="obstacle.x"
+                    [style.top.px]="obstacle.y"
+                    [style.width.px]="obstacle.width"
+                    [style.height.px]="obstacle.height"
+                    aria-hidden="true"
+                  ></div>
                 }
-              </div>
+              }
+
+              @for (npc of map.npcs; track npc.id) {
+                <div
+                  class="story-npc"
+                  [style.left.px]="npc.x"
+                  [style.top.px]="npc.y"
+                  [class.story-npc--near]="nearNpc()?.id === npc.id"
+                >
+                  @if (npc.sprite) {
+                    <span
+                      class="story-npc__sprite"
+                      [style.background-image]="'url(' + npc.sprite + ')'"
+                      aria-hidden="true"
+                    ></span>
+                  } @else {
+                    <span class="story-npc__figure" aria-hidden="true">
+                      <svg viewBox="0 0 48 60" fill="none">
+                        <path d="M24 3 9 17l4 8-3 6 14 26 14-26-3-6 4-8L24 3Z" fill="currentColor" fill-opacity=".28" />
+                        <circle cx="24" cy="17" r="7" fill="#fde68a" />
+                        <path d="M11 28h26l-4 20H15l-4-20Z" fill="#1e1b4b" />
+                        <path d="m24 12 3 6 7 .9-5 4.7 1.2 6.9L24 27.2l-6.2 3.3L19 23.6l-5-4.7 7-.9 3-6Z" fill="#c084fc" />
+                      </svg>
+                    </span>
+                  }
+                  <span class="story-npc__name">{{ i18n.td(npc.nameKey) }}</span>
+                  @if (nearNpc()?.id === npc.id && !dialogueOpen()) {
+                    <span class="story-npc__prompt">{{ i18n.t('story.talk') }}</span>
+                  }
+                </div>
+              }
 
               <div
                 class="story-player"
@@ -191,25 +307,27 @@ const NPC_RANGE = 115;
           }
 
           @if (dialogueOpen()) {
-            <div class="absolute inset-x-3 bottom-3 z-40 sm:inset-x-6">
-              <div class="glass rounded-2xl border-white/15 p-4">
-                <p class="text-[9px] font-bold uppercase tracking-[0.24em] text-fuchsia-300">
-                  {{ i18n.t('story.npcName') }}
-                </p>
-                <p class="mt-1 text-sm leading-relaxed text-slate-200">
-                  {{ i18n.t('story.npcLine', { element: phaseName() }) }}
-                </p>
-                <div class="mt-3 flex justify-end">
-                  <button
-                    type="button"
-                    class="rounded-xl bg-white px-4 py-2 text-xs font-black text-slate-950 transition hover:bg-slate-200"
-                    (click)="closeDialogue()"
-                  >
-                    {{ i18n.t('common.close') }}
-                  </button>
+            @if (nearNpc(); as npc) {
+              <div class="absolute inset-x-3 bottom-3 z-40 sm:inset-x-6">
+                <div class="glass rounded-2xl border-white/15 p-4">
+                  <p class="text-[9px] font-bold uppercase tracking-[0.24em] text-fuchsia-300">
+                    {{ i18n.td(npc.nameKey) }}
+                  </p>
+                  <p class="mt-1 text-sm leading-relaxed text-slate-200">
+                    {{ i18n.td(npc.lineKey, { element: phaseName() }) }}
+                  </p>
+                  <div class="mt-3 flex justify-end">
+                    <button
+                      type="button"
+                      class="rounded-xl bg-white px-4 py-2 text-xs font-black text-slate-950 transition hover:bg-slate-200"
+                      (click)="closeDialogue()"
+                    >
+                      {{ i18n.t('common.close') }}
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
+            }
           }
         </section>
 
@@ -249,7 +367,7 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
   protected readonly camera = signal({ x: 0, y: 0 });
   protected readonly facing = signal<Direction>('down');
   protected readonly moving = signal(false);
-  protected readonly nearNpc = signal(false);
+  protected readonly nearNpc = signal<StoryWorldNpc | null>(null);
   protected readonly dialogueOpen = signal(false);
   protected readonly entryActive = signal(true);
   protected readonly joystickActive = signal(false);
@@ -394,8 +512,29 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
       : this.i18n.t('story.worldOf', { element: this.phaseName() });
   }
 
-  protected worldBackground(): string {
-    return storyWorldBackground(this.accent());
+  protected worldStyle(): Record<string, string> {
+    const map = this.world();
+    if (!map) return {};
+    const styles: Record<string, string> = {
+      width: `${map.width}px`,
+      height: `${map.height}px`,
+      transform: `translate(${-this.camera().x}px, ${-this.camera().y}px)`,
+    };
+    if (map.floorTexture) {
+      styles['background-color'] = '#140b0d';
+      styles['background-image'] = [
+        'radial-gradient(circle at 50% 18%, rgba(249, 115, 22, 0.16), transparent 34%)',
+        'radial-gradient(circle at 22% 78%, rgba(120, 53, 15, 0.16), transparent 38%)',
+        'linear-gradient(180deg, rgba(12, 6, 8, 0.08), rgba(6, 3, 6, 0.48))',
+        `url("${map.floorTexture}")`,
+      ].join(', ');
+      styles['background-size'] = 'auto, auto, auto, 980px 980px';
+      styles['background-position'] = 'center, center, center, center';
+      styles['background-repeat'] = 'no-repeat, no-repeat, no-repeat, repeat';
+    } else {
+      styles['background'] = storyWorldBackground(this.accent());
+    }
+    return styles;
   }
 
   private tick = (now: number): void => {
@@ -442,9 +581,18 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     }
 
     const position = this.player();
-    this.nearNpc.set(
-      Math.hypot(position.x - world.npc.x, position.y - world.npc.y) <= NPC_RANGE,
-    );
+    let nearestNpc: StoryWorldNpc | null = null;
+    let nearestDistance = NPC_RANGE;
+    for (const npc of world.npcs) {
+      const distance = Math.hypot(position.x - npc.x, position.y - npc.y);
+      if (distance <= nearestDistance) {
+        nearestDistance = distance;
+        nearestNpc = npc;
+      }
+    }
+    if (this.nearNpc()?.id !== nearestNpc?.id) {
+      this.nearNpc.set(nearestNpc);
+    }
 
     const maxX = Math.max(0, world.width - this.viewWidth);
     const maxY = Math.max(0, world.height - this.viewHeight);

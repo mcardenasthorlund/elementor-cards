@@ -23,8 +23,31 @@ const STICKER_FILES = [
   'ups.jpg',
 ];
 
+const STORY_FIRE_IMAGES: readonly string[] = [
+  'assets/story/fuego/ground-volcanic.webp',
+  ...[
+    'volcano',
+    'house-fire-a',
+    'house-fire-b',
+    'market-stall-a',
+    'market-stall-b',
+    'tent-a',
+    'tent-b',
+    'campfire',
+    'palisade',
+    'dead-tree',
+    'rock-lava',
+    'npc-elder',
+    'npc-blacksmith',
+    'npc-merchant',
+    'npc-explorer',
+    'npc-enemy-scout',
+  ].map((name) => `assets/story/fuego/sprites/${name}.webp`),
+];
+
 const IMAGE_URLS: readonly string[] = [
   ...START_CARD_SPRITES.map((sprite) => sprite.art),
+  ...STORY_FIRE_IMAGES,
   'assets/logo.webp',
   'assets/logo-maniac.webp',
   'assets/modes/casual.webp',
