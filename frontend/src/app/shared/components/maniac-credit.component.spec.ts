@@ -51,6 +51,33 @@ describe('ManiacCreditComponent', () => {
     expect(document.body.style.overflow).toBe('hidden');
   });
 
+  it('muestra los créditos musicales con enlaces clicables', () => {
+    const fixture = createFixture();
+    const dialog = openModal(fixture);
+
+    expect(dialog.textContent).toContain('Créditos musicales');
+    expect(dialog.textContent).toContain('DOORS Roblox OST: Elevator Jam');
+    expect(dialog.textContent).toContain('Ssebvy');
+    expect(dialog.textContent).toContain("ARENA OF DEATH (V2) - Jetdroid's Chase Theme | Die Of Death OST");
+    expect(dialog.textContent).toContain('Imperfect');
+    expect(dialog.textContent).toContain('Acheron Full Showcase');
+    expect(dialog.textContent).toContain('Riot');
+    expect(dialog.textContent).toContain('Strength of the Titans');
+    expect(dialog.textContent).toContain('Kevin MacLeod');
+    expect(dialog.textContent).toContain('Licencia CC BY 4.0');
+
+    const links = Array.from(dialog.querySelectorAll('a')) as HTMLAnchorElement[];
+    const hrefs = links.map((link) => link.getAttribute('href'));
+    expect(hrefs).toContain('https://www.youtube.com/watch?v=GUPtSENNsdg');
+    expect(hrefs).toContain('https://www.youtube.com/watch?v=4DFbFDcE_Bg');
+    expect(hrefs).toContain('https://www.youtube.com/watch?v=WsP98Tu0YSo');
+    expect(hrefs).toContain('https://creativecommons.org/licenses/by/4.0/');
+    for (const link of links) {
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    }
+  });
+
   it('cierra con la X y restaura el scroll', () => {
     const fixture = createFixture();
     openModal(fixture);
