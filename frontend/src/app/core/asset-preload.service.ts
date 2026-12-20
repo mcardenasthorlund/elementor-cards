@@ -23,6 +23,21 @@ const STICKER_FILES = [
   'ups.jpg',
 ];
 
+const STORY_INTRO_IMAGES: readonly string[] = [
+  'assets/story/intro/intro-fondo.webp',
+  'assets/story/intro/intro-personaje.webp',
+  'assets/story/intro/intro-elementos.webp',
+];
+
+const STORY_INTRO_VOICES: readonly string[] = [
+  'assets/story/intro/voice/line-1-es.mp3',
+  'assets/story/intro/voice/line-2-es.mp3',
+  'assets/story/intro/voice/line-3-es.mp3',
+  'assets/story/intro/voice/line-1-en.mp3',
+  'assets/story/intro/voice/line-2-en.mp3',
+  'assets/story/intro/voice/line-3-en.mp3',
+];
+
 const STORY_FIRE_IMAGES: readonly string[] = [
   'assets/story/fuego/world-background.webp',
   ...[
@@ -47,6 +62,7 @@ const STORY_FIRE_IMAGES: readonly string[] = [
 
 const IMAGE_URLS: readonly string[] = [
   ...START_CARD_SPRITES.map((sprite) => sprite.art),
+  ...STORY_INTRO_IMAGES,
   ...STORY_FIRE_IMAGES,
   'assets/logo.webp',
   'assets/logo-maniac.webp',
@@ -60,6 +76,7 @@ const IMAGE_URLS: readonly string[] = [
 ];
 
 const MEDIA_URLS: readonly string[] = [
+  ...STORY_INTRO_VOICES,
   'assets/audios/menu.mp3',
   'assets/audios/juego-tranquilo.mp3',
   'assets/audios/juego.mp3',

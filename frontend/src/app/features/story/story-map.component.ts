@@ -8,6 +8,7 @@ import { AccountModalComponent } from '../../shared/components/account-modal.com
 import { ElementIconComponent } from '../../shared/components/element-icon.component';
 import { PlayerAvatarComponent } from '../../shared/components/player-avatar.component';
 import { AmbientBackdropComponent } from '../home/ambient-backdrop.component';
+import { StoryIntroComponent } from './story-intro.component';
 import { StoryMapBackdropComponent } from './story-map-backdrop.component';
 import {
   STORY_MAP_PADDING_TOP,
@@ -29,6 +30,7 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
     AmbientBackdropComponent,
     ElementIconComponent,
     PlayerAvatarComponent,
+    StoryIntroComponent,
     StoryMapBackdropComponent,
   ],
   template: `
@@ -166,6 +168,10 @@ type PhaseState = 'completed' | 'unlocked' | 'locked';
       [initialTab]="accountTab()"
       (closed)="accountModalOpen.set(false)"
     />
+
+    @if (introActive()) {
+      <app-story-intro (finished)="finishIntro()" />
+    }
   `,
 })
 export class StoryMapComponent {
@@ -182,12 +188,14 @@ export class StoryMapComponent {
   protected readonly avatar = computed(() => this.auth.user()?.avatar ?? DEFAULT_AVATAR);
   protected readonly accountModalOpen = signal(false);
   protected readonly accountTab = signal<'login' | 'register'>('register');
+  protected readonly introActive = signal(true);
 
   private loadedUserId: string | null = null;
   private accountPrompted = false;
 
   constructor() {
     effect(() => {
+      if (this.introActive()) return;
       if (this.auth.loading()) return;
       const user = this.auth.user();
       if (!user) {
@@ -204,6 +212,10 @@ export class StoryMapComponent {
       this.accountPrompted = false;
       void this.loadProgress();
     });
+  }
+
+  protected finishIntro(): void {
+    this.introActive.set(false);
   }
 
   protected openAccount(): void {

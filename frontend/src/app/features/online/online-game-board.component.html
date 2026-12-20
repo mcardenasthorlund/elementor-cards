@@ -103,7 +103,7 @@
               </div>
               <div class="flex items-center justify-end gap-1.5">
                 <app-audio-toggle />
-                <app-language-toggle />
+                <app-language-toggle class="hidden sm:inline-flex" />
                 <button
                   type="button"
                   class="rounded-full border border-white/10 bg-white/5 p-1.5 text-sm leading-none text-slate-300 transition hover:bg-white/10"
@@ -115,7 +115,7 @@
                 </button>
                 <button
                   type="button"
-                  class="rounded-full border border-white/10 bg-white/5 p-1.5 text-slate-300 transition hover:bg-white/10"
+                  class="hidden items-center justify-center rounded-full border border-white/10 bg-white/5 p-1.5 text-slate-300 transition hover:bg-white/10 sm:inline-flex"
                   [attr.aria-label]="i18n.t('common.rules')"
                   [attr.title]="i18n.t('common.rules')"
                   (click)="openRules()"

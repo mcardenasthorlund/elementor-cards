@@ -45,7 +45,7 @@ export interface AudioSettings {
   music: boolean;
 }
 
-export type MusicTrackId = 'menu' | 'game-calm' | 'game';
+export type MusicTrackId = 'menu' | 'game-calm' | 'game' | 'story-intro';
 
 export interface PlayMusicOptions {
   fadeInMs?: number;
@@ -61,6 +61,7 @@ export const MUSIC_TRACK_VOLUME: Record<MusicTrackId, number> = {
   menu: 0.18,
   'game-calm': 0.18,
   game: 0.18,
+  'story-intro': 0.055,
 };
 
 /** Volumen de fondo mientras suena una cinemática encima de la música. */
@@ -70,6 +71,7 @@ const MUSIC_TRACK_SOURCES: Record<MusicTrackId, string> = {
   menu: 'assets/audios/menu.mp3',
   'game-calm': 'assets/audios/juego-tranquilo.mp3',
   game: 'assets/audios/juego.mp3',
+  'story-intro': 'assets/audios/juego.mp3',
 };
 
 const STORAGE_KEY = 'elemental.audio.settings';

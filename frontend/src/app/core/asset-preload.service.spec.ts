@@ -1,9 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AssetPreloadService } from './asset-preload.service';
+import { AssetPreloadService, START_PRELOAD_ASSETS } from './asset-preload.service';
 
 describe('AssetPreloadService', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('incluye las imágenes y locuciones de la intro en la precarga', () => {
+    const urls = START_PRELOAD_ASSETS.map((asset) => asset.url);
+    expect(urls).toContain('assets/story/intro/intro-fondo.webp');
+    expect(urls).toContain('assets/story/intro/intro-personaje.webp');
+    expect(urls).toContain('assets/story/intro/intro-elementos.webp');
+    expect(urls).toContain('assets/story/intro/voice/line-2-es.mp3');
+    expect(urls).toContain('assets/story/intro/voice/line-2-en.mp3');
   });
 
   it('carga y decodifica cada imagen una sola vez', async () => {

@@ -9,6 +9,8 @@ import { StartGateComponent } from './shared/components/start-gate.component';
 import { UpdateBannerComponent } from './shared/components/update-banner.component';
 
 const GAME_ROUTES = new Set(['/game', '/online/game', '/royale/game']);
+/** La intro del modo historia gestiona su propia música y devuelve la del menú al salir. */
+const SELF_MANAGED_MUSIC_ROUTES = new Set(['/story']);
 
 @Component({
   selector: 'app-root',
@@ -47,7 +49,9 @@ export class App {
       .subscribe((event) => {
         if (!this.started()) return;
         const path = event.urlAfterRedirects.split('?')[0] ?? '';
-        if (!GAME_ROUTES.has(path)) this.audio.playMusic('menu');
+        if (!GAME_ROUTES.has(path) && !SELF_MANAGED_MUSIC_ROUTES.has(path)) {
+          this.audio.playMusic('menu');
+        }
       });
   }
 

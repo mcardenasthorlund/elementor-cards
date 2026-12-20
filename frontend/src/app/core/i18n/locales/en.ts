@@ -594,6 +594,13 @@ export const en: Record<TranslationKey, string> = {
   'story.npcLine':
     'You are in the {element} stage. Prepare for legendary elemental battles.',
   'story.talk': 'Talk',
+  'story.intro.skip': 'Skip intro',
+  'story.intro.aria': 'Story introduction',
+  'story.intro.imageAlt': 'The chosen one of the elemental villages',
+  'story.intro.line1': 'You are the chosen one of a story yet to be told...',
+  'story.intro.line2':
+    'You must save the people of the elemental villages, who are suffering unimaginable adverse phenomena',
+  'story.intro.line3': 'Your story begins here...',
   'story.worldLoading': 'Preparing the world...',
   'story.fire.volcanoGate': 'Path to the volcano',
   'story.npc.fire.elder.name': 'Elder Brasa',

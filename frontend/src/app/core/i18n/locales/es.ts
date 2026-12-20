@@ -601,6 +601,13 @@ export const es = {
   'story.npcLine':
     'Estás en la fase de {element}. Prepárate para batallas legendarias de elementos.',
   'story.talk': 'Hablar',
+  'story.intro.skip': 'Saltar introducción',
+  'story.intro.aria': 'Introducción de la historia',
+  'story.intro.imageAlt': 'El elegido de los pueblos elementales',
+  'story.intro.line1': 'Eres el elegido de una historia aún no contada...',
+  'story.intro.line2':
+    'Tienes que salvar a la gente de los pueblos elementales que están sufriendo fenómenos adversos inimaginables',
+  'story.intro.line3': 'Tu historia comienza aquí...',
   'story.worldLoading': 'Preparando el mundo...',
   'story.fire.volcanoGate': 'Camino al volcán',
   'story.npc.fire.elder.name': 'Anciano Brasa',

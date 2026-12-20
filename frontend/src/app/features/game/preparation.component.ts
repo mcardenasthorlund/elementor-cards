@@ -34,7 +34,7 @@ export interface PreparationPlayerData {
           </div>
           <div class="flex items-center gap-2 text-right sm:gap-3">
             <app-audio-toggle />
-            <app-language-toggle />
+            <app-language-toggle class="hidden sm:inline-flex" />
             <div>
               <div class="text-[9px] uppercase tracking-widest text-slate-400">{{ i18n.t('prep.life') }}</div>
               <div class="text-xl font-black text-emerald-300">{{ player().hp }}<span class="text-[10px] text-slate-500">/10</span></div>
