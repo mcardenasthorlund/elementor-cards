@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DEFAULT_AVATAR } from '@shared/index';
+import { AssetPreloadService } from '../../core/asset-preload.service';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { themeFor } from '../../core/element-theme';
@@ -88,83 +89,12 @@ const NPC_RANGE = 140;
         >
           @if (world(); as map) {
             <div
+              #world
               class="story-world"
               [class.story-world--fuego]="map.custom"
+              [class.story-world--loading]="!assetsReady()"
               [style]="worldStyle()"
             >
-              @if (map.paths?.length) {
-                <svg
-                  class="story-world__paths"
-                  [attr.width]="map.width"
-                  [attr.height]="map.height"
-                  [attr.viewBox]="'0 0 ' + map.width + ' ' + map.height"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <filter
-                      id="story-path-rough"
-                      x="-6%"
-                      y="-6%"
-                      width="112%"
-                      height="112%"
-                    >
-                      <feTurbulence
-                        type="fractalNoise"
-                        baseFrequency="0.018"
-                        numOctaves="2"
-                        seed="11"
-                        result="noise"
-                      />
-                      <feDisplacementMap
-                        in="SourceGraphic"
-                        in2="noise"
-                        scale="16"
-                        xChannelSelector="R"
-                        yChannelSelector="G"
-                      />
-                    </filter>
-                  </defs>
-                  <g filter="url(#story-path-rough)">
-                    @for (path of map.paths; track path.id) {
-                      <path
-                        class="story-world__path-edge"
-                        [attr.d]="path.d"
-                        [attr.stroke-width]="path.width + 22"
-                      />
-                      <path
-                        class="story-world__path-base"
-                        [attr.d]="path.d"
-                        [attr.stroke-width]="path.width"
-                      />
-                      <path
-                        class="story-world__path-highlight"
-                        [attr.d]="path.d"
-                        [attr.stroke-width]="path.width * 0.34"
-                      />
-                      <path
-                        class="story-world__path-grain"
-                        [attr.d]="path.d"
-                        [attr.stroke-width]="path.width * 0.72"
-                      />
-                    }
-                  </g>
-                </svg>
-              }
-
-              @if (map.plaza; as plaza) {
-                <div
-                  class="story-world__plaza"
-                  [style.left.px]="plaza.x - plaza.width / 2"
-                  [style.top.px]="plaza.y - plaza.height / 2"
-                  [style.width.px]="plaza.width"
-                  [style.height.px]="plaza.height"
-                  [style.background-image]="
-                    map.floorTexture ? 'url(' + map.floorTexture + ')' : null
-                  "
-                  aria-hidden="true"
-                ></div>
-              }
-
               @for (sprite of map.sprites ?? []; track sprite.id) {
                 <div
                   class="story-world__sprite"
@@ -242,11 +172,9 @@ const NPC_RANGE = 140;
               }
 
               <div
+                #player
                 class="story-player"
-                [class.story-player--left]="facing() === 'left'"
                 [class.story-player--moving]="moving()"
-                [style.left.px]="player().x"
-                [style.top.px]="player().y"
                 aria-hidden="true"
               >
                 <app-player-avatar [avatar]="avatar()" [size]="34" />
@@ -256,6 +184,14 @@ const NPC_RANGE = 140;
 
           <div class="story-world__vignette" aria-hidden="true"></div>
 
+          @if (!assetsReady()) {
+            <div class="story-world__loader" role="status" aria-live="polite">
+              <span class="story-world__spinner" aria-hidden="true"></span>
+              <span>{{ i18n.t('story.worldLoading') }}</span>
+            </div>
+          }
+
+          @if (assetsReady()) {
           <div class="story-joystick" aria-hidden="false">
             <div
               class="story-joystick__base"
@@ -282,7 +218,7 @@ const NPC_RANGE = 140;
             </div>
           </div>
 
-          @if (nearNpc() && !dialogueOpen()) {
+          @if (assetsReady() && nearNpc() && !dialogueOpen()) {
             <button
               type="button"
               class="story-talk"
@@ -305,8 +241,9 @@ const NPC_RANGE = 140;
               <kbd class="story-talk__key">E</kbd>
             </button>
           }
+          }
 
-          @if (dialogueOpen()) {
+          @if (assetsReady() && dialogueOpen()) {
             @if (nearNpc(); as npc) {
               <div class="absolute inset-x-3 bottom-3 z-40 sm:inset-x-6">
                 <div class="glass rounded-2xl border-white/15 p-4">
@@ -336,7 +273,7 @@ const NPC_RANGE = 140;
         </p>
       </main>
 
-      @if (entryActive()) {
+      @if (entryActive() && assetsReady()) {
         <app-story-entry-fx
           [element]="current.element"
           [name]="worldTitle()"
@@ -352,9 +289,14 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly preload = inject(AssetPreloadService);
 
   @ViewChild('viewport')
   private viewport!: ElementRef<HTMLElement>;
+  @ViewChild('world')
+  private worldRef?: ElementRef<HTMLElement>;
+  @ViewChild('player')
+  private playerRef?: ElementRef<HTMLElement>;
 
   private readonly phaseId = this.route.snapshot.paramMap.get('phaseId');
   protected readonly phase = computed(() => phaseById(this.phaseId));
@@ -363,9 +305,7 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     return phase ? storyWorldFor(phase) : null;
   });
 
-  protected readonly player = signal({ x: 190, y: 1000 });
-  protected readonly camera = signal({ x: 0, y: 0 });
-  protected readonly facing = signal<Direction>('down');
+  protected readonly assetsReady = signal(false);
   protected readonly moving = signal(false);
   protected readonly nearNpc = signal<StoryWorldNpc | null>(null);
   protected readonly dialogueOpen = signal(false);
@@ -381,6 +321,9 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
   );
 
   private readonly directions = new Set<Direction>();
+  private readonly playerPosition = { x: 190, y: 1000 };
+  private readonly cameraPosition = { x: 0, y: 0 };
+  private facing: Direction = 'down';
   private joystickPointerId: number | null = null;
   private joystickVector: MoveVector = { x: 0, y: 0 };
   private frame: number | null = null;
@@ -388,6 +331,9 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
   private viewWidth = 0;
   private viewHeight = 0;
   private observer: ResizeObserver | null = null;
+  private renderedPlayerX = Number.NaN;
+  private renderedPlayerY = Number.NaN;
+  private renderedFacing: Direction | null = null;
 
   constructor() {
     const phase = this.phase();
@@ -397,7 +343,11 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     }
     this.story.setCurrent(phase.id);
     const world = storyWorldFor(phase);
-    this.player.set({ x: world.spawn.x, y: world.spawn.y });
+    this.playerPosition.x = world.spawn.x;
+    this.playerPosition.y = world.spawn.y;
+    void this.preload.ensureImagesLoaded(this.worldImageUrls(world)).finally(() => {
+      this.assetsReady.set(true);
+    });
   }
 
   ngAfterViewInit(): void {
@@ -405,9 +355,14 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     if (!element) return;
     this.measure(element);
     if (typeof ResizeObserver !== 'undefined') {
-      this.observer = new ResizeObserver(() => this.measure(element));
+      this.observer = new ResizeObserver(() => {
+        this.measure(element);
+        this.updateCamera();
+      });
       this.observer.observe(element);
     }
+    this.renderPlayer();
+    this.updateCamera();
     this.lastFrame = performance.now();
     this.frame = requestAnimationFrame(this.tick);
   }
@@ -433,7 +388,7 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     const direction = this.directionForKey(event.key);
     if (!direction) return;
     event.preventDefault();
-    if (this.dialogueOpen()) return;
+    if (this.dialogueOpen() || !this.assetsReady()) return;
     this.directions.add(direction);
   }
 
@@ -451,7 +406,7 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
 
   protected onJoystickDown(event: PointerEvent): void {
     event.preventDefault();
-    if (this.dialogueOpen() || this.entryActive()) return;
+    if (this.dialogueOpen() || this.entryActive() || !this.assetsReady()) return;
     const element = event.currentTarget as HTMLElement;
     element.setPointerCapture?.(event.pointerId);
     this.joystickPointerId = event.pointerId;
@@ -518,23 +473,28 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     const styles: Record<string, string> = {
       width: `${map.width}px`,
       height: `${map.height}px`,
-      transform: `translate(${-this.camera().x}px, ${-this.camera().y}px)`,
     };
-    if (map.floorTexture) {
+    if (map.backgroundImage) {
       styles['background-color'] = '#140b0d';
-      styles['background-image'] = [
-        'radial-gradient(circle at 50% 18%, rgba(249, 115, 22, 0.16), transparent 34%)',
-        'radial-gradient(circle at 22% 78%, rgba(120, 53, 15, 0.16), transparent 38%)',
-        'linear-gradient(180deg, rgba(12, 6, 8, 0.08), rgba(6, 3, 6, 0.48))',
-        `url("${map.floorTexture}")`,
-      ].join(', ');
-      styles['background-size'] = 'auto, auto, auto, 980px 980px';
-      styles['background-position'] = 'center, center, center, center';
-      styles['background-repeat'] = 'no-repeat, no-repeat, no-repeat, repeat';
+      styles['background-image'] = `url("${map.backgroundImage}")`;
+      styles['background-size'] = `${map.width}px ${map.height}px`;
+      styles['background-position'] = '0 0';
+      styles['background-repeat'] = 'no-repeat';
     } else {
       styles['background'] = storyWorldBackground(this.accent());
     }
     return styles;
+  }
+
+  private worldImageUrls(world: StoryWorldConfig): string[] {
+    const urls = new Set<string>();
+    if (world.backgroundImage) urls.add(world.backgroundImage);
+    else if (world.floorTexture) urls.add(world.floorTexture);
+    for (const sprite of world.sprites ?? []) urls.add(sprite.src);
+    for (const npc of world.npcs) {
+      if (npc.sprite) urls.add(npc.sprite);
+    }
+    return Array.from(urls);
   }
 
   private tick = (now: number): void => {
@@ -554,7 +514,7 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
 
     let dx = 0;
     let dy = 0;
-    if (!this.dialogueOpen() && !this.entryActive()) {
+    if (!this.dialogueOpen() && !this.entryActive() && this.assetsReady()) {
       const keyX = (this.directions.has('right') ? 1 : 0) - (this.directions.has('left') ? 1 : 0);
       const keyY = (this.directions.has('down') ? 1 : 0) - (this.directions.has('up') ? 1 : 0);
       const keyboard = normalizeMoveVector(keyX, keyY);
@@ -564,10 +524,12 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     }
 
     const magnitude = Math.hypot(dx, dy);
-    this.moving.set(magnitude > 0.001);
-    if (magnitude > 0.001) {
-      this.facing.set(movementFacing({ x: dx, y: dy }));
-      const position = this.player();
+    const isMoving = magnitude > 0.001;
+    if (this.moving() !== isMoving) this.moving.set(isMoving);
+    if (isMoving) {
+      const nextFacing = movementFacing({ x: dx, y: dy });
+      if (nextFacing !== this.facing) this.facing = nextFacing;
+      const position = this.playerPosition;
       const step = PLAYER_SPEED * delta;
       const nextX = this.clamp(position.x + dx * step, PLAYER_RADIUS, world.width - PLAYER_RADIUS);
       if (!this.collides(world, nextX, position.y)) {
@@ -577,10 +539,10 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
       if (!this.collides(world, position.x, nextY)) {
         position.y = nextY;
       }
-      this.player.set({ ...position });
+      this.renderPlayer();
     }
 
-    const position = this.player();
+    const position = this.playerPosition;
     let nearestNpc: StoryWorldNpc | null = null;
     let nearestDistance = NPC_RANGE;
     for (const npc of world.npcs) {
@@ -594,12 +556,40 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
       this.nearNpc.set(nearestNpc);
     }
 
+    this.updateCamera();
+  }
+
+  private renderPlayer(): void {
+    const element = this.playerRef?.nativeElement;
+    if (!element) return;
+    const { x, y } = this.playerPosition;
+    if (
+      this.renderedPlayerX === x &&
+      this.renderedPlayerY === y &&
+      this.renderedFacing === this.facing
+    ) {
+      return;
+    }
+    this.renderedPlayerX = x;
+    this.renderedPlayerY = y;
+    this.renderedFacing = this.facing;
+    const flip = this.facing === 'left' ? ' scaleX(-1)' : '';
+    element.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -82%)${flip}`;
+  }
+
+  private updateCamera(): void {
+    const world = this.world();
+    if (!world) return;
     const maxX = Math.max(0, world.width - this.viewWidth);
     const maxY = Math.max(0, world.height - this.viewHeight);
-    this.camera.set({
-      x: this.clamp(position.x - this.viewWidth / 2, 0, maxX),
-      y: this.clamp(position.y - this.viewHeight / 2, 0, maxY),
-    });
+    const x = this.clamp(this.playerPosition.x - this.viewWidth / 2, 0, maxX);
+    const y = this.clamp(this.playerPosition.y - this.viewHeight / 2, 0, maxY);
+    if (this.cameraPosition.x === x && this.cameraPosition.y === y) return;
+    this.cameraPosition.x = x;
+    this.cameraPosition.y = y;
+    const element = this.worldRef?.nativeElement;
+    if (!element) return;
+    element.style.transform = `translate3d(${-x}px, ${-y}px, 0)`;
   }
 
   private collides(world: StoryWorldConfig, x: number, y: number): boolean {

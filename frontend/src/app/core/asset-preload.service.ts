@@ -24,7 +24,7 @@ const STICKER_FILES = [
 ];
 
 const STORY_FIRE_IMAGES: readonly string[] = [
-  'assets/story/fuego/ground-volcanic.webp',
+  'assets/story/fuego/world-background.webp',
   ...[
     'volcano',
     'house-fire-a',
@@ -98,10 +98,22 @@ function loadImage(url: string): Promise<void> {
     }
     const image = new Image();
     image.decoding = 'async';
-    image.onload = () => resolve();
-    image.onerror = () => reject(new Error(`No se pudo cargar la imagen ${url}`));
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      const decoded =
+        typeof image.decode === 'function' ? image.decode().catch(() => undefined) : Promise.resolve();
+      void decoded.then(() => resolve());
+    };
+    image.onload = finish;
+    image.onerror = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(`No se pudo cargar la imagen ${url}`));
+    };
     image.src = url;
-    if (image.complete && image.naturalWidth > 0) resolve();
+    if (image.complete && image.naturalWidth > 0) finish();
   });
 }
 
@@ -128,6 +140,7 @@ export class AssetPreloadService {
   private readonly failures = signal<readonly string[]>([]);
   private readonly finished = signal(false);
   private loadPromise: Promise<void> | null = null;
+  private readonly assetCache = new Map<string, Promise<void>>();
 
   readonly loaded = this.loadedCount.asReadonly();
   readonly total = this.totalCount.asReadonly();
@@ -151,7 +164,7 @@ export class AssetPreloadService {
     this.loadPromise = Promise.all(
       assets.map(async (asset) => {
         try {
-          await loadAsset(asset);
+          await this.cachedAsset(asset);
         } catch (error) {
           console.warn('[precarga]', error);
           this.failures.update((list) => [...list, asset.url]);
@@ -164,5 +177,34 @@ export class AssetPreloadService {
     });
 
     return this.loadPromise;
+  }
+
+  /**
+   * Carga y decodifica un conjunto de imágenes reutilizando las que ya estén
+   * en curso o completadas. Se usa para garantizar que un mundo está listo
+   * antes de mostrarlo.
+   */
+  ensureImagesLoaded(urls: readonly string[]): Promise<void> {
+    const unique = Array.from(new Set(urls.filter((url) => url.length > 0)));
+    return Promise.all(
+      unique.map((url) =>
+        this.cachedAsset({ url, kind: 'image' }).catch((error) => {
+          console.warn('[precarga mundo]', error);
+        }),
+      ),
+    ).then(() => undefined);
+  }
+
+  private cachedAsset(asset: PreloadAsset): Promise<void> {
+    const existing = this.assetCache.get(asset.url);
+    if (existing) return existing;
+    const promise = loadAsset(asset);
+    this.assetCache.set(asset.url, promise);
+    promise.catch(() => {
+      if (this.assetCache.get(asset.url) === promise) {
+        this.assetCache.delete(asset.url);
+      }
+    });
+    return promise;
   }
 }

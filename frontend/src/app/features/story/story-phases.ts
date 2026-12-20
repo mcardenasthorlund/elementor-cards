@@ -75,6 +75,7 @@ export interface StoryWorldConfig {
   obstacles: StoryObstacle[];
   custom?: boolean;
   floorTexture?: string;
+  backgroundImage?: string;
   sprites?: StoryWorldSprite[];
   paths?: StoryWorldPath[];
   plaza?: { x: number; y: number; width: number; height: number };
@@ -385,6 +386,7 @@ const FIRE_WORLD: StoryWorldConfig = {
   obstacles: FIRE_WORLD_OBSTACLES,
   custom: true,
   floorTexture: FIRE_FLOOR,
+  backgroundImage: 'assets/story/fuego/world-background.webp',
   sprites: FIRE_WORLD_SPRITES,
   paths: FIRE_WORLD_PATHS,
   plaza: { x: 700, y: 1760, width: 440, height: 340 },

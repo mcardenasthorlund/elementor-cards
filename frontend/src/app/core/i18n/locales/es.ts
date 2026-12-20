@@ -601,6 +601,7 @@ export const es = {
   'story.npcLine':
     'Estás en la fase de {element}. Prepárate para batallas legendarias de elementos.',
   'story.talk': 'Hablar',
+  'story.worldLoading': 'Preparando el mundo...',
   'story.fire.volcanoGate': 'Camino al volcán',
   'story.npc.fire.elder.name': 'Anciano Brasa',
   'story.npc.fire.elder.line':

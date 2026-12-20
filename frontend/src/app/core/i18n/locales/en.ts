@@ -594,6 +594,7 @@ export const en: Record<TranslationKey, string> = {
   'story.npcLine':
     'You are in the {element} stage. Prepare for legendary elemental battles.',
   'story.talk': 'Talk',
+  'story.worldLoading': 'Preparing the world...',
   'story.fire.volcanoGate': 'Path to the volcano',
   'story.npc.fire.elder.name': 'Elder Brasa',
   'story.npc.fire.elder.line':

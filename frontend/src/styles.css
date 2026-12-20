@@ -5370,13 +5370,21 @@ button {
   background: #050912;
   touch-action: none;
   user-select: none;
+  contain: layout paint;
 }
 
 .story-world {
   position: absolute;
   left: 0;
   top: 0;
+  transform: translate3d(0, 0, 0);
   will-change: transform;
+  backface-visibility: hidden;
+  contain: layout style paint;
+}
+
+.story-world--loading {
+  visibility: hidden;
 }
 
 .story-world::before {
@@ -5394,57 +5402,36 @@ button {
   display: none;
 }
 
-.story-world__paths {
+.story-world__loader {
   position: absolute;
   inset: 0;
-  z-index: 1;
-  overflow: visible;
-  pointer-events: none;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(10, 5, 8, 0.9);
+  color: #fcd34d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
-.story-world__path-edge,
-.story-world__path-base,
-.story-world__path-highlight,
-.story-world__path-grain {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.story-world__spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(252, 211, 77, 0.2);
+  border-top-color: #fbbf24;
+  border-radius: 999px;
+  animation: story-world-spin 0.8s linear infinite;
 }
 
-.story-world__path-edge {
-  stroke: #1c0e0b;
-  opacity: 0.7;
-}
-
-.story-world__path-base {
-  stroke: #4d3427;
-  opacity: 0.92;
-}
-
-.story-world__path-highlight {
-  stroke: #6a4935;
-  opacity: 0.36;
-}
-
-.story-world__path-grain {
-  stroke: #b98a62;
-  opacity: 0.38;
-  stroke-dasharray: 0.5 24;
-  stroke-linecap: round;
-}
-
-.story-world__plaza {
-  position: absolute;
-  z-index: 1;
-  border-radius: 46% 54% 49% 51% / 52% 47% 53% 48%;
-  background-size: 620px 620px;
-  background-position: center;
-  background-repeat: no-repeat;
-  filter: brightness(0.86) saturate(0.92);
-  opacity: 0.96;
-  mask-image: radial-gradient(ellipse at center, #000 50%, transparent 76%);
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 50%, transparent 76%);
-  pointer-events: none;
+@keyframes story-world-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .story-world__sprite {
@@ -5454,7 +5441,6 @@ button {
   background-position: center bottom;
   background-size: contain;
   pointer-events: none;
-  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.42));
 }
 
 .story-world__sprite--flip {
@@ -5621,29 +5607,28 @@ button {
 
 .story-player {
   position: absolute;
+  left: 0;
+  top: 0;
   z-index: 8;
   width: 34px;
   height: 46px;
-  transform: translate(-50%, -82%);
+  transform: translate3d(0, 0, 0) translate(-50%, -82%);
   color: var(--world-accent, #67e8f9);
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7));
-  transition: transform 90ms linear;
+  will-change: transform;
 }
 
-.story-player--left {
-  transform: translate(-50%, -82%) scaleX(-1);
-}
-
-.story-player--moving {
+.story-player--moving app-player-avatar {
+  display: block;
   animation: story-player-step 0.42s ease-in-out infinite alternate;
 }
 
 @keyframes story-player-step {
   from {
-    margin-top: 0;
+    transform: translateY(0);
   }
   to {
-    margin-top: -3px;
+    transform: translateY(-3px);
   }
 }
 
@@ -5672,8 +5657,6 @@ button {
   background-repeat: no-repeat;
   background-position: bottom center;
   background-size: contain;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65));
-  transition: filter 160ms ease, transform 160ms ease;
 }
 
 .story-npc--near .story-npc__figure {
@@ -5683,9 +5666,7 @@ button {
 }
 
 .story-npc--near .story-npc__sprite {
-  filter:
-    drop-shadow(0 0 16px rgba(251, 146, 60, 0.72))
-    drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65));
+  filter: drop-shadow(0 0 14px rgba(251, 146, 60, 0.72));
   transform: translateY(-2px);
 }
 

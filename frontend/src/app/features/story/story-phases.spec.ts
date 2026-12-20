@@ -25,6 +25,7 @@ describe('storyWorldFor: mundo de Fuego', () => {
     expect(fire.height).toBe(2200);
     expect(fire.custom).toBe(true);
     expect(fire.floorTexture).toContain('story/fuego/ground-volcanic.webp');
+    expect(fire.backgroundImage).toBe('assets/story/fuego/world-background.webp');
     expect(fire.spawn).toEqual({ x: 700, y: 1760 });
     expect(collides(fire.obstacles, fire.spawn.x, fire.spawn.y)).toBe(false);
   });
