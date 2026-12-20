@@ -3,12 +3,20 @@ import { Router } from '@angular/router';
 import type { CardInstance, Element } from '@shared/models/card.model';
 import type { AbilityTarget, AttackPrompt, PlayerId } from '@shared/models/game-state.model';
 import { isSuddenDeathPlayers } from '@shared/engine/turn-timer';
-import { isFrozen, isFusionBase, type AvatarConfig, type StickerId } from '@shared/index';
+import {
+  isFrozen,
+  isFusionBase,
+  type ArenaModifierId,
+  type AvatarConfig,
+  type StickerId,
+} from '@shared/index';
 import type { PlayerView } from '@shared/online/view';
 import { AudioService } from '../../core/audio.service';
 import { abilityName, abilityText, cardName, translatedText } from '../../core/i18n/card-i18n';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { OnlineGameService } from '../../core/online-game.service';
+import { ArenaModifierBadgeComponent } from '../../shared/components/arena-modifier-badge.component';
+import { ArenaModifierFxComponent } from '../../shared/components/arena-modifier-fx.component';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
 import { AudioToggleComponent } from '../../shared/components/audio-toggle.component';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
@@ -47,6 +55,8 @@ interface PickerTarget {
   selector: 'app-online-game-board',
   standalone: true,
   imports: [
+    ArenaModifierBadgeComponent,
+    ArenaModifierFxComponent,
     AttackConfirmComponent,
     AudioToggleComponent,
     BattleFxComponent,
@@ -89,6 +99,8 @@ export class OnlineGameBoardComponent {
   readonly curseFx = this.game.curseFx;
   readonly deathFx = this.game.deathFx;
   readonly resultFx = this.game.resultFx;
+  readonly modifierAnnouncement = this.game.modifierAnnouncement;
+  readonly modifier = computed<ArenaModifierId | null>(() => this.view()?.modifier ?? null);
   readonly hpFx = this.game.hpFx;
   readonly hiddenIds = this.game.hiddenIds;
   readonly spawnIds = this.game.spawnIds;
@@ -154,13 +166,26 @@ export class OnlineGameBoardComponent {
     return view ? view.players[view.viewerId] ?? null : null;
   });
 
-  readonly opponents = computed<PlayerView[]>(() => {
+  /** Todos los asientos rivales, incluidos los eliminados (para mostrar su calavera). */
+  readonly opponentSlots = computed<PlayerView[]>(() => {
     const view = this.view();
     if (!view) return [];
     return view.playerOrder
       .filter((playerId) => playerId !== view.viewerId)
       .map((playerId) => view.players[playerId])
-      .filter((player): player is PlayerView => Boolean(player) && !player.eliminated);
+      .filter((player): player is PlayerView => Boolean(player));
+  });
+
+  /** Rivales vivos: se usan para la lógica de ataques, preparación y turnos. */
+  readonly opponents = computed<PlayerView[]>(() =>
+    this.opponentSlots().filter((opponent) => !opponent.eliminated),
+  );
+
+  readonly eliminatedOpponentIndex = computed(() => {
+    if (!this.isRoyale()) return -1;
+    const slots = this.opponentSlots();
+    if (slots.length !== 2) return -1;
+    return slots.findIndex((opponent) => opponent.eliminated);
   });
 
   readonly players = computed<PlayerView[]>(() => {
@@ -556,6 +581,7 @@ export class OnlineGameBoardComponent {
     const primaryId = this.selectedTargetId();
     const splitOwner = this.splitMode() && primaryId ? this.cardOwnerId(primaryId) : null;
     for (const opponent of opponents) {
+      if (opponent.eliminated) continue;
       if (splitOwner && opponent.id !== splitOwner) continue;
       for (const card of opponent.field) {
         if (card.currentHp <= 0) continue;
@@ -947,6 +973,7 @@ export class OnlineGameBoardComponent {
     if (this.animating()) return;
     const view = this.view();
     if (!view || view.phase !== 'PLAY' || view.pendingAttack) return;
+    if (view.players[ownerId]?.eliminated) return;
 
     if (this.swapMode()) {
       if (ownerId !== view.viewerId || card.currentHp <= 0) return;

@@ -145,6 +145,11 @@
                 <span class="text-cyan-300">{{ i18n.t('game.turnOf', { name: playerName(v.activePlayer) }) }}</span>
               }
             </div>
+            @if (modifier(); as activeModifier) {
+              <div class="mt-1.5 flex justify-center">
+                <app-arena-modifier-badge [modifier]="activeModifier" />
+              </div>
+            }
           </header>
 
           @if (!rivalConnected()) {
@@ -161,10 +166,16 @@
 
           <div class="game-board mt-2 grid min-w-0 gap-2" [class.game-board--royale]="isRoyale()">
             <div class="royale-opponent-area">
-              <div class="royale-opponents" [style.--opponents]="opponents().length">
-                @for (opponent of opponents(); track opponent.id; let index = $index) {
+              <div
+                class="royale-opponents"
+                [style.--opponents]="opponentSlots().length"
+                [class.royale-opponents--eliminated-first]="eliminatedOpponentIndex() === 0"
+                [class.royale-opponents--eliminated-last]="eliminatedOpponentIndex() === 1"
+              >
+                @for (opponent of opponentSlots(); track opponent.id; let index = $index) {
                   <app-player-panel
-                    [layout]="opponents().length === 2 && !isLandscape() ? 'triangle' : 'row'"
+                    [class.royale-panel--eliminated]="opponent.eliminated"
+                    [layout]="opponentSlots().length === 2 && !isLandscape() ? 'triangle' : 'row'"
                     [triangleSide]="index === 0 ? 'left' : 'right'"
                     [player]="opponent"
                     [isCurrent]="v.activePlayer === opponent.id"
@@ -289,6 +300,7 @@
             </section>
 
             <app-player-panel
+              [class.royale-panel--eliminated]="m.eliminated"
               [player]="m"
               [abilityLayout]="isRoyale() && !isLandscape() ? 'side' : 'row'"
               [isCurrent]="v.activePlayer === m.id"
@@ -395,6 +407,7 @@
 <app-sound-wave [active]="suddenDeath()" />
 <app-battle-start-fx [active]="battleIntro()" (done)="battleIntro.set(false)" />
 <app-match-result-fx [fx]="resultFx()" />
+<app-arena-modifier-fx [modifier]="modifierAnnouncement()" />
 <app-death-fx [death]="deathFx()" />
 <app-battle-fx [battle]="fx()" />
 <app-curse-fx [fx]="curseFx()" />

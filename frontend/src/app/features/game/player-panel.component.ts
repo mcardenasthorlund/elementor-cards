@@ -17,6 +17,7 @@ import { computeCardSize, CARD_CHROME_HEIGHT, MAX_CARD_WIDTH } from '../../core/
 import type { HpFx } from '../../core/animation';
 import { abilityName, cardName } from '../../core/i18n/card-i18n';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { EliminationSkullComponent } from '../../shared/components/elimination-skull.component';
 import {
   ElementalCardComponent,
   type CardSelectionState,
@@ -32,6 +33,8 @@ export interface PlayerPanelData {
   deck?: CardInstance[];
   deckCount?: number;
   activeUsedThisTurn?: boolean;
+  eliminated?: boolean;
+  placement?: number;
 }
 
 interface TriangleCardLayout {
@@ -46,11 +49,12 @@ interface TriangleCardLayout {
 @Component({
   selector: 'app-player-panel',
   standalone: true,
-  imports: [ElementalCardComponent],
+  imports: [ElementalCardComponent, EliminationSkullComponent],
   template: `
     <section
       class="glass flex h-full min-h-0 flex-col rounded-2xl px-3 py-2.5 transition"
       [class.player-panel--triangle]="layout() === 'triangle'"
+      [class.player-panel--eliminated]="isEliminated()"
       [class.ring-1]="isCurrent() && phase() === 'PLAY'"
       [class.ring-cyan-300]="isCurrent() && phase() === 'PLAY'"
       [attr.data-player-panel]="player().id"
@@ -70,33 +74,48 @@ interface TriangleCardLayout {
           </div>
         </div>
         <div class="player-panel__status flex items-center gap-2">
-          @if (hasInitiative()) {
-            <span class="player-panel__badge hidden rounded-full border border-cyan-300/30 bg-cyan-400/10 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-cyan-200 sm:inline">
-              {{ i18n.t('common.initiative') }}
-            </span>
-          }
-          @if (isCurrent() && phase() === 'PLAY') {
-            <span class="player-panel__badge animate-pulse rounded-full bg-cyan-300 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950">
-              {{ i18n.t('common.turn') }}
-            </span>
-          }
-          <div class="text-right" [attr.data-player-hp]="player().id">
-            <div class="text-[8px] uppercase tracking-widest text-slate-500">{{ i18n.t('player.hp') }}</div>
-            <div class="text-lg font-black leading-none" [style.color]="hpColor()">
-              {{ player().hp }}<span class="text-[9px] text-slate-500">/{{ maxHp() }}</span>
+          @if (!isEliminated()) {
+            @if (hasInitiative()) {
+              <span class="player-panel__badge hidden rounded-full border border-cyan-300/30 bg-cyan-400/10 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-cyan-200 sm:inline">
+                {{ i18n.t('common.initiative') }}
+              </span>
+            }
+            @if (isCurrent() && phase() === 'PLAY') {
+              <span class="player-panel__badge animate-pulse rounded-full bg-cyan-300 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950">
+                {{ i18n.t('common.turn') }}
+              </span>
+            }
+            <div class="text-right" [attr.data-player-hp]="player().id">
+              <div class="text-[8px] uppercase tracking-widest text-slate-500">{{ i18n.t('player.hp') }}</div>
+              <div class="text-lg font-black leading-none" [style.color]="hpColor()">
+                {{ player().hp }}<span class="text-[9px] text-slate-500">/{{ maxHp() }}</span>
+              </div>
             </div>
-          </div>
+          }
         </div>
       </div>
 
-      <div class="mt-1.5 h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-slate-800">
-        <div
-          class="h-full rounded-full transition-all duration-500"
-          [style.width.%]="hpPercent()"
-          [style.background]="hpColor()"
-        ></div>
-      </div>
+      @if (!isEliminated()) {
+        <div class="mt-1.5 h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-slate-800">
+          <div
+            class="h-full rounded-full transition-all duration-500"
+            [style.width.%]="hpPercent()"
+            [style.background]="hpColor()"
+          ></div>
+        </div>
+      }
 
+      @if (isEliminated()) {
+        <div class="player-panel__eliminated">
+          <app-elimination-skull class="player-panel__skull" />
+          <span class="player-panel__eliminated-label">
+            {{ i18n.t('online.eliminated') }}
+            @if (player().placement; as place) {
+              <span class="player-panel__placement">· {{ i18n.t('online.placement', { place }) }}</span>
+            }
+          </span>
+        </div>
+      } @else {
       <div class="field-abilities" [class.field-abilities--side]="abilityLayout() === 'side'">
         <div
           #fieldRow
@@ -171,6 +190,7 @@ interface TriangleCardLayout {
           </div>
         }
       </div>
+      }
     </section>
   `,
 })
@@ -207,6 +227,7 @@ export class PlayerPanelComponent {
   readonly inspect = output<CardInstance>();
   readonly hoverCard = output<CardInstance | null>();
 
+  readonly isEliminated = computed(() => this.player().eliminated === true);
   readonly maxHp = computed(() => this.player().maxHp ?? 10);
   readonly hpPercent = computed(() =>
     Math.max(0, Math.min(100, (this.player().hp / this.maxHp()) * 100)),
@@ -231,7 +252,7 @@ export class PlayerPanelComponent {
   });
 
   readonly activeCards = computed(() => {
-    if (this.player().activeUsedThisTurn) return [];
+    if (this.isEliminated() || this.player().activeUsedThisTurn) return [];
     return this.player().field.filter(
       (card) =>
         card.currentHp > 0 &&
@@ -350,7 +371,7 @@ export class PlayerPanelComponent {
   }
 
   isSelectable(card: CardInstance): boolean {
-    if (this.pending() || this.phase() !== 'PLAY') return false;
+    if (this.isEliminated() || this.pending() || this.phase() !== 'PLAY') return false;
     if (card.currentHp <= 0) return false;
     if (this.swapMode()) return this.controllable() && this.isCurrent() && !this.isFrozen(card);
     if (this.isCurrent()) {
@@ -360,7 +381,13 @@ export class PlayerPanelComponent {
   }
 
   isHighlighted(card: CardInstance): boolean {
-    if (!this.controllable() || !this.isCurrent() || this.phase() !== 'PLAY' || this.pending()) {
+    if (
+      this.isEliminated() ||
+      !this.controllable() ||
+      !this.isCurrent() ||
+      this.phase() !== 'PLAY' ||
+      this.pending()
+    ) {
       return false;
     }
     if (card.currentHp <= 0) return false;
@@ -373,6 +400,7 @@ export class PlayerPanelComponent {
 
   isTargetable(card: CardInstance): boolean {
     return (
+      !this.isEliminated() &&
       this.targetableIds().has(card.instanceId) &&
       card.instanceId !== this.targetId() &&
       card.instanceId !== this.secondaryTargetId()

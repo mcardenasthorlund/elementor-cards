@@ -103,6 +103,7 @@ export function createGame(config: NewGameConfig = {}): GameState {
     pendingAttack: null,
     rngState: seed >>> 0,
     winner: null,
+    modifier: null,
   };
 
   for (const playerId of playerOrder) {

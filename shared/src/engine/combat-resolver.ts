@@ -90,6 +90,9 @@ function computeDamage(
   if (isLightFusion(attacker) && isDeathFusion(target)) {
     damage = Math.ceil(damage * 1.5);
   }
+  if (state.modifier === 'fury') {
+    damage = Math.ceil(damage * 1.5);
+  }
   return Math.max(0, damage);
 }
 
@@ -209,6 +212,9 @@ export function rollAttack(input: GameState, d6?: number): ActionResult {
     if (effect.element === target.card.definition.element && roll < effect.min) {
       roll = effect.min;
     }
+  }
+  if (state.modifier === 'burning-dice') {
+    roll = Math.max(3, roll);
   }
 
   const damage = computeDamage(state, attacker.card, target.card, roll);
@@ -393,6 +399,9 @@ export function resolveReroll(input: GameState, d6?: number): ActionResult {
       roll = effect.min;
     }
   }
+  if (state.modifier === 'burning-dice') {
+    roll = Math.max(3, roll);
+  }
 
   const damage = computeDamage(state, attacker.card, target.card, roll);
   pending.roll = roll;
@@ -437,6 +446,9 @@ export function rollCounter(input: GameState, d6?: number): ActionResult {
     const counterFactor = incomingCounterFactor(attacker.card);
     if (counterFactor !== 1) {
       damage = Math.round(damage * counterFactor);
+    }
+    if (state.modifier === 'fury') {
+      damage = Math.ceil(damage * 1.5);
     }
     damage = Math.max(0, damage);
 
@@ -764,8 +776,10 @@ function completeAttack(state: GameState, events: GameEvent[]): void {
     );
     if (card && card.currentHp > 0) {
       card.actedThisTurn = true;
-      // Sigue agotada el turno del rival y tu siguiente turno.
-      card.exhaustedUntilTurn = state.turnNumber + 3;
+      // Con "Sin descanso" puede volver a atacar en su próximo turno.
+      if (state.modifier !== 'relentless') {
+        card.exhaustedUntilTurn = state.turnNumber + 3;
+      }
     }
   }
   state.pendingAttack = null;

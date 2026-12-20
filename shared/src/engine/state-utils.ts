@@ -5,6 +5,7 @@ import type {
   PlayerId,
   PlayerState,
 } from '../models/game-state.model';
+import { activateArenaModifierIfNeeded } from './arena-modifier';
 
 export class GameError extends Error {
   constructor(message: string) {
@@ -98,7 +99,10 @@ export function applyGameOverIfNeeded(state: GameState, events: GameEvent[]): bo
   }
 
   const alive = alivePlayerIds(state);
-  if (alive.length > 1) return false;
+  if (alive.length > 1) {
+    activateArenaModifierIfNeeded(state, events);
+    return false;
+  }
 
   state.phase = 'GAME_OVER';
   state.winner = alive.length === 1 ? alive[0]! : 'draw';

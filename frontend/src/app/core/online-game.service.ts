@@ -9,6 +9,7 @@ import type {
   GameEvent,
   GameUpdate,
   IntentUpdate,
+  ArenaModifierId,
   PlayerId,
   PlayerIntent,
   RoomAck,
@@ -48,6 +49,7 @@ import {
   type DeathFx,
   type HpFx,
 } from './animation';
+import { MODIFIER_ANNOUNCEMENT_MS, modifierFromEvents } from './modifier-fx';
 import { resultFxFromEvents, type PlayerResultFx } from './result-fx';
 
 type OnlineSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -95,6 +97,7 @@ export class OnlineGameService {
   readonly turnDurationMs = signal<number>(TURN_MS);
   readonly animating = signal(false);
   readonly resultFx = signal<PlayerResultFx | null>(null);
+  readonly modifierAnnouncement = signal<ArenaModifierId | null>(null);
   readonly rivalIntent = signal<IntentUpdate | null>(null);
   readonly intents = signal<Partial<Record<PlayerId, PlayerIntent>>>({});
   readonly error = signal<string | null>(null);
@@ -128,6 +131,9 @@ export class OnlineGameService {
   private curseTimer: ReturnType<typeof setTimeout> | null = null;
   private deathHitTimer: ReturnType<typeof setTimeout> | null = null;
   private postTimer: ReturnType<typeof setTimeout> | null = null;
+  private modifierTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingModifierAnnouncement: ArenaModifierId | null = null;
+  private modifierAnnounced: ArenaModifierId | null = null;
   private spawnTimer: ReturnType<typeof setTimeout> | null = null;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
   private resultTimer: ReturnType<typeof setTimeout> | null = null;
@@ -540,6 +546,13 @@ export class OnlineGameService {
   private applyUpdate(update: GameUpdate): void {
     this.events.set(update.events);
     const previous = this.view();
+    if (
+      previous &&
+      (previous.gameId !== update.view.gameId ||
+        (previous.phase === 'GAME_OVER' && update.view.phase === 'PREPARE'))
+    ) {
+      this.resetModifierAnnouncement();
+    }
     if (update.fx && update.fx.kind === 'attack' && previous) {
       const sourceOwner = this.findViewCardOwner(previous, update.fx.sourceInstanceId);
       if (sourceOwner && sourceOwner !== update.view.viewerId) {
@@ -551,6 +564,7 @@ export class OnlineGameService {
       attackElement: update.fx?.sourceElement ?? null,
     });
     this.enqueueResultFx(update.events, update.view.players);
+    this.enqueueModifierAnnouncement(update.events);
 
     const previousField = previous
       ? { P1: previous.players.P1.field, P2: previous.players.P2.field }
@@ -660,8 +674,42 @@ export class OnlineGameService {
     this.resultTimer = setTimeout(() => {
       this.resultTimer = null;
       this.resultFx.set(null);
-      this.playNextResultFx();
+      if (this.resultQueue.length > 0) {
+        this.playNextResultFx();
+        return;
+      }
+      this.playNextModifierAnnouncement();
     }, duration);
+  }
+
+  private resetModifierAnnouncement(): void {
+    if (this.modifierTimer) clearTimeout(this.modifierTimer);
+    this.modifierTimer = null;
+    this.pendingModifierAnnouncement = null;
+    this.modifierAnnounced = null;
+    this.modifierAnnouncement.set(null);
+  }
+
+  private enqueueModifierAnnouncement(events: readonly GameEvent[]): void {
+    const modifier = modifierFromEvents(events);
+    if (!modifier || this.modifierAnnounced === modifier) return;
+    this.modifierAnnounced = modifier;
+    this.pendingModifierAnnouncement = modifier;
+    this.playNextModifierAnnouncement();
+  }
+
+  /** Muestra el anuncio a todos los clientes después de la cinemática de derrota. */
+  private playNextModifierAnnouncement(): void {
+    const modifier = this.pendingModifierAnnouncement;
+    if (!modifier || this.modifierAnnouncement() || this.resultFx()) return;
+    this.pendingModifierAnnouncement = null;
+    this.modifierAnnouncement.set(modifier);
+    this.audio.playSfx('sudden-death');
+    if (this.modifierTimer) clearTimeout(this.modifierTimer);
+    this.modifierTimer = setTimeout(() => {
+      this.modifierTimer = null;
+      this.modifierAnnouncement.set(null);
+    }, MODIFIER_ANNOUNCEMENT_MS);
   }
 
   private finishBattleAnimation(): void {
@@ -860,6 +908,7 @@ export class OnlineGameService {
     if (this.stickerTimer) clearTimeout(this.stickerTimer);
     if (this.stickerCooldownTimer) clearTimeout(this.stickerCooldownTimer);
     if (this.resultTimer) clearTimeout(this.resultTimer);
+    if (this.modifierTimer) clearTimeout(this.modifierTimer);
     this.fxTimer = null;
     this.diceTimer = null;
     this.fusionTimer = null;
@@ -871,11 +920,15 @@ export class OnlineGameService {
     this.stickerTimer = null;
     this.stickerCooldownTimer = null;
     this.resultTimer = null;
+    this.modifierTimer = null;
+    this.pendingModifierAnnouncement = null;
+    this.modifierAnnounced = null;
     this.room.set(null);
     this.view.set(null);
     this.prompt.set(null);
     this.events.set([]);
     this.resultFx.set(null);
+    this.modifierAnnouncement.set(null);
     this.resultQueue = [];
     this.resultSeq = 0;
     this.dice.set(null);
@@ -922,6 +975,7 @@ export class OnlineGameService {
     if (this.stickerTimer) clearTimeout(this.stickerTimer);
     if (this.stickerCooldownTimer) clearTimeout(this.stickerCooldownTimer);
     if (this.resultTimer) clearTimeout(this.resultTimer);
+    if (this.modifierTimer) clearTimeout(this.modifierTimer);
     this.fxTimer = null;
     this.diceTimer = null;
     this.fusionTimer = null;
@@ -932,11 +986,15 @@ export class OnlineGameService {
     this.stickerTimer = null;
     this.stickerCooldownTimer = null;
     this.resultTimer = null;
+    this.modifierTimer = null;
+    this.pendingModifierAnnouncement = null;
+    this.modifierAnnounced = null;
     this.room.set(null);
     this.view.set(null);
     this.prompt.set(null);
     this.events.set([]);
     this.resultFx.set(null);
+    this.modifierAnnouncement.set(null);
     this.resultQueue = [];
     this.resultSeq = 0;
     this.fx.set(null);

@@ -509,6 +509,20 @@ export const es = {
   'fx.counterMiss': 'Contraataque fallido',
   'fx.blockedAmount': 'Bloqueado {amount}',
   'fx.battleStart': 'Comienza la batalla',
+
+  // Modificadores de arena
+  'modifier.announce': 'Modificador de arena',
+  'modifier.active': 'Modificador activo: {name}',
+  'modifier.title.fury': 'Furia elemental',
+  'modifier.desc.fury': 'Los ataques y contraataques infligen un 50 % más de daño.',
+  'modifier.title.ascension': 'Ascensión',
+  'modifier.desc.ascension':
+    'Todas las cartas de ambos jugadores ascienden a Nv.2 con vida completa.',
+  'modifier.title.relentless': 'Sin descanso',
+  'modifier.desc.relentless':
+    'Las cartas dejan de agotarse tras atacar y pueden atacar cada turno.',
+  'modifier.title.burning-dice': 'Dados ardientes',
+  'modifier.desc.burning-dice': 'Las tiradas de ataque de 1 o 2 cuentan como 3.',
   'duel.prepareTitle': 'Preparad vuestras cartas',
   'duel.skip': 'Saltar',
   'result.defeat': '{name} ha sido derrotado',
@@ -791,7 +805,8 @@ export const es = {
     'En tu turno puedes cambiar de 1 a 3 cartas y después atacar con una carta lista, usar una habilidad o fusionar. Luego el turno pasa al rival.',
   'rules.time.title': 'Tiempo y final',
   'rules.time.text': '30 s por turno. El reloj se detiene al tirar el dado de ataque.',
-  'rules.time.low': 'Con ambos a 5 VID o menos: 15 s y ondas de sudden death.',
+  'rules.time.low':
+    'Con todos los jugadores vivos a 5 VID o menos: 15 s y ondas de sudden death. Al quedar 2 vivos en una partida de 3, se activa un modificador aleatorio.',
   'rules.time.timeout': 'Si se agota el tiempo, pierdes el turno.',
   'rules.time.end': 'La partida acaba al llegar a 0 VID. Si ambos caen a la vez, empate.',
   'rules.swap.title': 'Cambio y penalización',

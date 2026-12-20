@@ -1,3 +1,4 @@
+import type { ArenaModifierId } from '../models/arena-modifier.model';
 import type { CardInstance } from '../models/card.model';
 import { normalizeAvatar, type AvatarConfig } from '../models/avatar.model';
 import type {
@@ -38,6 +39,7 @@ export interface GameView {
   valSums: Record<PlayerId, number> | null;
   pendingAttack: PendingAttack | null;
   winner: PlayerId | 'draw' | null;
+  modifier: ArenaModifierId | null;
 }
 
 /**
@@ -89,5 +91,6 @@ export function toGameView(
     valSums: state.valSums ? { ...state.valSums } : null,
     pendingAttack: state.pendingAttack ? structuredClone(state.pendingAttack) : null,
     winner: state.winner,
+    modifier: state.modifier,
   };
 }

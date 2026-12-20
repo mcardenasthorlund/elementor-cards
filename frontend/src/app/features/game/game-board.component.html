@@ -83,14 +83,25 @@
             <span class="text-violet-300">{{ i18n.t('game.botLine', { difficulty: difficultyName() }) }}</span>
           }
         </div>
+        @if (modifier(); as activeModifier) {
+          <div class="mt-1.5 flex justify-center">
+            <app-arena-modifier-badge [modifier]="activeModifier" />
+          </div>
+        }
       </header>
 
       <div class="game-board mt-2 grid min-w-0 gap-2" [class.game-board--royale]="isThreePlayers()">
         @if (isThreePlayers()) {
           <div class="royale-opponent-area">
-            <div class="royale-opponents" [style.--opponents]="opponentIds().length">
+            <div
+              class="royale-opponents"
+              [style.--opponents]="opponentIds().length"
+              [class.royale-opponents--eliminated-first]="eliminatedOpponentIndex() === 0"
+              [class.royale-opponents--eliminated-last]="eliminatedOpponentIndex() === 1"
+            >
               @for (opponentId of opponentIds(); track opponentId; let index = $index) {
                 <app-player-panel
+                  [class.royale-panel--eliminated]="s.players[opponentId].eliminated"
                   [layout]="!isLandscape() ? 'triangle' : 'row'"
                   [triangleSide]="index === 0 ? 'left' : 'right'"
                   [abilityLayout]="!isLandscape() ? 'side' : 'row'"
@@ -256,6 +267,7 @@
         </section>
 
         <app-player-panel
+          [class.royale-panel--eliminated]="s.players.P1.eliminated"
           [player]="s.players.P1"
           [abilityLayout]="isThreePlayers() && !isLandscape() ? 'side' : 'row'"
           [isCurrent]="s.activePlayer === 'P1'"
@@ -350,6 +362,7 @@
 <app-sound-wave [active]="suddenDeath()" />
 <app-battle-start-fx [active]="battleIntro()" (done)="battleIntro.set(false)" />
 <app-match-result-fx [fx]="resultFx()" />
+<app-arena-modifier-fx [modifier]="modifierAnnouncement()" />
 <app-death-fx [death]="deathFx()" />
 <app-battle-fx [battle]="battleFx()" />
 <app-curse-fx [fx]="curseFx()" />

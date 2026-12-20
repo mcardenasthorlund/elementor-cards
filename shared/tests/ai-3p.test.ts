@@ -154,17 +154,20 @@ describe('IA del bot en partidas de 3 jugadores', () => {
 });
 
 describe('Muerte súbita con 3 jugadores', () => {
-  it('solo se activa cuando quedan dos vivos a 5 o menos', () => {
+  it('se activa cuando todos los vivos están a 5 o menos', () => {
     const state = createThreePlayerGame(5);
     state.phase = 'PLAY';
     state.players.P1.hp = 5;
     state.players.P2.hp = 5;
     state.players.P3.hp = 5;
+    expect(isSuddenDeath(state)).toBe(true);
+    expect(turnDurationForState(state)).toBe(SUDDEN_DEATH_TURN_MS);
+
+    state.players.P2.hp = 6;
     expect(isSuddenDeath(state)).toBe(false);
     expect(turnDurationForState(state)).toBe(TURN_MS);
 
-    state.players.P3.eliminated = true;
+    state.players.P2.eliminated = true;
     expect(isSuddenDeath(state)).toBe(true);
-    expect(turnDurationForState(state)).toBe(SUDDEN_DEATH_TURN_MS);
   });
 });

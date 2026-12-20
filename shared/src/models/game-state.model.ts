@@ -1,3 +1,4 @@
+import type { ArenaModifierId } from './arena-modifier.model';
 import type { CardInstance } from './card.model';
 
 export type PlayerId = 'P1' | 'P2' | 'P3' | 'P4';
@@ -80,6 +81,8 @@ export interface GameState {
   pendingAttack: PendingAttack | null;
   rngState: number;
   winner: PlayerId | 'draw' | null;
+  /** Modificador aleatorio activo tras la primera eliminación en partidas 3+. */
+  modifier: ArenaModifierId | null;
 }
 
 export type GameEvent =
@@ -147,6 +150,7 @@ export type GameEvent =
   | { type: 'skipTurn'; playerId: PlayerId }
   | { type: 'timeout'; playerId: PlayerId }
   | { type: 'elimination'; playerId: PlayerId }
+  | { type: 'modifier'; modifier: ArenaModifierId }
   | { type: 'gameover'; winner: PlayerId | 'draw' };
 
 export interface ActionResult {

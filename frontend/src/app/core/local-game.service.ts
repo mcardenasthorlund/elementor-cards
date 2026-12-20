@@ -34,6 +34,7 @@ import {
   PLAYER_VICTORY_MS,
   TURN_MS,
   turnDurationForState,
+  type ArenaModifierId,
   type BotAction,
   type BotDifficulty,
   type BotIntent,
@@ -64,6 +65,7 @@ import {
   type DeathFx,
   type HpFx,
 } from './animation';
+import { MODIFIER_ANNOUNCEMENT_MS, modifierFromEvents } from './modifier-fx';
 import { resultFxFromEvents, type PlayerResultFx } from './result-fx';
 
 export interface DiceState {
@@ -107,6 +109,7 @@ export class LocalGameService {
   readonly spawnIds = signal<ReadonlySet<string>>(new Set());
   readonly animating = signal(false);
   readonly resultFx = signal<PlayerResultFx | null>(null);
+  readonly modifierAnnouncement = signal<ArenaModifierId | null>(null);
   readonly turnDeadline = signal<number | null>(null);
   readonly turnDurationMs = signal<number>(TURN_MS);
 
@@ -173,6 +176,9 @@ export class LocalGameService {
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
   private introTimer: ReturnType<typeof setTimeout> | null = null;
   private resultTimer: ReturnType<typeof setTimeout> | null = null;
+  private modifierTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingModifierAnnouncement: ArenaModifierId | null = null;
+  private modifierAnnounced: ArenaModifierId | null = null;
   private botTimer: ReturnType<typeof setTimeout> | null = null;
   private turnClockKey = '';
   private lastAutoRollKey = '';
@@ -384,7 +390,7 @@ export class LocalGameService {
     }
     if (this.pendingBotAction) return;
     if (this.botTimer) return;
-    if (this.animating() || this.resultFx()) return;
+    if (this.animating() || this.resultFx() || this.modifierAnnouncement()) return;
     const hold = this.turnHoldUntil - Date.now();
     if (hold > 0) {
       this.scheduleBotTimer(hold + 30);
@@ -708,6 +714,7 @@ export class LocalGameService {
       attackElement: battleFx?.sourceElement ?? null,
     });
     this.enqueueResultFx(this.lastEvents(), nextState);
+    this.enqueueModifierAnnouncement(this.lastEvents());
 
     if (battleFx) {
       this.fx.set(battleFx);
@@ -853,7 +860,7 @@ export class LocalGameService {
 
   /** Lanza solo los dados que no requieren decisión (contraataque o repetición). */
   private maybeAutoRoll(): void {
-    if (this.animating() || this.resultFx()) return;
+    if (this.animating() || this.resultFx() || this.modifierAnnouncement()) return;
     const state = this.state();
     const pending = state?.pendingAttack;
     if (!state || !pending) return;
@@ -887,7 +894,7 @@ export class LocalGameService {
       return;
     }
 
-    if (this.resultFx()) {
+    if (this.resultFx() || this.modifierAnnouncement() || this.pendingModifierAnnouncement) {
       this.pauseTurnClock();
       return;
     }
@@ -987,10 +994,37 @@ export class LocalGameService {
         this.playNextResultFx();
         return;
       }
+      this.playNextModifierAnnouncement();
       this.syncTurnClock();
       this.maybeAutoRoll();
       this.maybeScheduleBot();
     }, duration);
+  }
+
+  private enqueueModifierAnnouncement(events: readonly GameEvent[]): void {
+    const modifier = modifierFromEvents(events);
+    if (!modifier || this.modifierAnnounced === modifier) return;
+    this.modifierAnnounced = modifier;
+    this.pendingModifierAnnouncement = modifier;
+    this.playNextModifierAnnouncement();
+  }
+
+  /** Muestra el anuncio después de la cinemática de derrota y pausa la acción local. */
+  private playNextModifierAnnouncement(): void {
+    const modifier = this.pendingModifierAnnouncement;
+    if (!modifier || this.modifierAnnouncement() || this.resultFx()) return;
+    this.pendingModifierAnnouncement = null;
+    this.modifierAnnouncement.set(modifier);
+    this.audio.playSfx('sudden-death');
+    this.pauseTurnClock();
+    if (this.modifierTimer) clearTimeout(this.modifierTimer);
+    this.modifierTimer = setTimeout(() => {
+      this.modifierTimer = null;
+      this.modifierAnnouncement.set(null);
+      this.syncTurnClock();
+      this.maybeAutoRoll();
+      this.maybeScheduleBot();
+    }, MODIFIER_ANNOUNCEMENT_MS);
   }
 
   private pauseTurnClock(): void {
@@ -1060,6 +1094,7 @@ export class LocalGameService {
       this.botTimer,
       this.introTimer,
       this.resultTimer,
+      this.modifierTimer,
     ]) {
       if (timer) clearTimeout(timer);
     }
@@ -1075,10 +1110,14 @@ export class LocalGameService {
     this.botTimer = null;
     this.introTimer = null;
     this.resultTimer = null;
+    this.modifierTimer = null;
     this.turnHoldUntil = 0;
     this.resultQueue = [];
     this.resultSeq = 0;
     this.resultFx.set(null);
+    this.pendingModifierAnnouncement = null;
+    this.modifierAnnounced = null;
+    this.modifierAnnouncement.set(null);
     this.botThinking.set(false);
     this.botIntent.set(null);
     this.botActor.set(null);

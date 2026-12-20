@@ -18,8 +18,9 @@ export function isSuddenDeathPlayers(
   playerOrder: readonly PlayerId[],
 ): boolean {
   const alive = playerOrder.filter((playerId) => players[playerId] && !players[playerId]!.eliminated);
+  // Todos los jugadores vivos deben estar en el umbral: 2 en 1v1, 3 en Royale, etc.
   return (
-    alive.length === 2 &&
+    alive.length >= 2 &&
     alive.every((playerId) => (players[playerId]?.hp ?? 0) <= SUDDEN_DEATH_HP)
   );
 }

@@ -502,6 +502,20 @@ export const en: Record<TranslationKey, string> = {
   'fx.counterMiss': 'Counter missed',
   'fx.blockedAmount': 'Blocked {amount}',
   'fx.battleStart': 'Battle begins',
+
+  // Arena modifiers
+  'modifier.announce': 'Arena modifier',
+  'modifier.active': 'Active modifier: {name}',
+  'modifier.title.fury': 'Elemental Fury',
+  'modifier.desc.fury': 'Attacks and counterattacks deal 50% more damage.',
+  'modifier.title.ascension': 'Ascension',
+  'modifier.desc.ascension':
+    'All cards for both players rise to Lv.2 at full health.',
+  'modifier.title.relentless': 'No Rest',
+  'modifier.desc.relentless':
+    'Cards no longer become exhausted after attacking and can attack every turn.',
+  'modifier.title.burning-dice': 'Burning Dice',
+  'modifier.desc.burning-dice': 'Attack rolls of 1 or 2 count as 3.',
   'duel.prepareTitle': 'Prepare your cards',
   'duel.skip': 'Skip',
   'result.defeat': '{name} has been defeated',
@@ -788,7 +802,8 @@ export const en: Record<TranslationKey, string> = {
     'On your turn you can swap 1-3 cards, then attack with a ready card, use an ability or fuse. The turn then passes to the rival.',
   'rules.time.title': 'Time & end',
   'rules.time.text': '30 s per turn. The clock stops when the attack die is rolled.',
-  'rules.time.low': 'Both at 5 HP or less: 15 s and sudden death waves.',
+  'rules.time.low':
+    'When all living players have 5 HP or less: 15 s and sudden death waves. With 2 players left in a 3-player game, a random modifier activates.',
   'rules.time.timeout': 'If time runs out, you lose the turn.',
   'rules.time.end': 'The game ends at 0 HP. If both fall together, it is a draw.',
   'rules.swap.title': 'Swap and penalty',

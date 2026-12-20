@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { PLAYER_DEFEAT_MS } from '@shared/index';
+import { MODIFIER_ANNOUNCEMENT_MS } from './modifier-fx';
 import { LocalGameService } from './local-game.service';
 
 function createService(): LocalGameService {
@@ -62,6 +64,35 @@ describe('LocalGameService: partidas locales de 3 jugadores', () => {
 
     service.startBotGame('normal');
     expect(service.state()?.playerOrder).toEqual(['P1', 'P2']);
+    service.reset();
+  });
+
+  it('anuncia el modificador después de la cinemática de derrota y lo muestra una vez', () => {
+    const service = createService();
+    service.startDevGame('Ana', 3);
+    const state = service.state()!;
+    service.state.set({
+      ...state,
+      phase: 'PLAY',
+      activePlayer: 'P1',
+      initiativeWinner: 'P1',
+      turnNumber: 1,
+    });
+
+    service.debugLose('P2');
+    expect(service.resultFx()?.kind).toBe('defeat');
+    expect(service.modifierAnnouncement()).toBeNull();
+
+    // Primero termina la cinemática de derrota; el anuncio espera su turno.
+    vi.advanceTimersByTime(PLAYER_DEFEAT_MS + 800);
+    expect(service.resultFx()).toBeNull();
+    const activeModifier = service.state()?.modifier;
+    expect(activeModifier).not.toBeNull();
+    expect(service.modifierAnnouncement()).toBe(activeModifier);
+
+    vi.advanceTimersByTime(MODIFIER_ANNOUNCEMENT_MS);
+    expect(service.modifierAnnouncement()).toBeNull();
+    expect(service.state()?.modifier).toBe(activeModifier);
     service.reset();
   });
 

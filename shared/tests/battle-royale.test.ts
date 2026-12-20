@@ -136,15 +136,23 @@ describe('Battle Royale: motor de 3 jugadores', () => {
     expect(afterP3.winner).toBe('P1');
   });
 
-  it('solo activa la muerte súbita cuando quedan dos vivos a 5 o menos', () => {
+  it('activa la muerte súbita con los tres vivos a 5 o menos y también con dos', () => {
     const state = playableThree();
     state.players.P1.hp = 5;
     state.players.P2.hp = 5;
     state.players.P3.hp = 5;
+    expect(turnDurationForState(state)).toBe(SUDDEN_DEATH_TURN_MS);
+
+    state.players.P3.hp = 6;
     expect(turnDurationForState(state)).toBe(TURN_MS);
+    state.players.P3.hp = 5;
 
     const eliminated = debugLose(state, 'P3').state;
     expect(turnDurationForState(eliminated)).toBe(SUDDEN_DEATH_TURN_MS);
+    expect(eliminated.modifier).not.toBeNull();
+
+    eliminated.players.P2.hp = 6;
+    expect(turnDurationForState(eliminated)).toBe(TURN_MS);
   });
 
   it('expone los tres jugadores y oculta los campos rivales en preparación', () => {
@@ -155,5 +163,6 @@ describe('Battle Royale: motor de 3 jugadores', () => {
     expect(view.players.P2.field).toHaveLength(0);
     expect(view.players.P2.fieldCount).toBe(3);
     expect(view.players.P3.field).toHaveLength(0);
+    expect(view.modifier).toBeNull();
   });
 });

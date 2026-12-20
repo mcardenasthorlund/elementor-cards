@@ -8,6 +8,7 @@ import {
   fusedCardNameKey,
   isFrozen,
   isFusionBase,
+  type ArenaModifierId,
   type BotDifficulty,
   type FusionElement,
 } from '@shared/index';
@@ -15,6 +16,8 @@ import { AudioService } from '../../core/audio.service';
 import { abilityName, abilityText, cardName, translatedText } from '../../core/i18n/card-i18n';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LocalGameService } from '../../core/local-game.service';
+import { ArenaModifierBadgeComponent } from '../../shared/components/arena-modifier-badge.component';
+import { ArenaModifierFxComponent } from '../../shared/components/arena-modifier-fx.component';
 import { AttackConfirmComponent } from '../../shared/components/attack-confirm.component';
 import { AudioToggleComponent } from '../../shared/components/audio-toggle.component';
 import { BattleFxComponent } from '../../shared/components/battle-fx.component';
@@ -63,6 +66,8 @@ type BotIntentView =
   selector: 'app-game-board',
   standalone: true,
   imports: [
+    ArenaModifierBadgeComponent,
+    ArenaModifierFxComponent,
     AttackConfirmComponent,
     AudioToggleComponent,
     BattleFxComponent,
@@ -112,12 +117,20 @@ export class GameBoardComponent {
   readonly hiddenIds = this.game.hiddenIds;
   readonly spawnIds = this.game.spawnIds;
   readonly resultFx = this.game.resultFx;
+  readonly modifierAnnouncement = this.game.modifierAnnouncement;
   readonly turnDeadline = this.game.turnDeadline;
   readonly turnDurationMs = this.game.turnDurationMs;
 
   readonly playerOrder = computed<PlayerId[]>(() => this.state()?.playerOrder ?? ['P1', 'P2']);
   readonly isThreePlayers = computed(() => this.playerOrder().length >= 3);
   readonly opponentIds = computed(() => this.playerOrder().filter((id) => id !== 'P1'));
+  readonly modifier = computed<ArenaModifierId | null>(() => this.state()?.modifier ?? null);
+  readonly eliminatedOpponentIndex = computed(() => {
+    const ids = this.isThreePlayers() ? this.opponentIds() : [];
+    if (ids.length !== 2) return -1;
+    const state = this.state();
+    return ids.findIndex((id) => state?.players[id]?.eliminated === true);
+  });
 
   readonly suddenDeath = computed(() => {
     const state = this.state();
@@ -623,7 +636,9 @@ export class GameBoardComponent {
     const result = new Set<string>();
     for (const playerId of state.playerOrder) {
       if (playerId === state.activePlayer) continue;
-      for (const card of state.players[playerId].field) {
+      const owner = state.players[playerId];
+      if (!owner || owner.eliminated) continue;
+      for (const card of owner.field) {
         if (card.currentHp > 0) result.add(card.instanceId);
       }
     }
@@ -1011,6 +1026,7 @@ export class GameBoardComponent {
     if (this.animating() || this.humanLocked()) return;
     const state = this.state();
     if (!state || state.phase !== 'PLAY' || state.pendingAttack || !state.activePlayer) return;
+    if (state.players[ownerId]?.eliminated) return;
 
     if (this.swapMode()) {
       if (ownerId !== state.activePlayer || card.currentHp <= 0) return;

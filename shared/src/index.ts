@@ -1,4 +1,5 @@
 export * from './models/card.model';
+export * from './models/arena-modifier.model';
 export * from './models/avatar.model';
 export * from './models/game-state.model';
 export * from './data/card-factory';
@@ -15,6 +16,7 @@ export * from './engine/debug';
 export * from './engine/fusion';
 export * from './engine/combat-resolver';
 export * from './engine/state-utils';
+export * from './engine/arena-modifier';
 export * from './engine/battle-fx';
 export * from './online/view';
 export * from './online/stickers';
