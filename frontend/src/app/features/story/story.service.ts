@@ -11,6 +11,7 @@ import {
 export class StoryService {
   private readonly completedIds = signal<ReadonlySet<string>>(new Set());
   private readonly currentId = signal<string>(STORY_START_PHASE);
+  private readonly skipIntroOnReturn = signal(false);
 
   readonly completed = this.completedIds.asReadonly();
   readonly currentPhaseId = this.currentId.asReadonly();
@@ -43,6 +44,18 @@ export class StoryService {
 
     const next = this.nextAvailable(completed);
     this.currentId.set(next ?? phaseId);
+  }
+
+  /** Marca que se va a entrar en una fase para no repetir la intro al volver. */
+  markOpeningPhase(): void {
+    this.skipIntroOnReturn.set(true);
+  }
+
+  /** Devuelve true una sola vez si se vuelve al mapa desde una fase. */
+  consumeReturnFromWorld(): boolean {
+    const returning = this.skipIntroOnReturn();
+    this.skipIntroOnReturn.set(false);
+    return returning;
   }
 
   snapshot(): { completed: string[]; current: string } {
@@ -92,6 +105,7 @@ export class StoryService {
   reset(): void {
     this.completedIds.set(new Set());
     this.currentId.set(STORY_START_PHASE);
+    this.skipIntroOnReturn.set(false);
   }
 
   private nextAvailable(completed: ReadonlySet<string>): string | null {

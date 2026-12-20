@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { DEFAULT_AVATAR } from '@shared/index';
+import { AudioService } from '../../core/audio.service';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { themeFor } from '../../core/element-theme';
@@ -179,6 +180,7 @@ export class StoryMapComponent {
   protected readonly story = inject(StoryService);
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly audio = inject(AudioService);
 
   protected readonly phases = STORY_PHASES;
   protected readonly mapWidth = STORY_MAP_WIDTH;
@@ -188,12 +190,16 @@ export class StoryMapComponent {
   protected readonly avatar = computed(() => this.auth.user()?.avatar ?? DEFAULT_AVATAR);
   protected readonly accountModalOpen = signal(false);
   protected readonly accountTab = signal<'login' | 'register'>('register');
-  protected readonly introActive = signal(true);
+  protected readonly introActive = signal(!this.story.consumeReturnFromWorld());
 
   private loadedUserId: string | null = null;
   private accountPrompted = false;
 
   constructor() {
+    if (!this.introActive()) {
+      this.audio.playMusic('menu', { fadeInMs: 500 });
+    }
+
     effect(() => {
       if (this.introActive()) return;
       if (this.auth.loading()) return;
@@ -263,6 +269,7 @@ export class StoryMapComponent {
   protected openPhase(phase: StoryPhase): void {
     if (this.stateOf(phase) === 'locked') return;
     this.story.setCurrent(phase.id);
+    this.story.markOpeningPhase();
     void this.router.navigate(['/story', phase.id]);
   }
 

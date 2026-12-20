@@ -53,6 +53,15 @@ describe('StoryService', () => {
     expect(story.isUnlocked(phase('arcoiris'))).toBe(true);
   });
 
+  it('marca el regreso desde una fase para saltar la intro una sola vez', () => {
+    const story = new StoryService();
+    expect(story.consumeReturnFromWorld()).toBe(false);
+
+    story.markOpeningPhase();
+    expect(story.consumeReturnFromWorld()).toBe(true);
+    expect(story.consumeReturnFromWorld()).toBe(false);
+  });
+
   it('reinicia el progreso en memoria', () => {
     const story = new StoryService();
     story.completePhase('fuego');
