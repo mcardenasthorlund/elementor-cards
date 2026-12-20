@@ -5,36 +5,38 @@ import { AudioService } from '../../core/audio.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { StoryIntroComponent } from './story-intro.component';
 
-function createAudioStub(sfxEnabled = false) {
+function createAudioStub() {
   return {
-    sfxEnabled: signal(sfxEnabled),
     musicTrack: signal<string | null>(null),
     transitionMusic: vi.fn(),
     playMusic: vi.fn(),
   };
 }
 
-function setup(sfxEnabled = false, locale: 'es' | 'en' = 'es') {
-  const audio = createAudioStub(sfxEnabled);
+function setup(locale: 'es' | 'en' = 'es') {
+  const audio = createAudioStub();
   TestBed.configureTestingModule({
     imports: [StoryIntroComponent],
     providers: [{ provide: AudioService, useValue: audio }],
   });
   TestBed.inject(I18nService).setLocale(locale);
+  vi.useFakeTimers();
   return { audio, fixture: TestBed.createComponent(StoryIntroComponent) };
+}
+
+function nextButton(fixture: ReturnType<typeof setup>['fixture']): HTMLButtonElement {
+  return fixture.nativeElement.querySelector('.story-intro__next') as HTMLButtonElement;
 }
 
 describe('StoryIntroComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     TestBed.inject(I18nService).setLocale('es');
   });
 
-  it('muestra fondo, personaje, primera frase y botón de saltar', () => {
+  it('muestra fondo, personaje entrando desde la izquierda, texto escribiéndose y botones', () => {
     const { audio, fixture } = setup();
-    TestBed.inject(I18nService).setLocale('es');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.story-intro__background')).toBeTruthy();
@@ -42,55 +44,74 @@ describe('StoryIntroComponent', () => {
       '.story-intro__character',
     ) as HTMLImageElement;
     expect(character.getAttribute('src')).toBe('assets/story/intro/intro-personaje.webp');
-    expect(fixture.nativeElement.textContent).toContain(
-      'Eres el elegido de una historia aún no contada...',
+    expect(character.classList).toContain('story-intro__character--enter-left');
+    expect(fixture.nativeElement.querySelector('.story-intro__skip').textContent).toContain(
+      'Saltar introducción',
     );
-    expect(fixture.nativeElement.textContent).toContain('Saltar introducción');
+    expect(nextButton(fixture).textContent).toContain('Siguiente');
     expect(audio.transitionMusic).toHaveBeenCalledWith('story-intro', {
       fadeOutMs: 300,
       fadeInMs: 700,
     });
+
+    expect(fixture.nativeElement.querySelector('.story-intro__line').textContent.trim()).toBe('');
+    vi.advanceTimersByTime(28 * 4);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Eres');
+    expect(fixture.nativeElement.textContent).not.toContain('historia aún no contada');
   });
 
-  it('avanza por las tres frases y emite finished al terminar', () => {
+  it('el primer clic completa el texto y el segundo pasa a la siguiente diapositiva', () => {
     vi.useFakeTimers();
-    const { audio, fixture } = setup(false);
-    TestBed.inject(I18nService).setLocale('es');
+    const { audio, fixture } = setup();
     fixture.detectChanges();
     let done = false;
     fixture.componentInstance.finished.subscribe(() => {
       done = true;
     });
 
-    vi.advanceTimersByTime(4200);
+    nextButton(fixture).click();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain(
-      'Tienes que salvar a la gente de los pueblos elementales',
+      'Eres el elegido de una historia aún no contada...',
     );
+    expect(fixture.nativeElement.querySelector('.story-intro__cursor--done')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeNull();
+
+    nextButton(fixture).click();
+    fixture.detectChanges();
     const scenery = fixture.nativeElement.querySelector(
       '.story-intro__scenery',
     ) as HTMLElement | null;
     expect(scenery?.style.backgroundImage).toContain('intro-elementos.webp');
-    expect(
-      fixture.nativeElement.querySelector('.story-intro__character--compact'),
-    ).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.story-intro--scenery')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro--elements-danger')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro__character--compact')).toBeTruthy();
+    expect(nextButton(fixture).textContent).toContain('Siguiente');
 
-    vi.advanceTimersByTime(6800);
+    // Completar y avanzar a la tercera frase
+    nextButton(fixture).click();
+    nextButton(fixture).click();
+    nextButton(fixture).click();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Tu historia comienza aquí...');
     expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.story-intro--enter-exit-left')).toBeTruthy();
     expect(
-      fixture.nativeElement.querySelector('.story-intro__character--compact'),
-    ).toBeNull();
-    expect(fixture.nativeElement.querySelector('.story-intro--scenery')).toBeNull();
+      fixture.nativeElement.querySelector('.story-intro__character--enter-left'),
+    ).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro__character--compact')).toBeNull();
+    expect(nextButton(fixture).textContent).toContain('Comenzar');
 
-    vi.advanceTimersByTime(3200);
+    nextButton(fixture).click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.story-intro--leaving')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro__character--exit-left')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro--slide-exiting')).toBeTruthy();
     expect(done).toBe(false);
 
-    vi.advanceTimersByTime(300);
+    vi.advanceTimersByTime(480);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro--leaving')).toBeTruthy();
+    vi.advanceTimersByTime(260);
     expect(done).toBe(true);
     expect(audio.transitionMusic).toHaveBeenLastCalledWith('menu', {
       fadeOutMs: 300,
@@ -98,9 +119,19 @@ describe('StoryIntroComponent', () => {
     });
   });
 
-  it('salta al mapa inmediatamente y restaura la música del menú', () => {
-    vi.useFakeTimers();
-    const { audio, fixture } = setup(false);
+  it('avanza automáticamente tras completar el texto y la pausa', () => {
+    const { fixture } = setup();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeNull();
+    vi.advanceTimersByTime(28 * 60 + 3600);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro--elements-danger')).toBeTruthy();
+  });
+
+  it('salta toda la introducción y restaura la música del menú', () => {
+    const { audio, fixture } = setup();
     fixture.detectChanges();
     let done = false;
     fixture.componentInstance.finished.subscribe(() => {
@@ -117,46 +148,22 @@ describe('StoryIntroComponent', () => {
       fadeOutMs: 300,
       fadeInMs: 500,
     });
-
     vi.advanceTimersByTime(300);
     expect(done).toBe(true);
   });
 
-  it('reproduce la locución del idioma activo y avanza al terminar', () => {
-    vi.useFakeTimers();
-    const created: string[] = [];
-    class FakeAudio {
-      preload = '';
-      volume = 1;
-      currentTime = 0;
-      onended: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      constructor(public src: string) {
-        created.push(src);
-      }
-      play(): Promise<void> {
-        return Promise.resolve();
-      }
-      pause(): void {}
-    }
-    vi.stubGlobal('Audio', FakeAudio);
+  it('usa los textos y botones en inglés', () => {
+    const { fixture } = setup('en');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro__skip').textContent).toContain(
+      'Skip intro',
+    );
+    expect(nextButton(fixture).textContent).toContain('Next');
 
-    const { fixture } = setup(true, 'en');
+    nextButton(fixture).click();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain(
       'You are the chosen one of a story yet to be told...',
-    );
-    expect(created[0]).toBe('assets/story/intro/voice/line-1-en.mp3');
-
-    const firstVoice = (fixture.componentInstance as unknown as {
-      voice: FakeAudio | null;
-    }).voice;
-    firstVoice?.onended?.();
-    vi.advanceTimersByTime(700);
-    fixture.detectChanges();
-    expect(created[1]).toBe('assets/story/intro/voice/line-2-en.mp3');
-    expect(fixture.nativeElement.textContent).toContain(
-      'You must save the people of the elemental villages',
     );
   });
 });

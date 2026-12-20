@@ -602,6 +602,8 @@ export const es = {
     'Estás en la fase de {element}. Prepárate para batallas legendarias de elementos.',
   'story.talk': 'Hablar',
   'story.intro.skip': 'Saltar introducción',
+  'story.intro.next': 'Siguiente',
+  'story.intro.finish': 'Comenzar',
   'story.intro.aria': 'Introducción de la historia',
   'story.intro.imageAlt': 'El elegido de los pueblos elementales',
   'story.intro.line1': 'Eres el elegido de una historia aún no contada...',

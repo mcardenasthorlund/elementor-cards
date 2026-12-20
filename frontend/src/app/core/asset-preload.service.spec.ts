@@ -6,13 +6,12 @@ describe('AssetPreloadService', () => {
     vi.unstubAllGlobals();
   });
 
-  it('incluye las imágenes y locuciones de la intro en la precarga', () => {
+  it('incluye las imágenes de la intro en la precarga sin locuciones', () => {
     const urls = START_PRELOAD_ASSETS.map((asset) => asset.url);
     expect(urls).toContain('assets/story/intro/intro-fondo.webp');
     expect(urls).toContain('assets/story/intro/intro-personaje.webp');
     expect(urls).toContain('assets/story/intro/intro-elementos.webp');
-    expect(urls).toContain('assets/story/intro/voice/line-2-es.mp3');
-    expect(urls).toContain('assets/story/intro/voice/line-2-en.mp3');
+    expect(urls.some((url) => url.includes('/story/intro/voice/'))).toBe(false);
   });
 
   it('carga y decodifica cada imagen una sola vez', async () => {

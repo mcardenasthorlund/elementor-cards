@@ -595,6 +595,8 @@ export const en: Record<TranslationKey, string> = {
     'You are in the {element} stage. Prepare for legendary elemental battles.',
   'story.talk': 'Talk',
   'story.intro.skip': 'Skip intro',
+  'story.intro.next': 'Next',
+  'story.intro.finish': 'Begin',
   'story.intro.aria': 'Story introduction',
   'story.intro.imageAlt': 'The chosen one of the elemental villages',
   'story.intro.line1': 'You are the chosen one of a story yet to be told...',

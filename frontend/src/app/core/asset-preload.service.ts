@@ -29,15 +29,6 @@ const STORY_INTRO_IMAGES: readonly string[] = [
   'assets/story/intro/intro-elementos.webp',
 ];
 
-const STORY_INTRO_VOICES: readonly string[] = [
-  'assets/story/intro/voice/line-1-es.mp3',
-  'assets/story/intro/voice/line-2-es.mp3',
-  'assets/story/intro/voice/line-3-es.mp3',
-  'assets/story/intro/voice/line-1-en.mp3',
-  'assets/story/intro/voice/line-2-en.mp3',
-  'assets/story/intro/voice/line-3-en.mp3',
-];
-
 const STORY_FIRE_IMAGES: readonly string[] = [
   'assets/story/fuego/world-background.webp',
   ...[
@@ -76,7 +67,6 @@ const IMAGE_URLS: readonly string[] = [
 ];
 
 const MEDIA_URLS: readonly string[] = [
-  ...STORY_INTRO_VOICES,
   'assets/audios/menu.mp3',
   'assets/audios/juego-tranquilo.mp3',
   'assets/audios/juego.mp3',

@@ -10,54 +10,53 @@ import { AudioService } from '../../core/audio.service';
 import type { TranslationKey } from '../../core/i18n/locales';
 import { I18nService } from '../../core/i18n/i18n.service';
 
+export type StoryIntroSlideAnimation =
+  | 'enter-left'
+  | 'elements-danger'
+  | 'enter-exit-left';
+
 export interface StoryIntroSlide {
   id: string;
   image: string;
   sceneryImage?: string;
   characterSize?: 'normal' | 'compact';
+  animation?: StoryIntroSlideAnimation;
   textKey: TranslationKey;
-  audio: { es: string; en: string };
-  fallbackMs: number;
+  autoAdvanceMs: number;
 }
 
 export const STORY_INTRO_BACKGROUND = 'assets/story/intro/intro-fondo.webp';
 
-const VOICE_DIR = 'assets/story/intro/voice';
 const CHARACTER_IMAGE = 'assets/story/intro/intro-personaje.webp';
 const ELEMENTS_IMAGE = 'assets/story/intro/intro-elementos.webp';
+
+const TYPE_MS = 28;
+const EXIT_MS = 480;
+const FINISH_MS = 260;
 
 export const STORY_INTRO_SLIDES: readonly StoryIntroSlide[] = [
   {
     id: 'chosen',
     image: CHARACTER_IMAGE,
+    animation: 'enter-left',
     textKey: 'story.intro.line1',
-    audio: {
-      es: `${VOICE_DIR}/line-1-es.mp3`,
-      en: `${VOICE_DIR}/line-1-en.mp3`,
-    },
-    fallbackMs: 4200,
+    autoAdvanceMs: 3600,
   },
   {
     id: 'villages',
     image: CHARACTER_IMAGE,
     sceneryImage: ELEMENTS_IMAGE,
     characterSize: 'compact',
+    animation: 'elements-danger',
     textKey: 'story.intro.line2',
-    audio: {
-      es: `${VOICE_DIR}/line-2-es.mp3`,
-      en: `${VOICE_DIR}/line-2-en.mp3`,
-    },
-    fallbackMs: 6800,
+    autoAdvanceMs: 5200,
   },
   {
     id: 'beginning',
     image: CHARACTER_IMAGE,
+    animation: 'enter-exit-left',
     textKey: 'story.intro.line3',
-    audio: {
-      es: `${VOICE_DIR}/line-3-es.mp3`,
-      en: `${VOICE_DIR}/line-3-en.mp3`,
-    },
-    fallbackMs: 3200,
+    autoAdvanceMs: 3200,
   },
 ];
 
@@ -69,6 +68,9 @@ export const STORY_INTRO_SLIDES: readonly StoryIntroSlide[] = [
       class="story-intro"
       [class.story-intro--leaving]="leaving()"
       [class.story-intro--scenery]="currentSlide().sceneryImage"
+      [class.story-intro--elements-danger]="currentSlide().animation === 'elements-danger'"
+      [class.story-intro--enter-exit-left]="currentSlide().animation === 'enter-exit-left'"
+      [class.story-intro--slide-exiting]="slideExiting()"
       role="dialog"
       aria-modal="true"
       [attr.aria-label]="i18n.t('story.intro.aria')"
@@ -102,6 +104,13 @@ export const STORY_INTRO_SLIDES: readonly StoryIntroSlide[] = [
             <img
               class="story-intro__character"
               [class.story-intro__character--compact]="currentSlide().characterSize === 'compact'"
+              [class.story-intro__character--enter-left]="
+                currentSlide().animation === 'enter-left' ||
+                currentSlide().animation === 'enter-exit-left'
+              "
+              [class.story-intro__character--exit-left]="
+                slideExiting() && currentSlide().animation === 'enter-exit-left'
+              "
               [src]="image"
               [alt]="i18n.t('story.intro.imageAlt')"
               draggable="false"
@@ -114,17 +123,30 @@ export const STORY_INTRO_SLIDES: readonly StoryIntroSlide[] = [
           <div class="story-intro__panel-glow" aria-hidden="true"></div>
           <p class="story-intro__eyebrow">{{ i18n.t('story.tag') }}</p>
           <p class="story-intro__text" aria-live="polite">
-            @for (slide of currentSlides(); track slide.id) {
-              <span class="story-intro__line">{{ i18n.t(slide.textKey) }}</span>
-            }
+            <span class="story-intro__line">{{ displayedText()
+              }}<span
+                class="story-intro__cursor"
+                [class.story-intro__cursor--done]="textComplete()"
+                aria-hidden="true"
+              ></span
+            ></span>
           </p>
-          <div class="story-intro__dots" aria-hidden="true">
-            @for (slide of slides; track slide.id; let i = $index) {
-              <span
-                class="story-intro__dot"
-                [class.story-intro__dot--active]="i === index()"
-              ></span>
-            }
+          <div class="story-intro__actions">
+            <div class="story-intro__dots" aria-hidden="true">
+              @for (slide of slides; track slide.id; let i = $index) {
+                <span
+                  class="story-intro__dot"
+                  [class.story-intro__dot--active]="i === index()"
+                ></span>
+              }
+            </div>
+            <button
+              type="button"
+              class="story-intro__next"
+              (click)="next()"
+            >
+              {{ isLastSlide() ? i18n.t('story.intro.finish') : i18n.t('story.intro.next') }}
+            </button>
           </div>
         </div>
       </div>
@@ -140,18 +162,24 @@ export class StoryIntroComponent {
   protected readonly slides = STORY_INTRO_SLIDES;
   protected readonly index = signal(0);
   protected readonly leaving = signal(false);
+  protected readonly slideExiting = signal(false);
+  protected readonly displayedText = signal('');
+  protected readonly textComplete = signal(false);
   protected readonly currentSlide = computed(
     () => this.slides[this.index()] ?? this.slides[0]!,
   );
-  protected readonly currentSlides = computed(() => [this.currentSlide()]);
   protected readonly currentImages = computed(() => [this.currentSlide().image]);
   protected readonly currentScenery = computed(() => {
     const scenery = this.currentSlide().sceneryImage;
     return scenery ? [scenery] : [];
   });
+  protected readonly isLastSlide = computed(
+    () => this.index() >= this.slides.length - 1,
+  );
 
-  private voice: HTMLAudioElement | null = null;
-  private advanceTimer: ReturnType<typeof setTimeout> | null = null;
+  private typingTimer: ReturnType<typeof setInterval> | null = null;
+  private autoTimer: ReturnType<typeof setTimeout> | null = null;
+  private exitTimer: ReturnType<typeof setTimeout> | null = null;
   private finishTimer: ReturnType<typeof setTimeout> | null = null;
   private completed = false;
 
@@ -162,131 +190,141 @@ export class StoryIntroComponent {
     this.startSlide();
   }
 
+  protected next(): void {
+    if (this.leaving() || this.slideExiting() || this.completed) return;
+    if (!this.textComplete()) {
+      this.completeTyping();
+      return;
+    }
+    this.clearAutoAdvance();
+    this.advance();
+  }
+
   protected skip(): void {
     this.finishIntro();
   }
 
   private startSlide(): void {
-    this.clearAdvance();
-    this.stopVoice();
+    this.clearSlideTimers();
+    this.slideExiting.set(false);
     if (this.leaving() || this.completed) return;
-    const slide = this.currentSlide();
-    const locale = this.i18n.locale();
-    this.playVoice(slide.audio[locale], slide.fallbackMs);
+    this.startTyping();
   }
 
-  private playVoice(url: string, fallbackMs: number): void {
-    const fallback = (): void => {
-      if (this.leaving() || this.completed) return;
-      this.scheduleAdvance(fallbackMs);
-    };
-
-    if (!this.audio.sfxEnabled() || typeof Audio === 'undefined') {
-      fallback();
+  private startTyping(): void {
+    const full = this.i18n.t(this.currentSlide().textKey);
+    this.displayedText.set('');
+    this.textComplete.set(false);
+    if (this.prefersReducedMotion() || full.length === 0) {
+      this.completeTyping();
       return;
     }
 
-    let voice: HTMLAudioElement;
-    try {
-      voice = new Audio(url);
-      voice.preload = 'auto';
-      voice.volume = 0.95;
-    } catch {
-      fallback();
-      return;
-    }
-
-    this.voice = voice;
-    let handled = false;
-    const finish = (delayMs: number): void => {
-      if (handled || this.leaving() || this.completed) return;
-      handled = true;
-      if (this.voice === voice) this.voice = null;
-      this.scheduleAdvance(delayMs);
-    };
-    const fail = (): void => {
-      if (handled || this.leaving() || this.completed) return;
-      handled = true;
-      if (this.voice === voice) this.voice = null;
-      this.scheduleAdvance(fallbackMs);
-    };
-
-    voice.onended = () => finish(650);
-    voice.onerror = fail;
-
-    try {
-      const playback = voice.play();
-      if (playback && typeof playback.catch === 'function') {
-        void playback.catch(fail);
+    let typed = 0;
+    this.typingTimer = setInterval(() => {
+      typed += 1;
+      this.displayedText.set(full.slice(0, typed));
+      if (typed >= full.length) {
+        this.clearTyping();
+        this.onTextComplete();
       }
-      this.scheduleAdvance(Math.max(12000, fallbackMs + 6000));
-    } catch {
-      fail();
-    }
+    }, TYPE_MS);
   }
 
-  private scheduleAdvance(delayMs: number): void {
-    if (this.advanceTimer) clearTimeout(this.advanceTimer);
-    this.advanceTimer = setTimeout(() => {
-      this.advanceTimer = null;
+  private completeTyping(): void {
+    this.clearTyping();
+    this.displayedText.set(this.i18n.t(this.currentSlide().textKey));
+    this.onTextComplete();
+  }
+
+  private onTextComplete(): void {
+    this.textComplete.set(true);
+    this.scheduleAutoAdvance();
+  }
+
+  private scheduleAutoAdvance(): void {
+    this.clearAutoAdvance();
+    this.autoTimer = setTimeout(() => {
+      this.autoTimer = null;
       this.advance();
-    }, delayMs);
+    }, this.currentSlide().autoAdvanceMs);
   }
 
   private advance(): void {
-    if (this.leaving() || this.completed) return;
-    this.stopVoice();
+    if (this.leaving() || this.slideExiting() || this.completed) return;
+    this.clearAutoAdvance();
+    this.clearTyping();
     if (this.index() + 1 < this.slides.length) {
       this.index.update((value) => value + 1);
       this.startSlide();
-    } else {
-      this.finishIntro();
+      return;
     }
+
+    if (this.currentSlide().animation === 'enter-exit-left') {
+      this.slideExiting.set(true);
+      if (this.prefersReducedMotion()) {
+        this.finishIntro();
+        return;
+      }
+      if (this.exitTimer) clearTimeout(this.exitTimer);
+      this.exitTimer = setTimeout(() => {
+        this.exitTimer = null;
+        this.finishIntro();
+      }, EXIT_MS);
+      return;
+    }
+
+    this.finishIntro();
   }
 
   private finishIntro(): void {
     if (this.leaving() || this.completed) return;
     this.leaving.set(true);
-    this.clearAdvance();
-    this.stopVoice();
+    this.clearSlideTimers();
     this.audio.transitionMusic('menu', { fadeOutMs: 300, fadeInMs: 500 });
     if (this.finishTimer) clearTimeout(this.finishTimer);
     this.finishTimer = setTimeout(() => {
       this.finishTimer = null;
       this.completed = true;
       this.finished.emit();
-    }, 260);
+    }, FINISH_MS);
   }
 
-  private stopVoice(): void {
-    const voice = this.voice;
-    if (!voice) return;
-    this.voice = null;
-    voice.onended = null;
-    voice.onerror = null;
-    try {
-      voice.pause();
-      voice.currentTime = 0;
-    } catch {
-      // Audio ya detenido o no disponible.
-    }
+  private clearTyping(): void {
+    if (!this.typingTimer) return;
+    clearInterval(this.typingTimer);
+    this.typingTimer = null;
   }
 
-  private clearAdvance(): void {
-    if (!this.advanceTimer) return;
-    clearTimeout(this.advanceTimer);
-    this.advanceTimer = null;
+  private clearAutoAdvance(): void {
+    if (!this.autoTimer) return;
+    clearTimeout(this.autoTimer);
+    this.autoTimer = null;
+  }
+
+  private clearSlideTimers(): void {
+    this.clearTyping();
+    this.clearAutoAdvance();
+    if (this.exitTimer) clearTimeout(this.exitTimer);
+    this.exitTimer = null;
   }
 
   private clearTimers(): void {
-    this.clearAdvance();
+    this.clearSlideTimers();
     if (this.finishTimer) clearTimeout(this.finishTimer);
     this.finishTimer = null;
   }
 
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
   private onDestroy(): void {
     this.clearTimers();
-    this.stopVoice();
     if (!this.completed && !this.leaving && this.audio.musicTrack() === 'story-intro') {
       this.audio.playMusic('menu', { fadeInMs: 300 });
     }
