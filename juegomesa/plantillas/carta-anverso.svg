@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Elemental Cards — plantilla de ANVERSO de carta (63 x 88 mm, póker).
+  Uso: maqueta tu arte en la zona "ARTE" y sustituye los textos de ejemplo.
+  - Sin VAL (Valoración).
+  - El dorso NO se define aquí: es un diseño único, simétrico al girar 180°, idéntico para las 82 cartas del mazo común.
+  - Impresión: añadir 3 mm de sangrado alrededor; la zona segura está a 4 mm del corte.
+  - Para imprenta: eliminar el grupo <g id="guias">.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="63mm" height="88mm" viewBox="0 0 63 88"
+     font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#141b28"/>
+      <stop offset="1" stop-color="#0b0f17"/>
+    </linearGradient>
+    <linearGradient id="arte" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a3a55"/>
+      <stop offset="1" stop-color="#131a28"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fondo de carta (sangrado: extender 3 mm más allá en producción) -->
+  <rect x="0" y="0" width="63" height="88" rx="3" fill="url(#fondo)"/>
+
+  <!-- ===== Cabecera: nombre + elemento ===== -->
+  <text x="3.5" y="8" font-size="3.7" font-weight="700" fill="#ffffff">Chispa de Tormenta</text>
+  <!-- Píldora de elemento: color del elemento + icono + nombre (no solo color) -->
+  <rect x="41" y="2.6" width="19" height="6.4" rx="3.2" fill="#f2c200"/>
+  <circle cx="44.6" cy="5.8" r="1.9" fill="#141b28"/>
+  <path d="M45.1 4.1 L43.6 6 L44.8 6 L44.3 7.6 L46 5.6 L44.8 5.6 Z" fill="#f2c200"/>
+  <text x="47.6" y="6.9" font-size="2.5" font-weight="700" fill="#141b28">RAYO</text>
+
+  <!-- ===== Zona de arte (sustituir por la ilustración) ===== -->
+  <rect x="3.5" y="11" width="56" height="26.5" rx="2.2" fill="url(#arte)" stroke="#33415c" stroke-width="0.35"/>
+  <text x="31.5" y="23.5" font-size="2.6" fill="#8da2c0" text-anchor="middle" letter-spacing="0.6">ZONA DE ARTE</text>
+  <text x="31.5" y="27.3" font-size="2.1" fill="#5f7391" text-anchor="middle">ilustración de la criatura</text>
+
+  <!-- ===== Estadísticas: VID · ATQ · CA ===== -->
+  <rect x="3.5" y="39.5" width="17.5" height="13" rx="2" fill="#14324a" stroke="#2b5d86" stroke-width="0.35"/>
+  <text x="12.25" y="43.3" font-size="2.4" font-weight="700" fill="#8fc4ee" text-anchor="middle" letter-spacing="0.4">VID</text>
+  <text x="12.25" y="50.6" font-size="7.6" font-weight="800" fill="#ffffff" text-anchor="middle">5</text>
+
+  <rect x="22.5" y="39.5" width="18" height="13" rx="2" fill="#3a1d1d" stroke="#8a3b3b" stroke-width="0.35"/>
+  <text x="31.5" y="43.3" font-size="2.4" font-weight="700" fill="#ffb4a8" text-anchor="middle" letter-spacing="0.4">ATQ</text>
+  <text x="31.5" y="50.6" font-size="7.6" font-weight="800" fill="#ffffff" text-anchor="middle">3</text>
+
+  <rect x="42" y="39.5" width="17.5" height="13" rx="2" fill="#2f2a12" stroke="#8a7420" stroke-width="0.35"/>
+  <text x="50.75" y="43.3" font-size="2.4" font-weight="700" fill="#ffe08a" text-anchor="middle" letter-spacing="0.4">CA</text>
+  <text x="50.75" y="50.6" font-size="7.6" font-weight="800" fill="#ffffff" text-anchor="middle">2</text>
+
+  <!-- ===== Caja de habilidad ===== -->
+  <rect x="3.5" y="54.5" width="56" height="26.5" rx="2.2" fill="#f5f1e6"/>
+  <rect x="5.5" y="56.6" width="16.5" height="4.1" rx="1" fill="#1f6f43"/>
+  <text x="13.75" y="59.4" font-size="2.2" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="0.25">PASIVA</text>
+  <text x="5.6" y="64.6" font-size="2.75" font-weight="600" fill="#12151b">Descarga rápida:</text>
+  <text x="5.6" y="68.2" font-size="2.65" fill="#1b1f27">si saca 5 o 6 en el dado de ataque,</text>
+  <text x="5.6" y="71.6" font-size="2.65" fill="#1b1f27">inflige +1 de daño.</text>
+
+  <!-- Segunda habilidad (Activa o Defensa). Borrar este bloque si la carta no la tiene. -->
+  <line x1="5.6" y1="73.6" x2="57.4" y2="73.6" stroke="#c9c2ae" stroke-width="0.25"/>
+  <rect x="5.5" y="74.9" width="24" height="4.1" rx="1" fill="#b4451a"/>
+  <text x="17.5" y="77.7" font-size="2.2" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="0.2">DEFENSA · CD 3</text>
+  <text x="31.2" y="77.7" font-size="2.6" fill="#1b1f27">Bloquea 2 de daño al ser atacada.</text>
+
+  <!-- ===== Pie: código, elemento, copia ===== -->
+  <text x="3.5" y="85.3" font-size="2.2" font-weight="600" fill="#93a6c4" letter-spacing="0.2">RAY-01 · Rayo · 2/3</text>
+  <text x="59.5" y="85.3" font-size="2.2" fill="#6f819e" text-anchor="end">Nv.1</text>
+
+  <!-- ===== Guías de producción (ELIMINAR antes de imprimir) ===== -->
+  <g id="guias" fill="none" stroke="#ff3ea5" stroke-width="0.2" stroke-dasharray="1.2 1.2" opacity="0.85">
+    <!-- Línea de corte = borde de la carta (0,0 63x88) -->
+    <rect x="0.1" y="0.1" width="62.8" height="87.8" rx="3"/>
+    <!-- Zona segura: 4 mm desde el corte -->
+    <rect x="4" y="4" width="55" height="80" rx="1.5"/>
+  </g>
+  <!--
+    Notas de maquetación:
+    - Nombre: 3,7 mm (≈10,5 pt) negrita. Habilidad: 2,65–2,8 mm (≈7,5–8 pt). Código: 2,2 mm.
+    - Máximo recomendado: 1 pasiva + 1 activa/defensa, cada una de 2–3 líneas.
+    - Colores de estado (referencia): Pasiva #1f6f43 · Activa CD 3 #1f5fa8 · Defensa CD 3 #b4451a · CD 4 #6b3fa0.
+    - La píldora de elemento debe cambiar de color Y de icono por elemento (9 elementos).
+    - No imprimir la fila de daño en la carta: se consulta en la tabla de la Ayuda de Invocador.
+  -->
+</svg>
