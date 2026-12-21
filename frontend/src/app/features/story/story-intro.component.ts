@@ -40,7 +40,7 @@ export const STORY_INTRO_SLIDES: readonly StoryIntroSlide[] = [
     image: CHARACTER_IMAGE,
     animation: 'enter-left',
     textKey: 'story.intro.line1',
-    autoAdvanceMs: 3600,
+    autoAdvanceMs: 2600,
   },
   {
     id: 'villages',
@@ -49,14 +49,14 @@ export const STORY_INTRO_SLIDES: readonly StoryIntroSlide[] = [
     characterSize: 'compact',
     animation: 'elements-danger',
     textKey: 'story.intro.line2',
-    autoAdvanceMs: 5200,
+    autoAdvanceMs: 4200,
   },
   {
     id: 'beginning',
     image: CHARACTER_IMAGE,
     animation: 'enter-exit-left',
     textKey: 'story.intro.line3',
-    autoAdvanceMs: 3200,
+    autoAdvanceMs: 2200,
   },
 ];
 
@@ -83,11 +83,16 @@ export const STORY_INTRO_SLIDES: readonly StoryIntroSlide[] = [
       <div class="story-intro__veil" aria-hidden="true"></div>
 
       @for (scenery of currentScenery(); track scenery) {
-        <div
-          class="story-intro__scenery"
-          [style.background-image]="'url(' + scenery + ')'"
-          aria-hidden="true"
-        ></div>
+        <div class="story-intro__scenery-stack" aria-hidden="true">
+          <div
+            class="story-intro__scenery-ambient"
+            [style.background-image]="'url(' + scenery + ')'"
+          ></div>
+          <div
+            class="story-intro__scenery"
+            [style.background-image]="'url(' + scenery + ')'"
+          ></div>
+        </div>
       }
 
       <button
@@ -110,6 +115,9 @@ export const STORY_INTRO_SLIDES: readonly StoryIntroSlide[] = [
               "
               [class.story-intro__character--exit-left]="
                 slideExiting() && currentSlide().animation === 'enter-exit-left'
+              "
+              [class.story-intro__character--exit-down]="
+                slideExiting() && currentSlide().animation === 'elements-danger'
               "
               [src]="image"
               [alt]="i18n.t('story.intro.imageAlt')"
@@ -244,10 +252,17 @@ export class StoryIntroComponent {
 
   private scheduleAutoAdvance(): void {
     this.clearAutoAdvance();
+    // En la segunda diapositiva el tiempo incluye la salida hacia abajo.
+    const delay = Math.max(0, this.currentSlide().autoAdvanceMs - this.preAdvanceExitMs());
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
       this.advance();
-    }, this.currentSlide().autoAdvanceMs);
+    }, delay);
+  }
+
+  private preAdvanceExitMs(): number {
+    if (this.index() + 1 >= this.slides.length) return 0;
+    return this.currentSlide().animation === 'elements-danger' ? EXIT_MS : 0;
   }
 
   private advance(): void {
@@ -255,26 +270,38 @@ export class StoryIntroComponent {
     this.clearAutoAdvance();
     this.clearTyping();
     if (this.index() + 1 < this.slides.length) {
+      if (this.currentSlide().animation === 'elements-danger') {
+        this.startSlideExit(() => {
+          this.index.update((value) => value + 1);
+          this.startSlide();
+        });
+        return;
+      }
       this.index.update((value) => value + 1);
       this.startSlide();
       return;
     }
 
     if (this.currentSlide().animation === 'enter-exit-left') {
-      this.slideExiting.set(true);
-      if (this.prefersReducedMotion()) {
-        this.finishIntro();
-        return;
-      }
-      if (this.exitTimer) clearTimeout(this.exitTimer);
-      this.exitTimer = setTimeout(() => {
-        this.exitTimer = null;
-        this.finishIntro();
-      }, EXIT_MS);
+      this.startSlideExit(() => this.finishIntro());
       return;
     }
 
     this.finishIntro();
+  }
+
+  /** Ejecuta la animación de salida antes de continuar; con movimiento reducido avanza al instante. */
+  private startSlideExit(onDone: () => void): void {
+    this.slideExiting.set(true);
+    if (this.prefersReducedMotion()) {
+      onDone();
+      return;
+    }
+    if (this.exitTimer) clearTimeout(this.exitTimer);
+    this.exitTimer = setTimeout(() => {
+      this.exitTimer = null;
+      onDone();
+    }, EXIT_MS);
   }
 
   private finishIntro(): void {

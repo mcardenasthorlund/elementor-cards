@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AudioService } from '../../core/audio.service';
 import { I18nService } from '../../core/i18n/i18n.service';
-import { StoryIntroComponent } from './story-intro.component';
+import { STORY_INTRO_SLIDES, StoryIntroComponent } from './story-intro.component';
 
 function createAudioStub() {
   return {
@@ -61,8 +61,11 @@ describe('StoryIntroComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('historia aún no contada');
   });
 
-  it('el primer clic completa el texto y el segundo pasa a la siguiente diapositiva', () => {
-    vi.useFakeTimers();
+  it('reduce un segundo el tiempo automático de cada diapositiva', () => {
+    expect(STORY_INTRO_SLIDES.map((slide) => slide.autoAdvanceMs)).toEqual([2600, 4200, 2200]);
+  });
+
+  it('la segunda sale hacia abajo con fade y la tercera entra y sale por la izquierda', () => {
     const { audio, fixture } = setup();
     fixture.detectChanges();
     let done = false;
@@ -72,7 +75,7 @@ describe('StoryIntroComponent', () => {
 
     nextButton(fixture).click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain(
+    expect(fixture.nativeElement.querySelector('.story-intro__line').textContent).toContain(
       'Eres el elegido de una historia aún no contada...',
     );
     expect(fixture.nativeElement.querySelector('.story-intro__cursor--done')).toBeTruthy();
@@ -83,25 +86,60 @@ describe('StoryIntroComponent', () => {
     const scenery = fixture.nativeElement.querySelector(
       '.story-intro__scenery',
     ) as HTMLElement | null;
+    const ambient = fixture.nativeElement.querySelector(
+      '.story-intro__scenery-ambient',
+    ) as HTMLElement | null;
     expect(scenery?.style.backgroundImage).toContain('intro-elementos.webp');
+    expect(ambient?.style.backgroundImage).toContain('intro-elementos.webp');
+    expect(fixture.nativeElement.querySelector('.story-intro__scenery-stack')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.story-intro--elements-danger')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.story-intro__character--compact')).toBeTruthy();
     expect(nextButton(fixture).textContent).toContain('Siguiente');
 
-    // Completar y avanzar a la tercera frase
-    nextButton(fixture).click();
-    nextButton(fixture).click();
+    // Completar la segunda frase y pedir el avance: primero sale hacia abajo.
     nextButton(fixture).click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Tu historia comienza aquí...');
+    expect(fixture.nativeElement.querySelector('.story-intro__line').textContent).toContain(
+      'Tienes que salvar a la gente',
+    );
+    nextButton(fixture).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro--slide-exiting')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('.story-intro__character--exit-down'),
+    ).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro__character--compact')).toBeTruthy();
+    expect(done).toBe(false);
+
+    // Sigue visible durante la salida; al terminar los 480 ms pasa a la tercera.
+    vi.advanceTimersByTime(479);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro--slide-exiting')).toBeTruthy();
+
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.story-intro--enter-exit-left')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.story-intro__scenery-stack')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.story-intro--elements-danger')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.story-intro--slide-exiting')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.story-intro__character--exit-down')).toBeNull();
     expect(
       fixture.nativeElement.querySelector('.story-intro__character--enter-left'),
     ).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.story-intro__character--compact')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.story-intro--enter-exit-left')).toBeTruthy();
     expect(nextButton(fixture).textContent).toContain('Comenzar');
+    expect(fixture.nativeElement.querySelector('.story-intro__line').textContent.trim()).toBe('');
 
+    nextButton(fixture).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro__line').textContent).toContain(
+      'Tu historia comienza aquí...',
+    );
+
+    // Al finalizar, el personaje sale por la misma izquierda por la que entró.
     nextButton(fixture).click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.story-intro__character--exit-left')).toBeTruthy();
@@ -119,15 +157,62 @@ describe('StoryIntroComponent', () => {
     });
   });
 
-  it('avanza automáticamente tras completar el texto y la pausa', () => {
+  it('avanza automáticamente con los nuevos tiempos y la salida incluida en la segunda', () => {
     const { fixture } = setup();
     fixture.detectChanges();
+    let done = false;
+    fixture.componentInstance.finished.subscribe(() => {
+      done = true;
+    });
 
+    // Primera: 2,6 s desde que termina el texto.
+    nextButton(fixture).click();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(2599);
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeNull();
-    vi.advanceTimersByTime(28 * 60 + 3600);
+    vi.advanceTimersByTime(1);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.story-intro--elements-danger')).toBeTruthy();
+
+    // Segunda: 4,2 s totales; la salida hacia abajo empieza a los 3,72 s.
+    nextButton(fixture).click();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(3719);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro--slide-exiting')).toBeNull();
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro--slide-exiting')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('.story-intro__character--exit-down'),
+    ).toBeTruthy();
+    vi.advanceTimersByTime(479);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeTruthy();
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro__scenery')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.story-intro__character--enter-left'),
+    ).toBeTruthy();
+
+    // Tercera: 2,2 s, salida por la izquierda y cierre.
+    nextButton(fixture).click();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(2199);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro--slide-exiting')).toBeNull();
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro__character--exit-left')).toBeTruthy();
+    vi.advanceTimersByTime(480);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.story-intro--leaving')).toBeTruthy();
+    expect(done).toBe(false);
+    vi.advanceTimersByTime(260);
+    expect(done).toBe(true);
   });
 
   it('salta toda la introducción y restaura la música del menú', () => {

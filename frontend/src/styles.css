@@ -5519,17 +5519,48 @@ button {
   pointer-events: none;
 }
 
-.story-intro__scenery {
+.story-intro__scenery-stack {
   position: absolute;
   inset: 0;
   z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  animation: story-intro-scenery-in 800ms cubic-bezier(0.16, 0.84, 0.3, 1) both;
+}
+
+.story-intro__scenery-ambient {
+  display: none;
+}
+
+.story-intro__scenery {
+  position: absolute;
+  inset: 0;
   background-position: center;
   background-repeat: no-repeat;
   background-size: auto 78dvh;
   filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.45));
   opacity: 0.94;
   pointer-events: none;
-  animation: story-intro-scenery-in 800ms cubic-bezier(0.16, 0.84, 0.3, 1) both;
+}
+
+/* En vertical la ilustración se ve completa a todo el ancho, con una copia difuminada detrás. */
+@media (orientation: portrait) {
+  .story-intro__scenery {
+    background-size: 100% auto;
+    background-position: center;
+  }
+
+  .story-intro__scenery-ambient {
+    display: block;
+    position: absolute;
+    inset: -10%;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    filter: blur(28px) brightness(0.42) saturate(1.15);
+    opacity: 0.64;
+    pointer-events: none;
+  }
 }
 
 .story-intro__skip {
@@ -5608,14 +5639,22 @@ button {
   animation: story-intro-character-exit-left 480ms ease-in both;
 }
 
+.story-intro__character.story-intro__character--exit-down {
+  animation: story-intro-elements-exit-down 480ms cubic-bezier(0.4, 0, 0.8, 0.4) both;
+}
+
 .story-intro__character.story-intro__character--compact {
   max-height: min(23dvh, 215px);
 }
 
-.story-intro--elements-danger .story-intro__scenery {
+.story-intro--elements-danger .story-intro__scenery-stack {
   animation:
     story-intro-scenery-rise 800ms cubic-bezier(0.16, 0.84, 0.3, 1) both,
     story-intro-danger-shake 0.3s linear 850ms infinite;
+}
+
+.story-intro--elements-danger.story-intro--slide-exiting .story-intro__scenery-stack {
+  animation: story-intro-elements-exit-down 480ms cubic-bezier(0.4, 0, 0.8, 0.4) both;
 }
 
 .story-intro__panel {
@@ -5752,7 +5791,7 @@ button {
     transform: scale(0.94);
   }
   to {
-    opacity: 0.94;
+    opacity: 1;
     transform: scale(1);
   }
 }
@@ -5785,8 +5824,19 @@ button {
     transform: translate3d(0, 24vh, 0) scale(0.94);
   }
   to {
-    opacity: 0.94;
+    opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes story-intro-elements-exit-down {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 38vh, 0) scale(0.94);
   }
 }
 
@@ -5911,7 +5961,7 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .story-intro__background,
-  .story-intro__scenery,
+  .story-intro__scenery-stack,
   .story-intro__character,
   .story-intro__line,
   .story-intro__cursor {
