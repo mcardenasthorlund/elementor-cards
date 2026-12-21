@@ -60,6 +60,9 @@ describe('ManiacCreditComponent', () => {
     expect(dialog.textContent).toContain('Ssebvy');
     expect(dialog.textContent).toContain("ARENA OF DEATH (V2) - Jetdroid's Chase Theme | Die Of Death OST");
     expect(dialog.textContent).toContain('Imperfect');
+    expect(dialog.textContent).toContain('Sudden death');
+    expect(dialog.textContent).toContain('ONE BOUNCE (8 Killers Vs 1 Survivor) | Die Of Death OST');
+    expect(dialog.textContent).toContain('Intro de historia');
     expect(dialog.textContent).toContain('Acheron Full Showcase');
     expect(dialog.textContent).toContain('Riot');
     expect(dialog.textContent).toContain('Strength of the Titans');
@@ -70,6 +73,7 @@ describe('ManiacCreditComponent', () => {
     const hrefs = links.map((link) => link.getAttribute('href'));
     expect(hrefs).toContain('https://www.youtube.com/watch?v=GUPtSENNsdg');
     expect(hrefs).toContain('https://www.youtube.com/watch?v=4DFbFDcE_Bg');
+    expect(hrefs).toContain('https://www.youtube.com/watch?v=Ut7sGK_vUR4');
     expect(hrefs).toContain('https://www.youtube.com/watch?v=WsP98Tu0YSo');
     expect(hrefs).toContain('https://creativecommons.org/licenses/by/4.0/');
     for (const link of links) {

@@ -45,7 +45,12 @@ export interface AudioSettings {
   music: boolean;
 }
 
-export type MusicTrackId = 'menu' | 'game-calm' | 'game' | 'story-intro';
+export type MusicTrackId =
+  | 'menu'
+  | 'game-calm'
+  | 'game-stress'
+  | 'game'
+  | 'story-intro';
 
 export interface PlayMusicOptions {
   fadeInMs?: number;
@@ -60,6 +65,7 @@ export interface TransitionMusicOptions {
 export const MUSIC_TRACK_VOLUME: Record<MusicTrackId, number> = {
   menu: 0.18,
   'game-calm': 0.18,
+  'game-stress': 0.18,
   game: 0.18,
   'story-intro': 0.055,
 };
@@ -70,6 +76,7 @@ export const MUSIC_DUCK_VOLUME = 0.04;
 const MUSIC_TRACK_SOURCES: Record<MusicTrackId, string> = {
   menu: 'assets/audios/menu.mp3',
   'game-calm': 'assets/audios/juego-tranquilo.mp3',
+  'game-stress': 'assets/audios/juego-stress.mp3',
   game: 'assets/audios/juego.mp3',
   'story-intro': 'assets/audios/juego.mp3',
 };

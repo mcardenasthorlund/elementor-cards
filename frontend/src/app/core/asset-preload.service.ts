@@ -69,6 +69,7 @@ const IMAGE_URLS: readonly string[] = [
 const MEDIA_URLS: readonly string[] = [
   'assets/audios/menu.mp3',
   'assets/audios/juego-tranquilo.mp3',
+  'assets/audios/juego-stress.mp3',
   'assets/audios/juego.mp3',
   'assets/video/how-to-play-es.mp4',
   'assets/video/how-to-play-en.mp4',

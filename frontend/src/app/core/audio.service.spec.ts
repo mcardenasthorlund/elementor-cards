@@ -104,11 +104,14 @@ describe('AudioService', () => {
     const service = createService();
     service.playMusic('game-calm');
     expect(service.musicTrack()).toBe('game-calm');
-    service.playMusic('game');
-    expect(service.musicTrack()).toBe('game');
+    service.playMusic('game-stress');
+    expect(service.musicTrack()).toBe('game-stress');
+    const tracks = (service as unknown as { tracks: Map<string, HTMLAudioElement> }).tracks;
+    expect(tracks.get('game-stress')?.src).toContain('assets/audios/juego-stress.mp3');
   });
 
   it('usa un volumen bajo y homogéneo para todas las pistas', () => {
+    expect(MUSIC_TRACK_VOLUME.menu).toBe(MUSIC_TRACK_VOLUME['game-stress']);
     expect(MUSIC_TRACK_VOLUME.menu).toBe(MUSIC_TRACK_VOLUME.game);
     expect(MUSIC_TRACK_VOLUME.menu).toBe(MUSIC_TRACK_VOLUME['game-calm']);
     expect(MUSIC_TRACK_VOLUME.menu).toBeGreaterThan(0);
@@ -196,20 +199,20 @@ describe('AudioService', () => {
     Object.defineProperty(calm, 'paused', { configurable: true, value: false });
     calm.volume = MUSIC_TRACK_VOLUME['game-calm'];
 
-    service.transitionMusic('game', { fadeOutMs: 400, fadeInMs: 600 });
-    expect(service.musicTrack()).toBe('game');
+    service.transitionMusic('game-stress', { fadeOutMs: 400, fadeInMs: 600 });
+    expect(service.musicTrack()).toBe('game-stress');
     vi.advanceTimersByTime(200);
     expect(calm.volume).toBeLessThan(MUSIC_TRACK_VOLUME['game-calm']);
-    expect(tracks.has('game')).toBe(false);
+    expect(tracks.has('game-stress')).toBe(false);
 
     vi.advanceTimersByTime(220);
-    const sudden = tracks.get('game')!;
+    const sudden = tracks.get('game-stress')!;
     expect(sudden).toBeTruthy();
-    expect(sudden.volume).toBeLessThan(MUSIC_TRACK_VOLUME.game);
+    expect(sudden.volume).toBeLessThan(MUSIC_TRACK_VOLUME['game-stress']);
     vi.advanceTimersByTime(300);
     expect(sudden.volume).toBeGreaterThan(0);
-    expect(sudden.volume).toBeLessThan(MUSIC_TRACK_VOLUME.game);
+    expect(sudden.volume).toBeLessThan(MUSIC_TRACK_VOLUME['game-stress']);
     vi.advanceTimersByTime(320);
-    expect(sudden.volume).toBeCloseTo(MUSIC_TRACK_VOLUME.game, 3);
+    expect(sudden.volume).toBeCloseTo(MUSIC_TRACK_VOLUME['game-stress'], 3);
   });
 });

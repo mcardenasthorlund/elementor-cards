@@ -23,7 +23,13 @@ const GAME_MUSIC: readonly GameMusicCredit[] = [
     url: 'https://www.youtube.com/watch?v=4DFbFDcE_Bg',
   },
   {
-    usageKey: 'maniac.musicBattle',
+    usageKey: 'maniac.musicSuddenDeath',
+    title: 'ONE BOUNCE (8 Killers Vs 1 Survivor) | Die Of Death OST',
+    artist: 'Imperfect',
+    url: 'https://www.youtube.com/watch?v=Ut7sGK_vUR4',
+  },
+  {
+    usageKey: 'maniac.musicStory',
     title: 'Acheron Full Showcase',
     artist: 'Riot',
     url: 'https://www.youtube.com/watch?v=WsP98Tu0YSo',

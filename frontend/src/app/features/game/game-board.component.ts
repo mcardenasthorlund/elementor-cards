@@ -835,10 +835,10 @@ export class GameBoardComponent {
         return;
       }
       if (phase !== 'PLAY' || intro) return;
-      const target = sudden ? 'game' : 'game-calm';
+      const target = sudden ? 'game-stress' : 'game-calm';
       if (untracked(() => this.audio.musicTrack()) === target) return;
       if (sudden) {
-        this.audio.transitionMusic('game', { fadeOutMs: 800, fadeInMs: 1200 });
+        this.audio.transitionMusic('game-stress', { fadeOutMs: 800, fadeInMs: 1200 });
       } else {
         this.audio.playMusic('game-calm', { fadeInMs: 700 });
       }

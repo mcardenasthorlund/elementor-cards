@@ -14,6 +14,14 @@ describe('AssetPreloadService', () => {
     expect(urls.some((url) => url.includes('/story/intro/voice/'))).toBe(false);
   });
 
+  it('incluye las pistas de audio del juego, incluida la de sudden death', () => {
+    const urls = START_PRELOAD_ASSETS.map((asset) => asset.url);
+    expect(urls).toContain('assets/audios/menu.mp3');
+    expect(urls).toContain('assets/audios/juego-tranquilo.mp3');
+    expect(urls).toContain('assets/audios/juego-stress.mp3');
+    expect(urls).toContain('assets/audios/juego.mp3');
+  });
+
   it('carga y decodifica cada imagen una sola vez', async () => {
     const created: string[] = [];
     const decoded: string[] = [];
