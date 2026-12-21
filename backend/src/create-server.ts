@@ -18,12 +18,20 @@ import {
   type PlayerIntent,
   type RoomAck,
   type RoomMode,
+  type ServerStatus,
   type ServerToClientEvents,
   type SocketError,
   type StickerId,
 } from '../../shared/src/index';
+import { AdminAuth } from './admin-auth';
 import { MatchController, MatchError } from './match-controller';
-import { AccountError, AccountStore, type AccountUser } from './account-store';
+import {
+  AccountError,
+  AccountStore,
+  type AccountUser,
+  type AdminUserSummary,
+} from './account-store';
+import { SettingsStore, type ServerSettings } from './settings-store';
 import { RoomError, RoomManager, type Room, type RoomPlayer } from './room-manager';
 import { TurnClock } from './turn-clock';
 
@@ -50,6 +58,12 @@ export interface ElementalServerOptions {
   battleIntroMs?: number;
   /** Directorio de datos de cuentas y progreso (tests). */
   dataDir?: string;
+  /** Credenciales del panel de administración (tests). */
+  adminUsername?: string;
+  adminPassword?: string;
+  /** Ajustes iniciales si aún no existe settings.json (tests). */
+  maxRooms?: number;
+  maintenance?: boolean;
 }
 
 export interface ElementalServer {
@@ -59,6 +73,8 @@ export interface ElementalServer {
   rooms: RoomManager;
   controller: MatchController;
   accounts: AccountStore;
+  settings: SettingsStore;
+  adminAuth: AdminAuth;
   close: () => Promise<void>;
 }
 
@@ -90,6 +106,33 @@ const STICKER_WINDOW_MS = 12_000;
 const STICKER_MAX_PER_WINDOW = 6;
 const SESSION_COOKIE = 'elemental_session';
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+const ADMIN_COOKIE = 'elemental_admin';
+const ADMIN_MAX_AGE_SECONDS = 12 * 60 * 60;
+const adminLoginSchema = z.object({
+  username: z.string().trim().min(1).max(64),
+  password: z.string().min(1).max(256),
+});
+const adminCreateUserSchema = z.object({
+  username: z.string().max(64),
+  password: z.string().max(128),
+  avatar: z.unknown().optional(),
+});
+const adminUpdateUserSchema = z
+  .object({
+    password: z.string().max(128).optional(),
+    disabled: z.boolean().optional(),
+  })
+  .refine((value) => value.password !== undefined || value.disabled !== undefined, {
+    message: 'Indica una contraseña o el estado de la cuenta.',
+  });
+const adminSettingsSchema = z
+  .object({
+    maxRooms: z.number().int().min(1).max(1000).optional(),
+    maintenance: z.boolean().optional(),
+  })
+  .refine((value) => value.maxRooms !== undefined || value.maintenance !== undefined, {
+    message: 'Indica el límite de salas o el modo mantenimiento.',
+  });
 
 function readCookie(header: string | undefined, name: string): string | undefined {
   if (!header) return undefined;
@@ -115,12 +158,14 @@ function setSessionCookie(
   response: express.Response,
   token: string,
   maxAgeSeconds: number,
+  cookieName = SESSION_COOKIE,
+  sameSite: 'Lax' | 'Strict' = 'Lax',
 ): void {
   const secure =
     request.secure || request.headers['x-forwarded-proto'] === 'https';
   response.setHeader(
     'Set-Cookie',
-    `${SESSION_COOKIE}=${encodeURIComponent(token)}; Max-Age=${maxAgeSeconds}; Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`,
+    `${cookieName}=${encodeURIComponent(token)}; Max-Age=${maxAgeSeconds}; Path=/; HttpOnly; SameSite=${sameSite}${secure ? '; Secure' : ''}`,
   );
 }
 
@@ -260,6 +305,15 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
   app.use(express.json({ limit: '32kb' }));
 
   const accounts = new AccountStore(options.dataDir);
+  const settings = new SettingsStore(accounts.dataDir, {
+    maxRooms: options.maxRooms,
+    maintenance: options.maintenance,
+  });
+  const adminAuth = new AdminAuth({
+    username: options.adminUsername,
+    password: options.adminPassword,
+  });
+  const adminLoginAttempts = new Map<string, { count: number; resetAt: number }>();
 
   const sendAccountError = (response: express.Response, error: unknown): void => {
     if (error instanceof AccountError) {
@@ -399,6 +453,223 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
   const rooms = new RoomManager({ ttlMs: options.ttlMs, debugTools });
   const controller = new MatchController(rooms, options.battleIntroMs);
 
+  const publicStatus = (): ServerStatus => {
+    const current = settings.get();
+    const activeRooms = rooms.activeCount();
+    return {
+      maintenance: current.maintenance,
+      maxRooms: current.maxRooms,
+      activeRooms,
+      canCreateRoom: !current.maintenance && activeRooms < current.maxRooms,
+    };
+  };
+
+  let lastServerStatus = '';
+  const broadcastServerStatus = (): void => {
+    const status = publicStatus();
+    const serialized = JSON.stringify(status);
+    if (serialized === lastServerStatus) return;
+    lastServerStatus = serialized;
+    io.emit('server:status', status);
+  };
+
+  const adminRoomSummary = (room: Room) => ({
+    code: room.code,
+    mode: room.mode,
+    status: room.status,
+    maxPlayers: room.maxPlayers,
+    createdAt: room.createdAt,
+    lastActivity: room.lastActivity,
+    players: (['P1', 'P2', 'P3', 'P4'] as const).flatMap((id) => {
+      const player = room.players[id];
+      if (!player) return [];
+      return [
+        {
+          id: player.id,
+          name: player.name,
+          connected: player.connected,
+          ready: room.state?.players[id]?.ready ?? false,
+          userId: player.userId ?? null,
+        },
+      ];
+    }),
+    game: room.state
+      ? {
+          phase: room.state.phase,
+          turnNumber: room.state.turnNumber,
+          activePlayer: room.state.activePlayer,
+          winner: room.state.winner,
+        }
+      : null,
+  });
+
+  const requireAdmin: express.RequestHandler = (request, response, next) => {
+    if (!adminAuth.enabled) {
+      response.status(503).json({
+        error: 'El panel de administración no está configurado.',
+        code: 'ADMIN_DISABLED',
+      });
+      return;
+    }
+    const username = adminAuth.verify(readCookie(request.headers.cookie, ADMIN_COOKIE));
+    if (!username) {
+      response.status(401).json({ error: 'No autenticado.', code: 'ADMIN_UNAUTHORIZED' });
+      return;
+    }
+    next();
+  };
+
+  app.get('/api/server/status', (_request, response) => {
+    response.json(publicStatus());
+  });
+
+  app.post('/api/admin/login', (request, response) => {
+    if (!adminAuth.enabled) {
+      response.status(503).json({
+        error: 'El panel de administración no está configurado.',
+        code: 'ADMIN_DISABLED',
+      });
+      return;
+    }
+    const parsed = adminLoginSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: 'Credenciales no válidas.' });
+      return;
+    }
+    const attemptKey = request.ip ?? 'unknown';
+    const now = Date.now();
+    const attempts = adminLoginAttempts.get(attemptKey);
+    if (attempts && attempts.resetAt > now && attempts.count >= 5) {
+      response.status(429).json({
+        error: 'Demasiados intentos. Espera un minuto antes de volver a intentarlo.',
+      });
+      return;
+    }
+    const token = adminAuth.login(parsed.data.username, parsed.data.password);
+    if (!token) {
+      adminLoginAttempts.set(attemptKey, {
+        count: attempts && attempts.resetAt > now ? attempts.count + 1 : 1,
+        resetAt: attempts && attempts.resetAt > now ? attempts.resetAt : now + 60_000,
+      });
+      response.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+      return;
+    }
+    adminLoginAttempts.delete(attemptKey);
+    setSessionCookie(request, response, token, ADMIN_MAX_AGE_SECONDS, ADMIN_COOKIE, 'Strict');
+    response.json({ ok: true, username: adminAuth.username });
+  });
+
+  app.post('/api/admin/logout', (request, response) => {
+    adminAuth.logout(readCookie(request.headers.cookie, ADMIN_COOKIE));
+    setSessionCookie(request, response, '', 0, ADMIN_COOKIE, 'Strict');
+    response.status(204).end();
+  });
+
+  app.get('/api/admin/session', (request, response) => {
+    if (!adminAuth.enabled) {
+      response.status(503).json({
+        error: 'El panel de administración no está configurado.',
+        code: 'ADMIN_DISABLED',
+      });
+      return;
+    }
+    const username = adminAuth.verify(readCookie(request.headers.cookie, ADMIN_COOKIE));
+    if (!username) {
+      response.status(401).json({ error: 'No autenticado.', code: 'ADMIN_UNAUTHORIZED' });
+      return;
+    }
+    response.json({ authenticated: true, username });
+  });
+
+  app.get('/api/admin/status', requireAdmin, async (_request, response) => {
+    try {
+      const users = await accounts.accountStats();
+      const roomList = rooms.list().map(adminRoomSummary);
+      response.json({
+        server: {
+          uptime: process.uptime(),
+          now: Date.now(),
+          version: process.env['npm_package_version'] ?? '0.4.0-beta',
+        },
+        settings: settings.get(),
+        publicStatus: publicStatus(),
+        users,
+        rooms: {
+          active: rooms.activeCount(),
+          total: roomList.length,
+          list: roomList,
+        },
+      });
+    } catch {
+      response.status(500).json({ error: 'No se pudo cargar el estado del servidor.' });
+    }
+  });
+
+  app.get('/api/admin/users', requireAdmin, async (_request, response) => {
+    try {
+      const users: AdminUserSummary[] = await accounts.listUsers();
+      response.json({ users });
+    } catch {
+      response.status(500).json({ error: 'No se pudieron cargar los usuarios.' });
+    }
+  });
+
+  app.post('/api/admin/users', requireAdmin, async (request, response) => {
+    const parsed = adminCreateUserSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: 'Datos de cuenta no válidos.' });
+      return;
+    }
+    try {
+      const user = await accounts.adminCreate(
+        parsed.data.username,
+        parsed.data.password,
+        parsed.data.avatar,
+      );
+      response.status(201).json({ user });
+    } catch (error) {
+      sendAccountError(response, error);
+    }
+  });
+
+  app.patch('/api/admin/users/:id', requireAdmin, async (request, response) => {
+    const parsed = adminUpdateUserSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: 'Datos de usuario no válidos.' });
+      return;
+    }
+    try {
+      const user = await accounts.adminUpdate(String(request.params['id'] ?? ''), parsed.data);
+      response.json({ user });
+    } catch (error) {
+      sendAccountError(response, error);
+    }
+  });
+
+  app.delete('/api/admin/users/:id', requireAdmin, async (request, response) => {
+    try {
+      await accounts.adminDelete(String(request.params['id'] ?? ''));
+      response.status(204).end();
+    } catch (error) {
+      sendAccountError(response, error);
+    }
+  });
+
+  app.patch('/api/admin/settings', requireAdmin, async (request, response) => {
+    const parsed = adminSettingsSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: 'Ajustes no válidos.' });
+      return;
+    }
+    try {
+      const updated: ServerSettings = await settings.update(parsed.data);
+      broadcastServerStatus();
+      response.json({ settings: updated, publicStatus: publicStatus() });
+    } catch {
+      response.status(500).json({ error: 'No se pudieron guardar los ajustes.' });
+    }
+  });
+
   const broadcastRoom = (room: Room): void => {
     io.to(room.code).emit('room:update', rooms.toRoomView(room));
   };
@@ -499,10 +770,33 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
   });
 
   io.on('connection', (socket) => {
+    socket.emit('server:status', publicStatus());
+
     socket.on('room:create', (payload, ack) => {
       const parsed = createSchema.safeParse(payload);
       if (!parsed.success) {
         ack?.({ ok: false, error: socketError('INVALID_PAYLOAD', 'Nombre no válido.') });
+        return;
+      }
+      const currentSettings = settings.get();
+      if (currentSettings.maintenance) {
+        ack?.({
+          ok: false,
+          error: socketError(
+            'MAINTENANCE_MODE',
+            'El servidor está en mantenimiento. No se pueden crear partidas online.',
+          ),
+        });
+        return;
+      }
+      if (rooms.activeCount() >= currentSettings.maxRooms) {
+        ack?.({
+          ok: false,
+          error: socketError(
+            'ROOM_LIMIT_REACHED',
+            'Todas las salas están ocupadas. Inténtalo de nuevo más tarde.',
+          ),
+        });
         return;
       }
       try {
@@ -510,6 +804,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
           mode: parsed.data.mode as RoomMode | undefined,
           maxPlayers: parsed.data.maxPlayers,
           avatar: socket.data.user?.avatar,
+          userId: socket.data.user?.id,
         });
         attach(socket, room, player);
         const response: RoomAck = {
@@ -522,6 +817,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         };
         ack?.(response);
         broadcastRoom(room);
+        broadcastServerStatus();
       } catch (error) {
         ack?.({ ok: false, error: toSocketError(error) });
       }
@@ -533,11 +829,22 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         ack?.({ ok: false, error: socketError('INVALID_PAYLOAD', 'Código o nombre no válido.') });
         return;
       }
+      if (settings.get().maintenance) {
+        ack?.({
+          ok: false,
+          error: socketError(
+            'MAINTENANCE_MODE',
+            'El servidor está en mantenimiento. No se pueden iniciar partidas online.',
+          ),
+        });
+        return;
+      }
       try {
         const { room, player } = rooms.join(
           parsed.data.code,
           socket.data.user?.username ?? parsed.data.name,
           socket.data.user?.avatar,
+          socket.data.user?.id,
         );
         attach(socket, room, player);
         syncClock(room);
@@ -552,6 +859,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         ack?.(response);
         broadcastRoom(room);
         broadcastGame(room);
+        broadcastServerStatus();
       } catch (error) {
         ack?.({ ok: false, error: toSocketError(error) });
       }
@@ -583,6 +891,16 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         ack?.({
           ok: false,
           error: socketError('ROOM_NOT_ACTIVE', 'La partida ya ha comenzado.'),
+        });
+        return;
+      }
+      if (settings.get().maintenance) {
+        ack?.({
+          ok: false,
+          error: socketError(
+            'MAINTENANCE_MODE',
+            'El servidor está en mantenimiento. No se pueden iniciar partidas online.',
+          ),
         });
         return;
       }
@@ -653,6 +971,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
       rooms.leave(code);
       socket.data.roomCode = undefined;
       socket.data.playerId = undefined;
+      broadcastServerStatus();
     });
 
     socket.on('game:intent', (payload, ack) => {
@@ -815,6 +1134,16 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
         });
         return;
       }
+      if (parsed.data.type === 'rematch' && settings.get().maintenance) {
+        ack?.({
+          ok: false,
+          error: socketError(
+            'MAINTENANCE_MODE',
+            'El servidor está en mantenimiento. No se pueden iniciar nuevas partidas.',
+          ),
+        });
+        return;
+      }
 
       try {
         const result = controller.handle(room, playerId, parsed.data as GameAction);
@@ -829,6 +1158,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
           broadcastGame(room, result.events, result.fx);
         }
         io.to(room.code).emit('game:intent', { playerId, intent: { type: 'idle' } });
+        broadcastServerStatus();
         ack?.({ ok: true });
       } catch (error) {
         ack?.({ ok: false, error: toSocketError(error) });
@@ -856,6 +1186,7 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
             clocks.get(code)?.stop();
             clocks.delete(code);
           }
+          if (removed.length > 0) broadcastServerStatus();
         }, 60_000);
   cleanupInterval?.unref?.();
 
@@ -878,6 +1209,8 @@ export function createElementalServer(options: ElementalServerOptions = {}): Ele
     rooms,
     controller,
     accounts,
+    settings,
+    adminAuth,
     close,
   };
 }

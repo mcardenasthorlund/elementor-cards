@@ -44,5 +44,9 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/story/story-world.component').then((m) => m.StoryWorldComponent),
   },
+  {
+    path: 'admin',
+    loadComponent: () => import('./features/admin/admin.component').then((m) => m.AdminComponent),
+  },
   { path: '**', redirectTo: '' },
 ];

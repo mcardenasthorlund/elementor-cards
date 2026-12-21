@@ -80,6 +80,23 @@ import { ModeIntroService } from './mode-intro.service';
                 <span class="block text-[9px] font-bold uppercase tracking-[0.22em] text-violet-300">
                   {{ i18n.t('home.duelTag') }}
                 </span>
+                @if (onlineNotice(); as notice) {
+                  <span
+                    class="mt-1 inline-flex rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-wider"
+                    [class.border-amber-300/40]="notice === 'maintenance'"
+                    [class.bg-amber-400/15]="notice === 'maintenance'"
+                    [class.text-amber-200]="notice === 'maintenance'"
+                    [class.border-rose-300/40]="notice === 'roomsFull'"
+                    [class.bg-rose-400/15]="notice === 'roomsFull'"
+                    [class.text-rose-200]="notice === 'roomsFull'"
+                  >
+                    {{
+                      notice === 'maintenance'
+                        ? i18n.t('online.badgeMaintenance')
+                        : i18n.t('online.badgeRoomsFull')
+                    }}
+                  </span>
+                }
                 <span class="mt-0.5 block text-lg font-black leading-tight text-white">
                   {{ i18n.t('home.casualMode') }}
                 </span>
@@ -109,6 +126,23 @@ import { ModeIntroService } from './mode-intro.service';
                 <span class="block text-[9px] font-bold uppercase tracking-[0.22em] text-amber-300">
                   {{ i18n.t('home.royaleMode') }}
                 </span>
+                @if (onlineNotice(); as notice) {
+                  <span
+                    class="mt-1 inline-flex rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-wider"
+                    [class.border-amber-300/40]="notice === 'maintenance'"
+                    [class.bg-amber-400/15]="notice === 'maintenance'"
+                    [class.text-amber-200]="notice === 'maintenance'"
+                    [class.border-rose-300/40]="notice === 'roomsFull'"
+                    [class.bg-rose-400/15]="notice === 'roomsFull'"
+                    [class.text-rose-200]="notice === 'roomsFull'"
+                  >
+                    {{
+                      notice === 'maintenance'
+                        ? i18n.t('online.badgeMaintenance')
+                        : i18n.t('online.badgeRoomsFull')
+                    }}
+                  </span>
+                }
                 <span class="mt-0.5 block text-lg font-black leading-tight text-white">
                   {{ i18n.t('home.playRoyale') }}
                 </span>
@@ -462,6 +496,19 @@ export class HomeComponent {
   private readonly router = inject(Router);
   private readonly modeIntro = inject(ModeIntroService);
   private readonly audio = inject(AudioService);
+
+  protected readonly serverStatus = this.online.serverStatus;
+  protected readonly onlineNotice = computed<'maintenance' | 'roomsFull' | null>(() => {
+    const status = this.serverStatus();
+    if (!status) return null;
+    if (status.maintenance) return 'maintenance';
+    if (status.activeRooms >= status.maxRooms) return 'roomsFull';
+    return null;
+  });
+
+  constructor() {
+    void this.online.refreshServerStatus();
+  }
 
   private readonly difficultyKeys: Record<BotDifficulty, 'difficulty.easy' | 'difficulty.normal' | 'difficulty.hard' | 'difficulty.expert'> = {
     easy: 'difficulty.easy',

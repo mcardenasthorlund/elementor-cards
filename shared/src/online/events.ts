@@ -39,6 +39,14 @@ export interface SocketError {
   message: string;
 }
 
+/** Estado público del servidor para informar de mantenimiento o aforo completo. */
+export interface ServerStatus {
+  maintenance: boolean;
+  maxRooms: number;
+  activeRooms: number;
+  canCreateRoom: boolean;
+}
+
 export interface GameUpdate {
   version: number;
   view: GameView;
@@ -151,4 +159,5 @@ export interface ServerToClientEvents {
   'sticker:received': (sticker: StickerReceived) => void;
   'game:error': (error: SocketError) => void;
   'room:closed': (reason: string) => void;
+  'server:status': (status: ServerStatus) => void;
 }

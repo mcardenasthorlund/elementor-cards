@@ -15,6 +15,7 @@ import type {
   RoomAck,
   RoomMode,
   RoomView,
+  ServerStatus,
   ServerToClientEvents,
   StickerId,
   StickerReceived,
@@ -101,6 +102,8 @@ export class OnlineGameService {
   readonly rivalIntent = signal<IntentUpdate | null>(null);
   readonly intents = signal<Partial<Record<PlayerId, PlayerIntent>>>({});
   readonly error = signal<string | null>(null);
+  readonly errorCode = signal<string | null>(null);
+  readonly serverStatus = signal<ServerStatus | null>(null);
   readonly playerId = signal<PlayerId | null>(null);
   readonly roomCode = signal<string | null>(null);
   readonly stickersMuted = signal<boolean>(readStickerMuted());
@@ -170,9 +173,13 @@ export class OnlineGameService {
 
     socket.on('connect', () => {
       this.connection.set('online');
+      void this.refreshServerStatus();
       if (this.room() || this.view()) {
         void this.tryReconnect();
       }
+    });
+    socket.on('server:status', (status) => {
+      this.serverStatus.set(status);
     });
     socket.on('disconnect', () => {
       this.connection.set('reconnecting');
@@ -207,6 +214,18 @@ export class OnlineGameService {
     });
   }
 
+  /** Consulta el estado público del servidor (mantenimiento y aforo). */
+  async refreshServerStatus(): Promise<void> {
+    try {
+      const response = await fetch('/api/server/status', { cache: 'no-store' });
+      if (!response.ok) return;
+      const status = (await response.json()) as ServerStatus;
+      this.serverStatus.set(status);
+    } catch {
+      // Si el servidor no responde se conserva el último estado conocido.
+    }
+  }
+
   async restoreSession(): Promise<boolean> {
     const stored = this.readSession();
     if (!stored) return false;
@@ -229,7 +248,10 @@ export class OnlineGameService {
     )
       .then((response) => {
         if (!response.ok) {
-          this.showError(response.error.message);
+          this.showError(response.error.message, response.error.code);
+          if (response.error.code === 'MAINTENANCE_MODE' || response.error.code === 'ROOM_LIMIT_REACHED') {
+            void this.refreshServerStatus();
+          }
           return false;
         }
         this.applyRoomAck(response);
@@ -248,7 +270,8 @@ export class OnlineGameService {
     return this.ack<GameActionAck>((callback) => socket.emit('room:start', callback))
       .then((response) => {
         if (!response.ok) {
-          if (response.error) this.showError(response.error.message);
+          if (response.error) this.showError(response.error.message, response.error.code);
+          if (response.error?.code === 'MAINTENANCE_MODE') void this.refreshServerStatus();
           return false;
         }
         return true;
@@ -268,7 +291,8 @@ export class OnlineGameService {
     )
       .then((response) => {
         if (!response.ok) {
-          this.showError(response.error.message);
+          this.showError(response.error.message, response.error.code);
+          if (response.error.code === 'MAINTENANCE_MODE') void this.refreshServerStatus();
           return false;
         }
         this.applyRoomAck(response);
@@ -418,6 +442,7 @@ export class OnlineGameService {
 
   clearError(): void {
     this.error.set(null);
+    this.errorCode.set(null);
   }
 
   private receiveSticker(sticker: StickerReceived): void {
@@ -1028,10 +1053,20 @@ export class OnlineGameService {
     this.activeSticker.set(null);
   }
 
-  private showError(message: string): void {
-    this.error.set(message);
+  private showError(message: string, code?: string): void {
+    this.errorCode.set(code ?? null);
+    const key =
+      code === 'MAINTENANCE_MODE'
+        ? 'online.blockedMaintenance'
+        : code === 'ROOM_LIMIT_REACHED'
+          ? 'online.blockedRoomsFull'
+          : null;
+    this.error.set(key ? this.i18n.t(key) : message);
     if (this.errorTimer) clearTimeout(this.errorTimer);
-    this.errorTimer = setTimeout(() => this.error.set(null), 3500);
+    this.errorTimer = setTimeout(() => {
+      this.error.set(null);
+      this.errorCode.set(null);
+    }, 3500);
   }
 
   private messageOf(error: unknown): string {

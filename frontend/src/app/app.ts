@@ -38,7 +38,10 @@ export class App {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly started = signal(false);
+  // El panel de administración es independiente del start gate y de la música del juego.
+  protected readonly started = signal(
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'),
+  );
 
   constructor() {
     this.router.events
@@ -49,7 +52,11 @@ export class App {
       .subscribe((event) => {
         if (!this.started()) return;
         const path = event.urlAfterRedirects.split('?')[0] ?? '';
-        if (!GAME_ROUTES.has(path) && !SELF_MANAGED_MUSIC_ROUTES.has(path)) {
+        if (
+          !path.startsWith('/admin') &&
+          !GAME_ROUTES.has(path) &&
+          !SELF_MANAGED_MUSIC_ROUTES.has(path)
+        ) {
           this.audio.playMusic('menu');
         }
       });

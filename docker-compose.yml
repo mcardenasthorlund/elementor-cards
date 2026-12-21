@@ -8,6 +8,13 @@ services:
       PORT: "3000"
       ROOM_TTL_MS: "7200000"
       DATA_DIR: "/app/data"
+      # Panel de administración en /admin. Sin ADMIN_PASSWORD el panel queda deshabilitado.
+      ADMIN_USERNAME: "admin"
+      # ADMIN_PASSWORD: "cambia-esta-contrasena"
+      # Límite inicial de salas activas (luego se puede cambiar desde /admin).
+      MAX_ROOMS: "20"
+      # Mantenimiento inicial (luego se puede activar/desactivar desde /admin).
+      MAINTENANCE_MODE: "false"
     volumes:
       - elementfights-data:/app/data
     expose:

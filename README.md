@@ -82,6 +82,27 @@ npm run test:frontend  # solo Angular
 npm run test:backend   # solo backend
 ```
 
+### Panel de administración y ajustes del servidor
+
+El backend sirve un panel de administración en **`/admin`** para consultar y
+gestionar usuarios, avatares, progreso de historia, salas activas y métricas del
+servidor.
+
+Variables de entorno:
+
+- `ADMIN_USERNAME` (por defecto `admin`) y `ADMIN_PASSWORD`: credenciales del
+  panel. Si `ADMIN_PASSWORD` no está definida, `/admin` queda deshabilitado.
+- `MAX_ROOMS` (por defecto `20`): máximo inicial de salas activas simultáneas.
+- `MAINTENANCE_MODE` (`true`/`false`, por defecto `false`): mantenimiento inicial.
+  En mantenimiento se bloquean crear sala, unirse, iniciar y la revancha; las
+  partidas ya en curso continúan.
+
+El límite de salas y el modo mantenimiento se pueden cambiar en caliente desde
+`/admin`; los valores se guardan en `<DATA_DIR>/settings.json` y prevalecen tras
+reiniciar. Las salas en espera o en partida ocupan cupo; las terminadas lo
+liberan. El frontend del juego muestra avisos de mantenimiento o de salas
+completas en Inicio y en el lobby online.
+
 ---
 
 ## Estructura

@@ -86,6 +86,39 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
             : 'flex flex-1 flex-col items-center justify-center py-6'
         "
       >
+        @if (!restoring() && (maintenance() || roomsFull())) {
+          <div
+            class="mb-3 w-full max-w-md rounded-2xl border px-4 py-3 text-left"
+            [class.border-amber-300/40]="maintenance()"
+            [class.bg-amber-400/10]="maintenance()"
+            [class.border-rose-300/40]="!maintenance() && roomsFull()"
+            [class.bg-rose-400/10]="!maintenance() && roomsFull()"
+            role="status"
+          >
+            <p
+              class="text-[10px] font-black uppercase tracking-[0.2em]"
+              [class.text-amber-200]="maintenance()"
+              [class.text-rose-200]="!maintenance() && roomsFull()"
+            >
+              {{
+                maintenance()
+                  ? i18n.t('online.statusMaintenanceTitle')
+                  : i18n.t('online.statusRoomsFullTitle')
+              }}
+            </p>
+            <p class="mt-1 text-xs leading-relaxed text-slate-300">
+              {{
+                maintenance()
+                  ? i18n.t('online.statusMaintenanceText')
+                  : i18n.t('online.statusRoomsFullText', {
+                      active: serverStatus()?.activeRooms ?? 0,
+                      max: serverStatus()?.maxRooms ?? 0,
+                    })
+              }}
+            </p>
+          </div>
+        }
+
         @if (restoring()) {
           <div
             [class]="
@@ -172,7 +205,7 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
                     <button
                       type="button"
                       class="mt-3 w-full rounded-xl bg-amber-300 px-4 py-2.5 text-xs font-black text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-40"
-                      [disabled]="!room.canStart || busy()"
+                      [disabled]="!room.canStart || busy() || maintenance()"
                       (click)="startRoom()"
                     >
                       {{ i18n.t('royale.start') }}
@@ -252,11 +285,16 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
             <button
               type="button"
               class="mt-4 w-full rounded-2xl bg-gradient-to-r from-violet-300 to-fuchsia-300 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg shadow-violet-500/20 transition hover:from-violet-200 hover:to-fuchsia-200 disabled:cursor-not-allowed disabled:opacity-40"
-              [disabled]="busy()"
+              [disabled]="busy() || createBlocked()"
               (click)="create()"
             >
               {{ busy() ? i18n.t('lobby.creating') : i18n.t('lobby.createRoom') }}
             </button>
+            @if (serverStatus(); as status) {
+              <p class="mt-2 text-center text-[10px] font-semibold text-slate-500">
+                {{ i18n.t('online.statusRoomsCounter', { active: status.activeRooms, max: status.maxRooms }) }}
+              </p>
+            }
 
             <div class="my-5 flex items-center gap-3">
               <span class="h-px flex-1 bg-white/10"></span>
@@ -269,15 +307,16 @@ import { RulesModalComponent } from '../../shared/components/rules-modal.compone
                 type="text"
                 maxlength="8"
                 [value]="code()"
+                [disabled]="maintenance()"
                 (input)="updateCode($event)"
-                class="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 font-mono text-sm font-bold uppercase tracking-[0.16em] text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-300/60 focus:bg-white/10"
+                class="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 font-mono text-sm font-bold uppercase tracking-[0.16em] text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-300/60 focus:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
                 placeholder="ELM-49K"
                 (keydown.enter)="join()"
               />
               <button
                 type="button"
                 class="rounded-xl bg-white px-4 py-2.5 text-xs font-black text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
-                [disabled]="busy() || code().trim().length < 3"
+                [disabled]="busy() || maintenance() || code().trim().length < 3"
                 (click)="join()"
               >
                 {{ i18n.t('lobby.join') }}
@@ -330,6 +369,13 @@ export class OnlineLobbyComponent {
   protected readonly isRoyale = computed(() =>
     this.mode() ? this.mode() === 'royale' : this.router.url.startsWith('/royale'),
   );
+  protected readonly serverStatus = this.game.serverStatus;
+  protected readonly maintenance = computed(() => this.game.serverStatus()?.maintenance === true);
+  protected readonly roomsFull = computed(() => {
+    const status = this.game.serverStatus();
+    return Boolean(status && !status.maintenance && status.activeRooms >= status.maxRooms);
+  });
+  protected readonly createBlocked = computed(() => this.maintenance() || this.roomsFull());
 
   @HostListener('document:keydown.escape')
   protected closeOnEscape(): void {
@@ -353,6 +399,7 @@ export class OnlineLobbyComponent {
     if (savedName) this.name.set(savedName);
 
     this.game.connect();
+    void this.game.refreshServerStatus();
     this.restoring.set(true);
     void this.game.restoreSession().finally(() => this.restoring.set(false));
 
@@ -381,6 +428,10 @@ export class OnlineLobbyComponent {
   }
 
   protected async create(): Promise<void> {
+    if (this.createBlocked()) {
+      void this.game.refreshServerStatus();
+      return;
+    }
     this.busy.set(true);
     await this.game.createRoom(this.playerName(), {
       mode: this.isRoyale() ? 'royale' : 'duel',
@@ -391,6 +442,10 @@ export class OnlineLobbyComponent {
   }
 
   protected async startRoom(): Promise<void> {
+    if (this.maintenance()) {
+      void this.game.refreshServerStatus();
+      return;
+    }
     this.busy.set(true);
     await this.game.startRoom();
     this.busy.set(false);
@@ -399,7 +454,7 @@ export class OnlineLobbyComponent {
 
   protected async join(): Promise<void> {
     const code = this.code().trim();
-    if (code.length < 3) return;
+    if (code.length < 3 || this.maintenance()) return;
     this.busy.set(true);
     await this.game.joinRoom(code, this.playerName());
     this.busy.set(false);

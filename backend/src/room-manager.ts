@@ -12,6 +12,8 @@ export interface RoomPlayer {
   token: string;
   name: string;
   avatar: AvatarConfig;
+  /** Id de la cuenta registrada, si el jugador ha entrado con sesión. */
+  userId?: string;
   socketId: string | null;
   connected: boolean;
 }
@@ -79,7 +81,12 @@ export class RoomManager {
 
   create(
     name: string,
-    options: { mode?: RoomMode; maxPlayers?: number; avatar?: AvatarConfig } = {},
+    options: {
+      mode?: RoomMode;
+      maxPlayers?: number;
+      avatar?: AvatarConfig;
+      userId?: string;
+    } = {},
   ): { room: Room; player: RoomPlayer } {
     const code = this.generateCode();
     const mode = options.mode ?? 'duel';
@@ -90,6 +97,7 @@ export class RoomManager {
       token: randomUUID(),
       name: normalizeName(name),
       avatar: normalizeAvatar(options.avatar),
+      userId: options.userId,
       socketId: null,
       connected: false,
     };
@@ -118,6 +126,7 @@ export class RoomManager {
     codeInput: string,
     name: string,
     avatar?: AvatarConfig,
+    userId?: string,
   ): { room: Room; player: RoomPlayer } {
     const code = normalizeRoomCode(codeInput);
     const room = this.rooms.get(code);
@@ -136,6 +145,7 @@ export class RoomManager {
       token: randomUUID(),
       name: normalizeName(name),
       avatar: normalizeAvatar(avatar),
+      userId,
       socketId: null,
       connected: false,
     };
@@ -165,6 +175,20 @@ export class RoomManager {
 
   get(codeInput: string): Room | undefined {
     return this.rooms.get(normalizeRoomCode(codeInput));
+  }
+
+  /** Salas que ocupan aforo: en espera o con partida en curso. */
+  activeCount(): number {
+    let count = 0;
+    for (const room of this.rooms.values()) {
+      if (room.status !== 'FINISHED') count += 1;
+    }
+    return count;
+  }
+
+  /** Instantánea de todas las salas, incluidas las terminadas, para administración. */
+  list(): Room[] {
+    return [...this.rooms.values()];
   }
 
   attach(room: Room, player: RoomPlayer, socketId: string): void {
