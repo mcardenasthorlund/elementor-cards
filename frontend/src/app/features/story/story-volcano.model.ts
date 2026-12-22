@@ -3,7 +3,8 @@ import { rollPracticeCards } from './story-practice.model';
 
 export type VolcanoCell = 0 | 1 | 2 | 3;
 
-export const VOLCANO_SIZE = 21;
+export const VOLCANO_SIZE = 25;
+export const VOLCANO_LOGICAL_CELLS = 8;
 export const VOLCANO_PLAYER_RADIUS = 0.22;
 export const VOLCANO_PLAYER_SPEED = 2.75;
 export const VOLCANO_MAX_HP = 10;
@@ -11,6 +12,33 @@ export const VOLCANO_BOSS_HP = 30;
 export const VOLCANO_BOSS_RADIUS = 0.56;
 export const VOLCANO_ENEMY_RADIUS = 0.36;
 export const VOLCANO_FOV = (72 * Math.PI) / 180;
+export const VOLCANO_SPRITE_ASPECT = {
+  brute: 487 / 640,
+  hound: 633 / 640,
+  boss: 589 / 720,
+} as const;
+export const VOLCANO_ENEMY_HEIGHT_UNITS = { brute: 1.15, hound: 0.9 } as const;
+export const VOLCANO_BOSS_HEIGHT_UNITS = 2.35;
+export interface VolcanoViewport {
+  width: number;
+  height: number;
+}
+export const VOLCANO_DEFAULT_VIEWPORT: VolcanoViewport = { width: 1000, height: 700 };
+
+export interface VolcanoRenderProfile {
+  maxInternalWidth: number;
+  rayCount: number;
+  targetFps: number;
+}
+
+/** Perfil de calidad: los móviles usan menos resolución interna, rayos y fps. */
+export function volcanoRenderProfile(coarsePointer: boolean, cores = 8): VolcanoRenderProfile {
+  if (coarsePointer || cores <= 4) {
+    return { maxInternalWidth: 360, rayCount: 170, targetFps: 40 };
+  }
+  return { maxInternalWidth: 760, rayCount: 270, targetFps: 60 };
+}
+
 export const VOLCANO_SPRITES = {
   brute: 'assets/story/fuego/practice/enemy-brute.png',
   hound: 'assets/story/fuego/practice/enemy-hound.png',
@@ -144,25 +172,52 @@ export function normalizeAngle(angle: number): number {
  * bucles, arena del boss, puerta de lava y cámara final con altar.
  */
 export function buildVolcanoMaze(seed = 0x5f3759df): VolcanoGrid {
+  const logical = VOLCANO_LOGICAL_CELLS;
   const width = VOLCANO_SIZE;
   const height = VOLCANO_SIZE;
   const cells: VolcanoCell[][] = Array.from({ length: height }, () =>
     Array.from({ length: width }, () => 1 as VolcanoCell),
   );
   const rng = mulberry32(seed);
-  const stack: Array<[number, number]> = [[1, 19]];
-  cells[19]![1] = 0;
+
+  // Cada celda lógica es una sala de 2x2 celdas; las paredes ocupan 1 celda.
+  // Así todos los pasillos miden 2 celdas de ancho como mínimo.
+  const carveRoom = (cx: number, cy: number): void => {
+    for (let dy = 0; dy < 2; dy += 1) {
+      for (let dx = 0; dx < 2; dx += 1) {
+        cells[3 * cy + 1 + dy]![3 * cx + 1 + dx] = 0;
+      }
+    }
+  };
+  const carveLink = (cx: number, cy: number, nx: number, ny: number): void => {
+    if (nx !== cx) {
+      const wallX = 3 * Math.max(cx, nx);
+      for (let dy = 0; dy < 2; dy += 1) cells[3 * cy + 1 + dy]![wallX] = 0;
+    } else {
+      const wallY = 3 * Math.max(cy, ny);
+      for (let dx = 0; dx < 2; dx += 1) cells[wallY]![3 * cx + 1 + dx] = 0;
+    }
+  };
+
+  const visited: boolean[][] = Array.from({ length: logical }, () =>
+    Array.from({ length: logical }, () => false),
+  );
+  const start: [number, number] = [0, logical - 1];
+  const stack: Array<[number, number]> = [start];
+  visited[start[1]]![start[0]] = true;
+  carveRoom(start[0], start[1]);
 
   while (stack.length > 0) {
     const [cx, cy] = stack[stack.length - 1]!;
     const neighbors = shuffled(
       [
-        [cx + 2, cy],
-        [cx - 2, cy],
-        [cx, cy + 2],
-        [cx, cy - 2],
+        [cx + 1, cy],
+        [cx - 1, cy],
+        [cx, cy + 1],
+        [cx, cy - 1],
       ].filter(
-        ([nx, ny]) => nx >= 1 && nx < width - 1 && ny >= 1 && ny < height - 1 && cells[ny]![nx] === 1,
+        ([nx, ny]) =>
+          nx >= 0 && nx < logical && ny >= 0 && ny < logical && !visited[ny]![nx],
       ),
       rng,
     );
@@ -172,42 +227,80 @@ export function buildVolcanoMaze(seed = 0x5f3759df): VolcanoGrid {
       continue;
     }
     const [nx, ny] = next;
-    cells[(cy + ny) / 2]![(cx + nx) / 2] = 0;
-    cells[ny]![nx] = 0;
+    visited[ny]![nx] = true;
+    carveRoom(nx, ny);
+    carveLink(cx, cy, nx, ny);
     stack.push([nx, ny]);
   }
 
-  // Abre algunos bucles para que haya rutas alternativas y escapes.
-  for (let y = 2; y < height - 2; y += 1) {
-    for (let x = 2; x < width - 2; x += 1) {
-      if (cells[y]![x] !== 1) continue;
-      const horizontal = cells[y]![x - 1] === 0 && cells[y]![x + 1] === 0;
-      const vertical = cells[y - 1]![x] === 0 && cells[y + 1]![x] === 0;
-      if ((horizontal || vertical) && rng() < 0.16) cells[y]![x] = 0;
+  // Abre algunos bucles extra para que haya rutas alternativas.
+  for (let cy = 0; cy < logical; cy += 1) {
+    for (let cx = 0; cx < logical; cx += 1) {
+      if (cx + 1 < logical && cells[3 * cy + 1]![3 * (cx + 1)] === 1 && rng() < 0.18) {
+        carveLink(cx, cy, cx + 1, cy);
+      }
+      if (cy + 1 < logical && cells[3 * (cy + 1)]![3 * cx + 1] === 1 && rng() < 0.18) {
+        carveLink(cx, cy, cx, cy + 1);
+      }
     }
   }
 
-  const arena = { x0: 6, x1: 14, y0: 4, y1: 9 };
+  const arena = { x0: 8, x1: 16, y0: 6, y1: 13 };
+  const door = { x: 12, y: 5 };
+  const altar = { x: 12, y: 2 };
+  // Cámara final (filas 1-4, columnas 9-15).
+  for (let y = 1; y <= 4; y += 1) {
+    for (let x = 9; x <= 15; x += 1) cells[y]![x] = 0;
+  }
+  // Muro perimetral de la cámara y fila de la puerta de lava.
+  for (let y = 1; y <= 5; y += 1) {
+    cells[y]![8] = 1;
+    cells[y]![16] = 1;
+  }
+  for (let x = 8; x <= 16; x += 1) cells[5]![x] = 1;
+  cells[door.y]![door.x] = 2;
+  cells[altar.y]![altar.x] = 0;
+  // Arena del boss.
   for (let y = arena.y0; y <= arena.y1; y += 1) {
     for (let x = arena.x0; x <= arena.x1; x += 1) cells[y]![x] = 0;
   }
-  // Cámara final (filas 1-2) y puerta de lava en (10,3).
-  for (let y = 1; y <= 2; y += 1) {
-    for (let x = 7; x <= 13; x += 1) cells[y]![x] = 0;
-  }
-  const door = { x: 10, y: 3 };
-  const altar = { x: 10, y: 1 };
-  cells[door.y]![door.x] = 2;
-  // El altar se dibuja como sprite; su celda es transitable.
-  cells[altar.y]![altar.x] = 0;
 
+  // Elige como entrada la sala inferior con la vista recta más larga por el laberinto.
+  let spawn = { x: 2, y: 23 };
+  let spawnAngle = 0;
+  let bestSight = -1;
+  const sight = (x: number, y: number, angle: number): number => {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    for (let distance = 0.25; distance <= 20; distance += 0.25) {
+      const gx = Math.floor(x + cos * distance);
+      const gy = Math.floor(y + sin * distance);
+      if (cells[gy]?.[gx] !== 0) return distance;
+    }
+    return 20;
+  };
+  for (let cy = 5; cy < logical; cy += 1) {
+    for (let cx = 0; cx < logical; cx += 1) {
+      const sx = 3 * cx + 2;
+      const sy = 3 * cy + 2;
+      if (cells[Math.floor(sy)]?.[Math.floor(sx)] !== 0) continue;
+      for (const angle of [0, -Math.PI / 2, Math.PI, Math.PI / 2]) {
+        const distance = sight(sx, sy, angle);
+        if (distance > bestSight + 0.01) {
+          bestSight = distance;
+          spawn = { x: sx, y: sy };
+          spawnAngle = angle;
+        }
+      }
+    }
+  }
   return {
     width,
     height,
     cells,
-    spawn: { x: 7.5, y: 19.5 },
-    spawnAngle: 0,
-    bossSpawn: { x: 10.5, y: 6.5 },
+    spawn,
+    spawnAngle,
+    bossSpawn: { x: 12.5, y: 9.5 },
     door,
     altar,
     arena,
@@ -294,6 +387,99 @@ export function lineOfSight(
   return hit.distance >= dist - 0.08;
 }
 
+export interface VolcanoSpriteProjection {
+  visible: boolean;
+  screenX: number;
+  halfWidth: number;
+  top: number;
+  bottom: number;
+  distance: number;
+  relativeAngle: number;
+}
+
+/**
+ * Proyección de un sprite a pantalla. La usan tanto el renderizador como la
+ * detección de impactos para que el área de daño coincida con lo que se ve.
+ */
+export function projectVolcanoSprite(
+  cameraX: number,
+  cameraY: number,
+  cameraAngle: number,
+  targetX: number,
+  targetY: number,
+  heightUnits: number,
+  spriteAspect: number,
+  viewport: VolcanoViewport,
+  fov = VOLCANO_FOV,
+  horizonFraction = 0.5,
+  wallScaleFactor = 0.92,
+): VolcanoSpriteProjection {
+  const dx = targetX - cameraX;
+  const dy = targetY - cameraY;
+  const distance = Math.hypot(dx, dy);
+  if (distance < 0.15 || viewport.width <= 0 || viewport.height <= 0) {
+    return {
+      visible: false,
+      screenX: viewport.width / 2,
+      halfWidth: 0,
+      top: viewport.height / 2,
+      bottom: viewport.height / 2,
+      distance,
+      relativeAngle: 0,
+    };
+  }
+  const halfFov = fov / 2;
+  const relativeAngle = normalizeAngle(Math.atan2(dy, dx) - cameraAngle);
+  const tanHalf = Math.tan(halfFov);
+  const screenX = viewport.width / 2 + (Math.tan(relativeAngle) / tanHalf) * (viewport.width / 2);
+  const wallHeight = (viewport.height * wallScaleFactor) / distance;
+  const spriteHeight = wallHeight * heightUnits;
+  const spriteWidth = spriteHeight * spriteAspect;
+  const bottom = viewport.height * horizonFraction + wallHeight / 2;
+  const top = bottom - spriteHeight;
+  return {
+    visible: Math.abs(relativeAngle) <= halfFov + 0.55,
+    screenX,
+    halfWidth: spriteWidth / 2,
+    top,
+    bottom,
+    distance,
+    relativeAngle,
+  };
+}
+
+function crosshairOnSprite(
+  state: VolcanoState,
+  targetX: number,
+  targetY: number,
+  heightUnits: number,
+  spriteAspect: number,
+  viewport: VolcanoViewport,
+): { hit: boolean; distance: number } {
+  const projection = projectVolcanoSprite(
+    state.x,
+    state.y,
+    state.angle,
+    targetX,
+    targetY,
+    heightUnits,
+    spriteAspect,
+    viewport,
+  );
+  if (!projection.visible) return { hit: false, distance: projection.distance };
+  const aimX = viewport.width / 2;
+  const aimY = viewport.height / 2;
+  const verticalMargin = Math.max(8, viewport.height * 0.025);
+  const horizontalMargin = Math.max(10, viewport.width * 0.025);
+  return {
+    hit:
+      Math.abs(aimX - projection.screenX) <= projection.halfWidth * 1.16 + horizontalMargin &&
+      aimY >= projection.top - verticalMargin &&
+      aimY <= projection.bottom + verticalMargin,
+    distance: projection.distance,
+  };
+}
+
 function bfsDistances(grid: VolcanoGrid, startX: number, startY: number): number[][] {
   const dist: number[][] = Array.from({ length: grid.height }, () =>
     Array.from({ length: grid.width }, () => -1),
@@ -327,7 +513,7 @@ function spawnEnemies(grid: VolcanoGrid, rng: () => number): VolcanoEnemy[] {
       if (d < 4) continue;
       const inArena =
         x >= grid.arena.x0 && x <= grid.arena.x1 && y >= grid.arena.y0 && y <= grid.arena.y1;
-      const inFinal = y <= 2 && x >= 7 && x <= 13;
+      const inFinal = x >= 8 && x <= 16 && y < grid.door.y;
       if (inArena || inFinal) continue;
       candidates.push({ x: x + 0.5, y: y + 0.5, tie: rng() });
     }
@@ -459,7 +645,10 @@ function openDoor(state: VolcanoState): void {
 }
 
 /** Dispara la carta seleccionada hacia el centro de la vista. */
-export function fireVolcanoCard(state: VolcanoState): VolcanoFireResult | null {
+export function fireVolcanoCard(
+  state: VolcanoState,
+  viewport: VolcanoViewport = VOLCANO_DEFAULT_VIEWPORT,
+): VolcanoFireResult | null {
   if (state.gameOver || state.victory) return null;
   const card = state.cards[state.selected];
   if (!card || card.cooldownMs > 0) return null;
@@ -469,30 +658,35 @@ export function fireVolcanoCard(state: VolcanoState): VolcanoFireResult | null {
   let targetEnemy: VolcanoEnemy | null = null;
   let targetEnemyDistance = Infinity;
   for (const enemy of state.enemies) {
-    const dx = enemy.x - state.x;
-    const dy = enemy.y - state.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist >= wallDistance || dist >= targetEnemyDistance) continue;
-    const diff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - state.angle));
-    if (diff <= Math.atan2(VOLCANO_ENEMY_RADIUS, Math.max(0.25, dist))) {
+    const aim = crosshairOnSprite(
+      state,
+      enemy.x,
+      enemy.y,
+      VOLCANO_ENEMY_HEIGHT_UNITS[enemy.kind],
+      VOLCANO_SPRITE_ASPECT[enemy.kind],
+      viewport,
+    );
+    if (!aim.hit || aim.distance > wallDistance + 0.25) continue;
+    if (aim.distance < targetEnemyDistance) {
       targetEnemy = enemy;
-      targetEnemyDistance = dist;
+      targetEnemyDistance = aim.distance;
     }
   }
 
   let bossHit = false;
   if (state.boss.alive) {
-    const dx = state.boss.x - state.x;
-    const dy = state.boss.y - state.y;
-    const dist = Math.hypot(dx, dy);
-    const diff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - state.angle));
-    if (
-      dist < wallDistance &&
-      dist < targetEnemyDistance &&
-      diff <= Math.atan2(VOLCANO_BOSS_RADIUS, Math.max(0.3, dist))
-    ) {
-      bossHit = true;
-    }
+    const aim = crosshairOnSprite(
+      state,
+      state.boss.x,
+      state.boss.y,
+      VOLCANO_BOSS_HEIGHT_UNITS,
+      VOLCANO_SPRITE_ASPECT.boss,
+      viewport,
+    );
+    bossHit =
+      aim.hit &&
+      aim.distance <= wallDistance + 0.25 &&
+      aim.distance < targetEnemyDistance;
   }
 
   if (targetEnemy) {

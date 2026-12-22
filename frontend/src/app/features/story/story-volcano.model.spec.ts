@@ -11,8 +11,10 @@ import {
   lineOfSight,
   moveVolcanoPlayer,
   normalizeAngle,
+  projectVolcanoSprite,
   rotateVolcanoPlayer,
   selectVolcanoCard,
+  volcanoRenderProfile,
   type VolcanoState,
 } from './story-volcano.model';
 
@@ -36,8 +38,8 @@ function simpleGrid() {
 describe('story-volcano model', () => {
   it('genera un laberinto conexo con entrada, arena, puerta y altar', () => {
     const grid = simpleGrid();
-    expect(grid.width).toBe(21);
-    expect(grid.height).toBe(21);
+    expect(grid.width).toBe(25);
+    expect(grid.height).toBe(25);
     expect(grid.cells[grid.door.y]![grid.door.x]).toBe(2);
     expect(grid.cells[grid.altar.y]![grid.altar.x]).toBe(0);
     expect(isWalkable(grid, grid.spawn.x, grid.spawn.y, 0.22)).toBe(true);
@@ -75,6 +77,30 @@ describe('story-volcano model', () => {
     expect(reachable.has(`${Math.floor(state.boss.x)},${Math.floor(state.boss.y)}`)).toBe(true);
   });
 
+  it('los pasillos son anchos: cada celda transitable tiene un pasillo de al menos 2 celdas', () => {
+    const grid = simpleGrid();
+    let floorCells = 0;
+    for (let y = 1; y < grid.height - 1; y += 1) {
+      for (let x = 1; x < grid.width - 1; x += 1) {
+        if (grid.cells[y]![x] !== 0) continue;
+        floorCells += 1;
+        const horizontal =
+          grid.cells[y]![x - 1] === 0 || grid.cells[y]![x + 1] === 0;
+        const vertical =
+          grid.cells[y - 1]![x] === 0 || grid.cells[y + 1]![x] === 0;
+        expect(horizontal || vertical).toBe(true);
+      }
+    }
+    expect(floorCells).toBeGreaterThan(360);
+    // La sala de aparición es 2x2 y mira por un pasillo despejado.
+    const sx = Math.floor(grid.spawn.x);
+    const sy = Math.floor(grid.spawn.y);
+    expect(grid.cells[sy]![sx]).toBe(0);
+    expect(grid.cells[sy]![sx - 1] === 0 || grid.cells[sy]![sx + 1] === 0).toBe(true);
+    expect(grid.cells[sy - 1]![sx] === 0 || grid.cells[sy + 1]![sx] === 0).toBe(true);
+    expect(castRay(grid, grid.spawn.x, grid.spawn.y, grid.spawnAngle, 20).distance).toBeGreaterThan(3);
+  });
+
   it('lanza rayos contra muros y detecta la puerta cerrada', () => {
     const grid = simpleGrid();
     const hit = castRay(grid, grid.bossSpawn.x, grid.bossSpawn.y, -Math.PI / 2, 5);
@@ -92,7 +118,7 @@ describe('story-volcano model', () => {
     // El spawn mira a lo largo de un pasillo abierto: avanzar debe desplazarlo.
     const before = { x: state.x, y: state.y };
     moveVolcanoPlayer(state, 1, 0, 100);
-    expect(state.x).not.toBe(before.x);
+    expect(Math.hypot(state.x - before.x, state.y - before.y)).toBeGreaterThan(0.1);
     expect(isWalkable(state.grid, state.x, state.y, 0.22)).toBe(true);
 
     const angle = state.angle;
@@ -147,6 +173,54 @@ describe('story-volcano model', () => {
     expect(miss?.card.cooldownMs).toBe(miss?.card.reloadMs);
   });
 
+  it('acierta a enemigos visibles aunque no estén en el centro exacto de la mira', () => {
+    const state = quietState();
+    const viewport = { width: 1000, height: 700 };
+    state.angle = -Math.PI / 2;
+    // Enemigo desplazado 0.45 celdas a la derecha y 2.5 delante: su sprite
+    // sigue tapando la mira aunque el ángulo no sea exactamente el central.
+    state.enemies = [
+      {
+        id: 7,
+        kind: 'hound',
+        x: state.x + 0.45,
+        y: state.y - 2.5,
+        speed: 1,
+        alerted: false,
+        hitFlashMs: 0,
+      },
+    ];
+    const projection = projectVolcanoSprite(
+      state.x,
+      state.y,
+      state.angle,
+      state.enemies[0]!.x,
+      state.enemies[0]!.y,
+      0.9,
+      633 / 640,
+      viewport,
+    );
+    expect(projection.visible).toBe(true);
+    expect(Math.abs(projection.screenX - viewport.width / 2)).toBeLessThan(projection.halfWidth * 1.16);
+
+    const shot = fireVolcanoCard(state, viewport);
+    expect(shot?.hit).toBe('enemy');
+    expect(state.enemies).toHaveLength(0);
+    expect(state.kills).toBe(1);
+  });
+
+  it('no acierta a un enemigo que queda fuera del sprite visible', () => {
+    const state = quietState();
+    const viewport = { width: 1000, height: 700 };
+    state.angle = 0; // mirando al este; el enemigo está al norte
+    state.enemies = [
+      { id: 8, kind: 'brute', x: state.x, y: state.y - 2, speed: 1, alerted: false, hitFlashMs: 0 },
+    ];
+    const shot = fireVolcanoCard(state, viewport);
+    expect(shot?.hit).toBeNull();
+    expect(state.enemies).toHaveLength(1);
+  });
+
   it('el boss recibe el daño de la carta y al morir abre la puerta', () => {
     const state = quietState();
     state.boss.hp = 3;
@@ -194,6 +268,15 @@ describe('story-volcano model', () => {
     expect(state.gameOver).toBe(true);
     expect(events.some((event) => event.type === 'gameOver')).toBe(true);
     expect(fireVolcanoCard(state)).toBeNull();
+  });
+
+  it('usa un perfil de render más ligero en móvil que en escritorio', () => {
+    const mobile = volcanoRenderProfile(true, 8);
+    const desktop = volcanoRenderProfile(false, 8);
+    expect(mobile.maxInternalWidth).toBeLessThan(desktop.maxInternalWidth);
+    expect(mobile.rayCount).toBeLessThan(desktop.rayCount);
+    expect(mobile.targetFps).toBeLessThan(desktop.targetFps);
+    expect(volcanoRenderProfile(false, 4).rayCount).toBe(mobile.rayCount);
   });
 
   it('al llegar al altar con la puerta abierta se completa el nivel', () => {

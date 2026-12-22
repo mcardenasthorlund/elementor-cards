@@ -28,14 +28,17 @@ import {
   VOLCANO_FOV,
   VOLCANO_MAX_HP,
   VOLCANO_SPRITES,
+  VOLCANO_SPRITE_ASPECT,
   advanceVolcano,
   castRay,
   createVolcanoState,
   fireVolcanoCard,
   moveVolcanoPlayer,
   normalizeAngle,
+  projectVolcanoSprite,
   rotateVolcanoPlayer,
   selectVolcanoCard,
+  volcanoRenderProfile,
   type VolcanoEvent,
   type VolcanoFireResult,
   type VolcanoState,
@@ -60,9 +63,9 @@ interface DrawSprite {
   glow?: string;
   alpha?: number;
   shadow?: boolean;
+  flash?: boolean;
 }
 
-const RAY_COUNT_MAX = 320;
 const LOOK_SENSITIVITY_MOUSE = 0.0026;
 const LOOK_SENSITIVITY_TOUCH = 0.006;
 
@@ -362,6 +365,32 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
   private readonly explored = new Set<string>();
   private lastExploredCell = '';
   private lastExploredAngle = 999;
+  private readonly renderProfile = volcanoRenderProfile(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches,
+    typeof navigator !== 'undefined' && navigator.hardwareConcurrency
+      ? navigator.hardwareConcurrency
+      : 8,
+  );
+  private qualityFactor = 1;
+  private frameTimeAvg = 16;
+  private frameCounter = 0;
+  private lastMinimapDraw = 0;
+  private bossMinimapShown = false;
+  private cachedPatterns: {
+    ctx: CanvasRenderingContext2D;
+    wall: CanvasPattern | null;
+    floor: CanvasPattern | null;
+  } | null = null;
+  private cachedGradients: {
+    ctx: CanvasRenderingContext2D;
+    width: number;
+    height: number;
+    ceiling: CanvasGradient;
+    floor: CanvasGradient;
+    fog: CanvasGradient;
+  } | null = null;
 
   constructor() {
     const phase = phaseById(this.phaseId);
@@ -665,6 +694,11 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     this.explored.clear();
     this.lastExploredCell = '';
     this.lastExploredAngle = 999;
+    this.lastMinimapDraw = 0;
+    this.bossMinimapShown = false;
+    this.qualityFactor = 1;
+    this.frameTimeAvg = 16;
+    this.frameCounter = 0;
     this.keys.clear();
     this.resetJoystick();
     this.lookPointerId = null;
@@ -717,8 +751,11 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
   private tick = (now: number): void => {
     if (this.frame === null) return;
     this.frame = requestAnimationFrame(this.tick);
-    const dt = Math.max(0, Math.min(100, now - this.lastFrame));
+    const rawDt = now - this.lastFrame;
+    const interval = 1000 / this.renderProfile.targetFps;
+    if (rawDt < interval - 2) return;
     this.lastFrame = now;
+    const dt = Math.max(0, Math.min(100, rawDt));
 
     if (this.cssWidth <= 0 || this.cssHeight <= 0) this.measure();
     if (this.cssWidth <= 0) return;
@@ -727,13 +764,26 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    this.frameTimeAvg = this.frameTimeAvg * 0.9 + rawDt * 0.1;
+    this.frameCounter += 1;
+    if (this.frameCounter % 50 === 0) {
+      if (this.frameTimeAvg > 34 && this.qualityFactor > 0.65) {
+        this.qualityFactor = Math.max(0.65, this.qualityFactor - 0.15);
+      } else if (this.frameTimeAvg < 20 && this.qualityFactor < 1) {
+        this.qualityFactor = Math.min(1, this.qualityFactor + 0.1);
+      }
+    }
+
     if (!this.gameOver() && !this.victory() && !this.exitConfirm()) {
       this.updateMovement(dt);
       const events = advanceVolcano(this.state, dt);
       this.handleEvents(events);
       this.syncSignals();
       if (this.fireHeld && !this.gameOver() && !this.victory()) {
-        const shot = fireVolcanoCard(this.state);
+        const shot = fireVolcanoCard(this.state, {
+          width: this.cssWidth,
+          height: this.cssHeight,
+        });
         if (shot) {
           this.fireFeedback(shot);
           this.syncSignals();
@@ -743,7 +793,7 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
 
     this.renderScene();
     this.renderCardCooldowns();
-    this.renderMinimap();
+    this.renderMinimap(now);
   };
 
   private updateMovement(dtMs: number): void {
@@ -807,6 +857,12 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     if (shot.hit) {
       const theme = themeFor(shot.card.element);
       this.spawnBurst(this.cssWidth / 2, this.cssHeight / 2, theme.color);
+      this.spawnDamageNumber(
+        `-${shot.damage}`,
+        this.cssWidth / 2,
+        this.cssHeight * 0.5 - 26,
+        theme.color,
+      );
       this.audio.playSfx('hit');
     }
     if (shot.bossDefeated) {
@@ -866,6 +922,19 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     window.setTimeout(() => burst.remove(), 640);
   }
 
+  private spawnDamageNumber(text: string, x: number, y: number, color: string): void {
+    const fxLayer = this.fxLayerRef?.nativeElement;
+    if (!fxLayer) return;
+    const label = document.createElement('span');
+    label.className = 'shot-damage';
+    label.textContent = text;
+    label.style.left = `${x}px`;
+    label.style.top = `${y}px`;
+    label.style.setProperty('--shot-color', color);
+    fxLayer.appendChild(label);
+    window.setTimeout(() => label.remove(), 760);
+  }
+
   private triggerHurt(): void {
     this.hurt.set(false);
     if (this.hurtFrame !== null) cancelAnimationFrame(this.hurtFrame);
@@ -901,7 +970,7 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private renderMinimap(): void {
+  private renderMinimap(now = 0): void {
     if (this.minimapCollapsed()) return;
     const canvas = this.minimapRef?.nativeElement;
     if (!canvas) return;
@@ -909,17 +978,20 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     if (!ctx) return;
     const state = this.state;
     const grid = state.grid;
+    const cellKey = `${Math.floor(state.x)},${Math.floor(state.y)}`;
+    const cellChanged = cellKey !== this.lastExploredCell;
+    const angleChanged = Math.abs(normalizeAngle(state.angle - this.lastExploredAngle)) > 0.12;
+    const bossChanged = state.boss.alive && state.boss.engaged && !this.bossMinimapShown;
+    if (!cellChanged && !angleChanged && !bossChanged && now - this.lastMinimapDraw < 260) return;
+    this.lastMinimapDraw = now;
     const size = canvas.width;
     const cell = size / grid.width;
-    const cellKey = `${Math.floor(state.x)},${Math.floor(state.y)}`;
-    if (
-      cellKey !== this.lastExploredCell ||
-      Math.abs(normalizeAngle(state.angle - this.lastExploredAngle)) > 0.12
-    ) {
+    if (cellChanged || angleChanged) {
       this.lastExploredCell = cellKey;
       this.lastExploredAngle = state.angle;
       this.updateExploration();
     }
+    if (state.boss.alive && state.boss.engaged) this.bossMinimapShown = true;
 
     ctx.clearRect(0, 0, size, size);
     ctx.fillStyle = '#07050c';
@@ -952,7 +1024,8 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
       ctx.arc((grid.altar.x + 0.5) * cell, (grid.altar.y + 0.5) * cell, cell * 0.36, 0, Math.PI * 2);
       ctx.fill();
     }
-    if (state.boss.alive && (state.boss.engaged || this.explored.has('10,6'))) {
+    const bossKey = `${Math.floor(state.grid.bossSpawn.x)},${Math.floor(state.grid.bossSpawn.y)}`;
+    if (state.boss.alive && (state.boss.engaged || this.explored.has(bossKey))) {
       ctx.fillStyle = '#fb7185';
       ctx.beginPath();
       ctx.arc(state.boss.x * cell, state.boss.y * cell, cell * 0.46, 0, Math.PI * 2);
@@ -1013,8 +1086,12 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     const rect = canvas.getBoundingClientRect();
     if (rect.width > 0) this.cssWidth = rect.width;
     if (rect.height > 0) this.cssHeight = rect.height;
-    const targetW = Math.min(900, Math.max(320, Math.round(this.cssWidth)));
-    const targetH = Math.max(180, Math.round(targetW * (this.cssHeight / Math.max(1, this.cssWidth))));
+    const baseWidth = Math.min(
+      this.renderProfile.maxInternalWidth,
+      Math.max(240, Math.round(this.cssWidth * (this.renderProfile.targetFps < 60 ? 0.95 : 1))),
+    );
+    const targetW = Math.max(200, Math.round(baseWidth * this.qualityFactor));
+    const targetH = Math.max(140, Math.round(targetW * (this.cssHeight / Math.max(1, this.cssWidth))));
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
@@ -1027,47 +1104,78 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     const h = targetH;
     const horizon = h * 0.5;
     const state = this.state;
-    const flicker = Math.sin(state.elapsedMs * 0.006) * 0.03;
 
     const wallTex = this.images.get(VOLCANO_SPRITES.wallTexture);
     const floorTex = this.images.get(VOLCANO_SPRITES.floorTexture);
 
-    const ceiling = ctx.createLinearGradient(0, 0, 0, horizon);
-    ceiling.addColorStop(0, '#08050d');
-    ceiling.addColorStop(0.55, '#1f0c0b');
-    ceiling.addColorStop(1, `rgb(${Math.round(92 + flicker * 190)}, 30, 14)`);
-    ctx.fillStyle = ceiling;
-    ctx.fillRect(0, 0, w, horizon);
+    if (!this.cachedPatterns || this.cachedPatterns.ctx !== ctx) {
+      this.cachedPatterns = { ctx, wall: null, floor: null };
+    }
+    if (!this.cachedPatterns.wall && wallTex?.ready) {
+      const pattern = ctx.createPattern(wallTex.image, 'repeat');
+      try {
+        pattern?.setTransform(new DOMMatrix([0.7, 0, 0, 0.7, 0, 0]));
+      } catch {
+        // Navegadores sin CanvasPattern.setTransform usan la escala original.
+      }
+      this.cachedPatterns.wall = pattern;
+    }
+    if (!this.cachedPatterns.floor && floorTex?.ready) {
+      const pattern = ctx.createPattern(floorTex.image, 'repeat');
+      try {
+        pattern?.setTransform(new DOMMatrix([0.55, 0, 0, 0.55, 0, 0]));
+      } catch {
+        // Escala original como respaldo.
+      }
+      this.cachedPatterns.floor = pattern;
+    }
 
-    const floor = ctx.createLinearGradient(0, horizon, 0, h);
-    floor.addColorStop(0, '#39160f');
-    floor.addColorStop(0.36, '#1c0c0b');
-    floor.addColorStop(1, '#070406');
-    ctx.fillStyle = floor;
+    if (
+      !this.cachedGradients ||
+      this.cachedGradients.ctx !== ctx ||
+      this.cachedGradients.width !== w ||
+      this.cachedGradients.height !== h
+    ) {
+      const ceiling = ctx.createLinearGradient(0, 0, 0, horizon);
+      ceiling.addColorStop(0, '#08050d');
+      ceiling.addColorStop(0.55, '#1f0c0b');
+      ceiling.addColorStop(1, '#5c1e0f');
+      const floor = ctx.createLinearGradient(0, horizon, 0, h);
+      floor.addColorStop(0, '#6a2f1b');
+      floor.addColorStop(0.36, '#331711');
+      floor.addColorStop(1, '#0b0607');
+      const fog = ctx.createLinearGradient(0, horizon - h * 0.16, 0, horizon + h * 0.2);
+      fog.addColorStop(0, 'rgba(28, 9, 10, 0)');
+      fog.addColorStop(0.5, 'rgba(48, 17, 11, 0.28)');
+      fog.addColorStop(1, 'rgba(12, 5, 8, 0)');
+      this.cachedGradients = { ctx, width: w, height: h, ceiling, floor, fog };
+    }
+    const gradients = this.cachedGradients;
+
+    ctx.fillStyle = gradients.ceiling;
+    ctx.fillRect(0, 0, w, horizon);
+    ctx.fillStyle = gradients.floor;
     ctx.fillRect(0, horizon, w, h - horizon);
 
-    if (floorTex?.ready) {
-      const pattern = ctx.createPattern(floorTex.image, 'repeat');
-      if (pattern) {
-        ctx.save();
-        ctx.fillStyle = pattern;
-        ctx.globalAlpha = 0.26;
-        ctx.fillRect(0, horizon, w, h - horizon);
-        ctx.restore();
-      }
+    if (this.cachedPatterns.floor) {
+      ctx.save();
+      ctx.fillStyle = this.cachedPatterns.floor;
+      ctx.globalAlpha = 0.44;
+      ctx.fillRect(0, horizon, w, h - horizon);
+      ctx.restore();
     }
-    if (wallTex?.ready) {
-      const pattern = ctx.createPattern(wallTex.image, 'repeat');
-      if (pattern) {
-        ctx.save();
-        ctx.fillStyle = pattern;
-        ctx.globalAlpha = 0.14;
-        ctx.fillRect(0, 0, w, horizon);
-        ctx.restore();
-      }
+    if (this.cachedPatterns.wall) {
+      ctx.save();
+      ctx.fillStyle = this.cachedPatterns.wall;
+      ctx.globalAlpha = 0.17;
+      ctx.fillRect(0, 0, w, horizon);
+      ctx.restore();
     }
 
-    const rays = Math.min(RAY_COUNT_MAX, w);
+    const rays = Math.max(
+      96,
+      Math.min(w, Math.round(this.renderProfile.rayCount * (0.62 + 0.38 * this.qualityFactor))),
+    );
     if (this.zBuffer.length !== rays) this.zBuffer = new Float32Array(rays);
     const stripW = w / rays;
     const halfFov = VOLCANO_FOV / 2;
@@ -1075,6 +1183,7 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     const texImage = wallTex?.ready ? wallTex.image : null;
     const texW = texImage?.naturalWidth ?? 1;
     const texH = texImage?.naturalHeight ?? 1;
+    const sourceStripW = Math.max(1, Math.floor(texW / Math.max(140, rays)));
 
     for (let index = 0; index < rays; index += 1) {
       const cameraX = ((index + 0.5) / rays) * 2 - 1;
@@ -1099,20 +1208,24 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
           texImage,
           sourceX,
           0,
-          Math.max(1, Math.floor(texW / 360)),
+          sourceStripW,
           texH,
           index * stripW,
           top,
           stripW + 1,
           lineH,
         );
-        const dark = Math.max(0.04, Math.min(0.8, 1 - shade * sideShade));
-        ctx.fillStyle = `rgba(7, 3, 8, ${dark.toFixed(3)})`;
+        const dark = Math.max(0.1, Math.min(0.86, 1.08 - shade * sideShade));
+        ctx.fillStyle = `rgba(6, 4, 14, ${dark.toFixed(3)})`;
         ctx.fillRect(index * stripW, top, stripW + 0.8, lineH);
         if (hit.value === 2) {
-          ctx.fillStyle = 'rgba(212, 68, 20, 0.38)';
+          ctx.fillStyle = 'rgba(222, 74, 20, 0.4)';
           ctx.fillRect(index * stripW, top, stripW + 0.8, lineH);
         }
+        // Línea de luz en la base de la pared para distinguir el pasillo.
+        const rim = Math.min(4, Math.max(1.2, lineH * 0.014));
+        ctx.fillStyle = `rgba(255, 150, 74, ${(0.2 + shade * 0.32).toFixed(3)})`;
+        ctx.fillRect(index * stripW, top + lineH - rim, stripW + 0.8, rim);
       } else {
         const block = Math.floor(tex * 4) % 2 === 0 ? 1 : 0.86;
         const seam = Math.abs((tex * 4) % 1 - 0.5) > 0.44 ? 0.68 : 1;
@@ -1126,11 +1239,7 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     }
 
     // Niebla cálida en el horizonte para dar profundidad.
-    const fog = ctx.createLinearGradient(0, horizon - h * 0.16, 0, horizon + h * 0.2);
-    fog.addColorStop(0, 'rgba(28, 9, 10, 0)');
-    fog.addColorStop(0.5, 'rgba(48, 17, 11, 0.34)');
-    fog.addColorStop(1, 'rgba(12, 5, 8, 0)');
-    ctx.fillStyle = fog;
+    ctx.fillStyle = gradients.fog;
     ctx.fillRect(0, horizon - h * 0.16, w, h * 0.36);
 
     const sprites = this.collectSprites();
@@ -1140,28 +1249,59 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
       const db = (b.x - state.x) ** 2 + (b.y - state.y) ** 2;
       return db - da;
     })) {
-      const dx = sprite.x - state.x;
-      const dy = sprite.y - state.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 0.15) continue;
-      const relative = normalizeAngle(Math.atan2(dy, dx) - state.angle);
-      if (Math.abs(relative) > halfFov + 0.55) continue;
-      const screenX = w / 2 + (Math.tan(relative) / tanHalf) * (w / 2);
-      const wallH = wallScale / dist;
-      const spriteH = wallH * sprite.heightUnits;
-      const spriteW = sprite.image
-        ? spriteH * (sprite.image.naturalWidth / Math.max(1, sprite.image.naturalHeight))
-        : spriteH * 0.8;
-      const bottom = horizon + wallH / 2;
-      const left = screenX - spriteW / 2;
-      const top = bottom - spriteH;
+      const aspect = sprite.image
+        ? sprite.image.naturalWidth / Math.max(1, sprite.image.naturalHeight)
+        : 0.8;
+      const projection = projectVolcanoSprite(
+        state.x,
+        state.y,
+        state.angle,
+        sprite.x,
+        sprite.y,
+        sprite.heightUnits,
+        aspect,
+        { width: w, height: h },
+        VOLCANO_FOV,
+        0.5,
+        0.92,
+      );
+      if (!projection.visible) continue;
+      const dist = projection.distance;
+      const screenX = projection.screenX;
+      const spriteW = projection.halfWidth * 2;
+      const spriteH = projection.bottom - projection.top;
+      const top = projection.top;
+      const bottom = projection.bottom;
+      const left = screenX - projection.halfWidth;
       const centerCol = Math.max(0, Math.min(rays - 1, Math.round((screenX / w) * rays)));
       const leftCol = Math.max(0, Math.min(rays - 1, Math.round((left / w) * rays)));
       const rightCol = Math.max(0, Math.min(rays - 1, Math.round(((left + spriteW) / w) * rays)));
-      if (this.zBuffer[centerCol]! < dist - 0.08 && this.zBuffer[leftCol]! < dist - 0.08 && this.zBuffer[rightCol]! < dist - 0.08) {
+      if (
+        this.zBuffer[centerCol]! < dist - 0.08 &&
+        this.zBuffer[leftCol]! < dist - 0.08 &&
+        this.zBuffer[rightCol]! < dist - 0.08
+      ) {
         continue;
       }
       const fade = Math.max(0.35, Math.min(1, 1.35 - dist / 22));
+      if (sprite.flash) {
+        const flashY = top + spriteH * 0.45;
+        const flash = ctx.createRadialGradient(
+          screenX,
+          flashY,
+          0,
+          screenX,
+          flashY,
+          Math.max(spriteW, spriteH) * 0.7,
+        );
+        flash.addColorStop(0, 'rgba(255, 244, 214, 0.7)');
+        flash.addColorStop(0.45, 'rgba(251, 146, 60, 0.35)');
+        flash.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.save();
+        ctx.fillStyle = flash;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
       if (sprite.shadow) {
         ctx.save();
         ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
@@ -1250,6 +1390,7 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
           heightUnits: 2.35,
           image: entry.image,
           shadow: true,
+          flash: state.boss.hitFlashMs > 0,
         });
       }
     }
