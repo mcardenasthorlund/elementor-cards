@@ -751,7 +751,7 @@ export const en: Record<TranslationKey, string> = {
   'practice.reload': 'Reload',
   'practice.damage': 'Damage',
   'practice.cardAria': 'Card {index}: {element}, damage {damage}, reload {reload} s',
-  'practice.hint': 'Aim and hold to fire · 1, 2, 3 to switch cards',
+  'practice.hint': 'Tap or hold to aim and fire · 1, 2, 3 to switch cards',
   'practice.fire': 'Fire',
   'practice.pausedTitle': 'Exit practice?',
   'practice.pausedText': 'You will lose progress in this round.',
@@ -767,7 +767,7 @@ export const en: Record<TranslationKey, string> = {
   // Doom-style volcano
   'volcano.title': 'Heart of the volcano',
   'volcano.bossName': 'Lava Colossus',
-  'volcano.hint': 'WASD or joystick to move · mouse or drag to turn · click or FIRE to shoot · 1, 2, 3 cards',
+  'volcano.hint': 'WASD or joystick to move · drag to turn · tap or hold to fire · 1, 2, 3 cards',
   'volcano.pausedTitle': 'Leave the volcano?',
   'volcano.pausedText': 'You will return to the volcano entrance.',
   'volcano.confirmExit': 'Exit to fire world',

@@ -758,7 +758,7 @@ export const es = {
   'practice.reload': 'Recarga',
   'practice.damage': 'Daño',
   'practice.cardAria': 'Carta {index}: {element}, daño {damage}, recarga {reload} s',
-  'practice.hint': 'Apunta y mantén pulsado para disparar · 1, 2, 3 para cambiar de carta',
+  'practice.hint': 'Toca o mantén pulsado para apuntar y disparar · 1, 2, 3 para cambiar de carta',
   'practice.fire': 'Disparar',
   'practice.pausedTitle': '¿Salir de la práctica?',
   'practice.pausedText': 'Perderás el progreso de esta ronda.',
@@ -774,7 +774,7 @@ export const es = {
   // Volcán estilo Doom
   'volcano.title': 'Corazón del volcán',
   'volcano.bossName': 'Coloso de lava',
-  'volcano.hint': 'WASD o joystick para moverte · ratón o arrastra para girar · clic o DISPARAR para atacar · 1, 2, 3 cartas',
+  'volcano.hint': 'WASD o joystick para moverte · arrastra para girar · toca o mantén pulsado para disparar · 1, 2, 3 cartas',
   'volcano.pausedTitle': '¿Salir del volcán?',
   'volcano.pausedText': 'Volverás a la entrada del volcán.',
   'volcano.confirmExit': 'Salir al mundo de fuego',

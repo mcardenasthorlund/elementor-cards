@@ -27,16 +27,28 @@ export const VOLCANO_DEFAULT_VIEWPORT: VolcanoViewport = { width: 1000, height: 
 
 export interface VolcanoRenderProfile {
   maxInternalWidth: number;
-  rayCount: number;
+  maxPixels: number;
   targetFps: number;
 }
 
-/** Perfil de calidad: los móviles usan menos resolución interna, rayos y fps. */
+/** Perfil de calidad: los móviles renderizan a menos píxeles y a 30 fps estables. */
 export function volcanoRenderProfile(coarsePointer: boolean, cores = 8): VolcanoRenderProfile {
   if (coarsePointer || cores <= 4) {
-    return { maxInternalWidth: 360, rayCount: 170, targetFps: 40 };
+    return { maxInternalWidth: 280, maxPixels: 52000, targetFps: 30 };
   }
-  return { maxInternalWidth: 760, rayCount: 270, targetFps: 60 };
+  return { maxInternalWidth: 540, maxPixels: 140000, targetFps: 60 };
+}
+
+/** FOV horizontal algo más abierto en vertical para que el pasillo no se vea estrecho. */
+export function volcanoFovForViewport(viewport: VolcanoViewport): number {
+  const aspect = viewport.width / Math.max(1, viewport.height);
+  return aspect < 0.85 ? (88 * Math.PI) / 180 : (76 * Math.PI) / 180;
+}
+
+/** Compensa la altura extra de las pantallas verticales sin deformar los sprites. */
+export function volcanoVerticalScale(viewport: VolcanoViewport): number {
+  const aspect = viewport.width / Math.max(1, viewport.height);
+  return Math.max(1, Math.min(1.85, 1 + Math.max(0, 1.1 - aspect) * 1.15));
 }
 
 export const VOLCANO_SPRITES = {
@@ -410,9 +422,6 @@ export function projectVolcanoSprite(
   heightUnits: number,
   spriteAspect: number,
   viewport: VolcanoViewport,
-  fov = VOLCANO_FOV,
-  horizonFraction = 0.5,
-  wallScaleFactor = 0.92,
 ): VolcanoSpriteProjection {
   const dx = targetX - cameraX;
   const dy = targetY - cameraY;
@@ -428,14 +437,17 @@ export function projectVolcanoSprite(
       relativeAngle: 0,
     };
   }
+  const fov = volcanoFovForViewport(viewport);
   const halfFov = fov / 2;
+  const verticalScale = volcanoVerticalScale(viewport);
+  const planeDistance = viewport.width / 2 / Math.tan(halfFov);
   const relativeAngle = normalizeAngle(Math.atan2(dy, dx) - cameraAngle);
   const tanHalf = Math.tan(halfFov);
   const screenX = viewport.width / 2 + (Math.tan(relativeAngle) / tanHalf) * (viewport.width / 2);
-  const wallHeight = (viewport.height * wallScaleFactor) / distance;
+  const wallHeight = (planeDistance * verticalScale) / distance;
   const spriteHeight = wallHeight * heightUnits;
   const spriteWidth = spriteHeight * spriteAspect;
-  const bottom = viewport.height * horizonFraction + wallHeight / 2;
+  const bottom = viewport.height * 0.5 + wallHeight / 2;
   const top = bottom - spriteHeight;
   return {
     visible: Math.abs(relativeAngle) <= halfFov + 0.55,

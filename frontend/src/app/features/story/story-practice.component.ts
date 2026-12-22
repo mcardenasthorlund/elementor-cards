@@ -124,19 +124,6 @@ const TOUCH_AIM_OFFSET = 58;
         <p class="practice-hint">{{ i18n.t('practice.hint') }}</p>
       </section>
 
-      <button
-        type="button"
-        class="practice-fire-button"
-        [attr.aria-label]="i18n.t('practice.fire')"
-        (pointerdown)="onFireButtonDown($event)"
-        (pointerup)="onFireButtonUp($event)"
-        (pointercancel)="onFireButtonUp($event)"
-        (contextmenu)="$event.preventDefault()"
-      >
-        <span class="practice-fire-button__icon" aria-hidden="true"></span>
-        <span>{{ i18n.t('practice.fire') }}</span>
-      </button>
-
       <footer class="practice-hand">
         @for (card of cards(); track card.id; let i = $index) {
           <button
@@ -389,6 +376,8 @@ export class StoryPracticeComponent implements AfterViewInit, OnDestroy {
     if (event.pointerType === 'touch') {
       this.touchPointerId = event.pointerId;
       (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+      this.fireHeld = true;
+      this.firePointerId = event.pointerId;
     } else if (event.button === 0) {
       this.fireHeld = true;
       this.firePointerId = event.pointerId;
@@ -407,24 +396,6 @@ export class StoryPracticeComponent implements AfterViewInit, OnDestroy {
       target.releasePointerCapture(event.pointerId);
     }
     this.touchPointerId = null;
-  }
-
-  protected onFireButtonDown(event: PointerEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    if (this.gameOver() || this.exitConfirm()) return;
-    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-    this.fireHeld = true;
-    this.firePointerId = event.pointerId;
-  }
-
-  protected onFireButtonUp(event: PointerEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    if (this.firePointerId === event.pointerId || this.firePointerId === null) {
-      this.fireHeld = false;
-      this.firePointerId = null;
-    }
   }
 
   private updateAimFromPointer(event: PointerEvent): void {

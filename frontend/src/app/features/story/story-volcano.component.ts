@@ -25,7 +25,6 @@ import { spawnShotFx } from './story-shot-fx';
 import { StoryService } from './story.service';
 import {
   VOLCANO_BOSS_HP,
-  VOLCANO_FOV,
   VOLCANO_MAX_HP,
   VOLCANO_SPRITES,
   VOLCANO_SPRITE_ASPECT,
@@ -38,7 +37,9 @@ import {
   projectVolcanoSprite,
   rotateVolcanoPlayer,
   selectVolcanoCard,
+  volcanoFovForViewport,
   volcanoRenderProfile,
+  volcanoVerticalScale,
   type VolcanoEvent,
   type VolcanoFireResult,
   type VolcanoState,
@@ -52,6 +53,11 @@ interface SpriteImage {
 interface JoystickVector {
   x: number;
   y: number;
+}
+
+interface TextureData {
+  size: number;
+  data: Uint32Array;
 }
 
 interface DrawSprite {
@@ -181,19 +187,6 @@ const LOOK_SENSITIVITY_TOUCH = 0.006;
         </button>
         <canvas #minimap class="volcano-minimap__canvas" width="150" height="150"></canvas>
       </aside>
-
-      <button
-        type="button"
-        class="practice-fire-button volcano-fire-button"
-        [attr.aria-label]="i18n.t('practice.fire')"
-        (pointerdown)="onFireButtonDown($event)"
-        (pointerup)="onFireButtonUp($event)"
-        (pointercancel)="onFireButtonUp($event)"
-        (contextmenu)="$event.preventDefault()"
-      >
-        <span class="practice-fire-button__icon" aria-hidden="true"></span>
-        <span>{{ i18n.t('practice.fire') }}</span>
-      </button>
 
       <div
         class="volcano-joystick"
@@ -378,18 +371,12 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
   private frameCounter = 0;
   private lastMinimapDraw = 0;
   private bossMinimapShown = false;
-  private cachedPatterns: {
-    ctx: CanvasRenderingContext2D;
-    wall: CanvasPattern | null;
-    floor: CanvasPattern | null;
-  } | null = null;
-  private cachedGradients: {
-    ctx: CanvasRenderingContext2D;
+  private readonly textureCache = new Map<string, TextureData>();
+  private pixelBuffer: {
     width: number;
     height: number;
-    ceiling: CanvasGradient;
-    floor: CanvasGradient;
-    fog: CanvasGradient;
+    imageData: ImageData;
+    pixels: Uint32Array;
   } | null = null;
 
   constructor() {
@@ -586,6 +573,8 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     }
     this.lookPointerId = event.pointerId;
     this.lookLastX = event.clientX;
+    this.fireHeld = true;
+    this.firePointerId = event.pointerId;
     canvas.setPointerCapture?.(event.pointerId);
   }
 
@@ -608,24 +597,6 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     this.lookPointerId = null;
     const canvas = this.canvasRef?.nativeElement;
     if (canvas?.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-  }
-
-  protected onFireButtonDown(event: PointerEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    if (this.gameOver() || this.victory() || this.exitConfirm()) return;
-    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-    this.fireHeld = true;
-    this.firePointerId = event.pointerId;
-  }
-
-  protected onFireButtonUp(event: PointerEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    if (this.firePointerId === event.pointerId || this.firePointerId === null) {
-      this.fireHeld = false;
-      this.firePointerId = null;
-    }
   }
 
   protected onJoystickDown(event: PointerEvent): void {
@@ -1080,18 +1051,49 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  private textureFor(url: string): TextureData | null {
+    const cached = this.textureCache.get(url);
+    if (cached) return cached;
+    const entry = this.images.get(url);
+    if (!entry?.ready) return null;
+    const size = 256;
+    const offscreen = document.createElement('canvas');
+    offscreen.width = size;
+    offscreen.height = size;
+    const context = offscreen.getContext('2d', { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(entry.image, 0, 0, size, size);
+    const raw = context.getImageData(0, 0, size, size).data;
+    const data = new Uint32Array(raw.buffer.slice(0));
+    const texture: TextureData = { size, data };
+    this.textureCache.set(url, texture);
+    return texture;
+  }
+
+  /**
+   * Raycaster por buffer de píxeles: calcula suelo, techo y paredes en un
+   * ImageData de baja resolución y lo sube de una sola vez. Los sprites se
+   * pintan encima con drawImage usando la misma proyección que la mira.
+   */
   private renderScene(): void {
     const canvas = this.canvasRef?.nativeElement;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     if (rect.width > 0) this.cssWidth = rect.width;
     if (rect.height > 0) this.cssHeight = rect.height;
+    const profile = this.renderProfile;
     const baseWidth = Math.min(
-      this.renderProfile.maxInternalWidth,
-      Math.max(240, Math.round(this.cssWidth * (this.renderProfile.targetFps < 60 ? 0.95 : 1))),
+      profile.maxInternalWidth,
+      Math.max(200, Math.round(this.cssWidth * (profile.targetFps < 60 ? 0.95 : 1))),
     );
-    const targetW = Math.max(200, Math.round(baseWidth * this.qualityFactor));
-    const targetH = Math.max(140, Math.round(targetW * (this.cssHeight / Math.max(1, this.cssWidth))));
+    let targetW = Math.max(140, Math.round(baseWidth * this.qualityFactor));
+    let targetH = Math.max(90, Math.round(targetW * (this.cssHeight / Math.max(1, this.cssWidth))));
+    const desiredPixels = targetW * targetH;
+    if (desiredPixels > profile.maxPixels) {
+      const scale = Math.sqrt(profile.maxPixels / desiredPixels);
+      targetW = Math.max(120, Math.floor(targetW * scale));
+      targetH = Math.max(80, Math.floor(targetH * scale));
+    }
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
@@ -1102,148 +1104,196 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
     if (!ctx) return;
     const w = targetW;
     const h = targetH;
-    const horizon = h * 0.5;
+
+    if (!this.pixelBuffer || this.pixelBuffer.width !== w || this.pixelBuffer.height !== h) {
+      const imageData = ctx.createImageData(w, h);
+      this.pixelBuffer = {
+        width: w,
+        height: h,
+        imageData,
+        pixels: new Uint32Array(imageData.data.buffer),
+      };
+    }
+    const buffer = this.pixelBuffer.pixels;
     const state = this.state;
+    const viewport = { width: w, height: h };
+    const fov = volcanoFovForViewport(viewport);
+    const verticalScale = volcanoVerticalScale(viewport);
+    const planeDistance = w / 2 / Math.tan(fov / 2);
+    const horizon = h * 0.5;
+    const dirX = Math.cos(state.angle);
+    const dirY = Math.sin(state.angle);
+    const planeLength = Math.tan(fov / 2);
+    const planeX = -dirY * planeLength;
+    const planeY = dirX * planeLength;
 
-    const wallTex = this.images.get(VOLCANO_SPRITES.wallTexture);
-    const floorTex = this.images.get(VOLCANO_SPRITES.floorTexture);
+    const wallTexture = this.textureFor(VOLCANO_SPRITES.wallTexture);
+    const floorTexture = this.textureFor(VOLCANO_SPRITES.floorTexture);
+    const wallSize = wallTexture?.size ?? 0;
+    const wallMask = wallSize - 1;
+    const wallPixels = wallTexture?.data;
+    const floorSize = floorTexture?.size ?? 0;
+    const floorMask = floorSize - 1;
+    const floorPixels = floorTexture?.data;
 
-    if (!this.cachedPatterns || this.cachedPatterns.ctx !== ctx) {
-      this.cachedPatterns = { ctx, wall: null, floor: null };
-    }
-    if (!this.cachedPatterns.wall && wallTex?.ready) {
-      const pattern = ctx.createPattern(wallTex.image, 'repeat');
-      try {
-        pattern?.setTransform(new DOMMatrix([0.7, 0, 0, 0.7, 0, 0]));
-      } catch {
-        // Navegadores sin CanvasPattern.setTransform usan la escala original.
+    // Suelo y techo por filas (floor casting).
+    const rayDirLeftX = dirX - planeX;
+    const rayDirLeftY = dirY - planeY;
+    const rayDirRightX = dirX + planeX;
+    const rayDirRightY = dirY + planeY;
+    for (let y = 0; y < h; y += 1) {
+      const rowOffset = y * w;
+      if (y === horizon) {
+        buffer.fill(0xff080c12, rowOffset, rowOffset + w);
+        continue;
       }
-      this.cachedPatterns.wall = pattern;
-    }
-    if (!this.cachedPatterns.floor && floorTex?.ready) {
-      const pattern = ctx.createPattern(floorTex.image, 'repeat');
-      try {
-        pattern?.setTransform(new DOMMatrix([0.55, 0, 0, 0.55, 0, 0]));
-      } catch {
-        // Escala original como respaldo.
-      }
-      this.cachedPatterns.floor = pattern;
-    }
+      const isFloor = y > horizon;
+      const delta = isFloor ? y - horizon : horizon - y;
+      const rowDistance = (planeDistance * verticalScale) / (2 * Math.max(0.5, delta));
+      const shade = Math.max(0.18, Math.min(1.15, 1.28 - rowDistance / 15));
+      const stepX = (rowDistance * (rayDirRightX - rayDirLeftX)) / w;
+      const stepY = (rowDistance * (rayDirRightY - rayDirLeftY)) / w;
+      let worldX = state.x + rowDistance * rayDirLeftX;
+      let worldY = state.y + rowDistance * rayDirLeftY;
 
-    if (
-      !this.cachedGradients ||
-      this.cachedGradients.ctx !== ctx ||
-      this.cachedGradients.width !== w ||
-      this.cachedGradients.height !== h
-    ) {
-      const ceiling = ctx.createLinearGradient(0, 0, 0, horizon);
-      ceiling.addColorStop(0, '#08050d');
-      ceiling.addColorStop(0.55, '#1f0c0b');
-      ceiling.addColorStop(1, '#5c1e0f');
-      const floor = ctx.createLinearGradient(0, horizon, 0, h);
-      floor.addColorStop(0, '#6a2f1b');
-      floor.addColorStop(0.36, '#331711');
-      floor.addColorStop(1, '#0b0607');
-      const fog = ctx.createLinearGradient(0, horizon - h * 0.16, 0, horizon + h * 0.2);
-      fog.addColorStop(0, 'rgba(28, 9, 10, 0)');
-      fog.addColorStop(0.5, 'rgba(48, 17, 11, 0.28)');
-      fog.addColorStop(1, 'rgba(12, 5, 8, 0)');
-      this.cachedGradients = { ctx, width: w, height: h, ceiling, floor, fog };
-    }
-    const gradients = this.cachedGradients;
-
-    ctx.fillStyle = gradients.ceiling;
-    ctx.fillRect(0, 0, w, horizon);
-    ctx.fillStyle = gradients.floor;
-    ctx.fillRect(0, horizon, w, h - horizon);
-
-    if (this.cachedPatterns.floor) {
-      ctx.save();
-      ctx.fillStyle = this.cachedPatterns.floor;
-      ctx.globalAlpha = 0.44;
-      ctx.fillRect(0, horizon, w, h - horizon);
-      ctx.restore();
-    }
-    if (this.cachedPatterns.wall) {
-      ctx.save();
-      ctx.fillStyle = this.cachedPatterns.wall;
-      ctx.globalAlpha = 0.17;
-      ctx.fillRect(0, 0, w, horizon);
-      ctx.restore();
-    }
-
-    const rays = Math.max(
-      96,
-      Math.min(w, Math.round(this.renderProfile.rayCount * (0.62 + 0.38 * this.qualityFactor))),
-    );
-    if (this.zBuffer.length !== rays) this.zBuffer = new Float32Array(rays);
-    const stripW = w / rays;
-    const halfFov = VOLCANO_FOV / 2;
-    const wallScale = h * 0.92;
-    const texImage = wallTex?.ready ? wallTex.image : null;
-    const texW = texImage?.naturalWidth ?? 1;
-    const texH = texImage?.naturalHeight ?? 1;
-    const sourceStripW = Math.max(1, Math.floor(texW / Math.max(140, rays)));
-
-    for (let index = 0; index < rays; index += 1) {
-      const cameraX = ((index + 0.5) / rays) * 2 - 1;
-      const rayAngle = state.angle + Math.atan(cameraX * Math.tan(halfFov));
-      const hit = castRay(state.grid, state.x, state.y, rayAngle);
-      const corrected = Math.max(0.02, hit.distance * Math.cos(rayAngle - state.angle));
-      this.zBuffer[index] = corrected;
-      const lineH = Math.min(h * 2.4, wallScale / corrected);
-      const top = horizon - lineH / 2;
-      const shade = Math.max(0.12, Math.min(1, 1.25 - corrected / 19));
-      const sideShade = hit.side === 1 ? 0.72 : 1;
-      const wallCoord =
-        hit.side === 0
-          ? state.y + Math.sin(rayAngle) * hit.distance
-          : state.x + Math.cos(rayAngle) * hit.distance;
-      const tex = wallCoord - Math.floor(wallCoord);
-
-      if (texImage) {
-        const columnU = hit.side === 0 ? 1 - tex : tex;
-        const sourceX = Math.min(texW - 1, Math.max(0, Math.floor(columnU * texW)));
-        ctx.drawImage(
-          texImage,
-          sourceX,
-          0,
-          sourceStripW,
-          texH,
-          index * stripW,
-          top,
-          stripW + 1,
-          lineH,
-        );
-        const dark = Math.max(0.1, Math.min(0.86, 1.08 - shade * sideShade));
-        ctx.fillStyle = `rgba(6, 4, 14, ${dark.toFixed(3)})`;
-        ctx.fillRect(index * stripW, top, stripW + 0.8, lineH);
-        if (hit.value === 2) {
-          ctx.fillStyle = 'rgba(222, 74, 20, 0.4)';
-          ctx.fillRect(index * stripW, top, stripW + 0.8, lineH);
+      if (isFloor) {
+        const redShade = shade * 1.24;
+        const greenShade = shade * 1.02;
+        const blueShade = shade * 0.84;
+        if (floorPixels) {
+          for (let x = 0; x < w; x += 1) {
+            const tx = (Math.floor(worldX * floorSize) & floorMask);
+            const ty = (Math.floor(worldY * floorSize) & floorMask);
+            const color = floorPixels[ty * floorSize + tx]!;
+            const red = Math.min(255, ((color & 255) * redShade) | 0);
+            const green = Math.min(255, (((color >>> 8) & 255) * greenShade) | 0);
+            const blue = Math.min(255, (((color >>> 16) & 255) * blueShade) | 0);
+            buffer[rowOffset + x] = 0xff000000 | (blue << 16) | (green << 8) | red;
+            worldX += stepX;
+            worldY += stepY;
+          }
+        } else {
+          const red = Math.min(255, (112 * shade) | 0);
+          const green = Math.min(255, (58 * shade) | 0);
+          const blue = Math.min(255, (42 * shade) | 0);
+          buffer.fill(0xff000000 | (blue << 16) | (green << 8) | red, rowOffset, rowOffset + w);
         }
-        // Línea de luz en la base de la pared para distinguir el pasillo.
-        const rim = Math.min(4, Math.max(1.2, lineH * 0.014));
-        ctx.fillStyle = `rgba(255, 150, 74, ${(0.2 + shade * 0.32).toFixed(3)})`;
-        ctx.fillRect(index * stripW, top + lineH - rim, stripW + 0.8, rim);
       } else {
-        const block = Math.floor(tex * 4) % 2 === 0 ? 1 : 0.86;
-        const seam = Math.abs((tex * 4) % 1 - 0.5) > 0.44 ? 0.68 : 1;
-        const light = shade * sideShade * block * seam;
-        ctx.fillStyle =
-          hit.value === 2
-            ? `rgb(${Math.round(215 * light + 30)}, ${Math.round(72 * light + 12)}, 22)`
-            : `rgb(${Math.round(94 * light + 14)}, ${Math.round(58 * light + 10)}, ${Math.round(50 * light + 12)})`;
-        ctx.fillRect(index * stripW, top, stripW + 0.7, lineH);
+        const redShade = shade * 0.58;
+        const greenShade = shade * 0.5;
+        const blueShade = shade * 0.64;
+        if (wallPixels) {
+          for (let x = 0; x < w; x += 1) {
+            const tx = (Math.floor(worldX * wallSize) & wallMask);
+            const ty = (Math.floor(worldY * wallSize) & wallMask);
+            const color = wallPixels[ty * wallSize + tx]!;
+            const red = Math.min(255, ((color & 255) * redShade) | 0);
+            const green = Math.min(255, (((color >>> 8) & 255) * greenShade) | 0);
+            const blue = Math.min(255, (((color >>> 16) & 255) * blueShade) | 0);
+            buffer[rowOffset + x] = 0xff000000 | (blue << 16) | (green << 8) | red;
+            worldX += stepX;
+            worldY += stepY;
+          }
+        } else {
+          const red = Math.min(255, (42 * shade) | 0);
+          const green = Math.min(255, (24 * shade) | 0);
+          const blue = Math.min(255, (30 * shade) | 0);
+          buffer.fill(0xff000000 | (blue << 16) | (green << 8) | red, rowOffset, rowOffset + w);
+        }
       }
     }
 
-    // Niebla cálida en el horizonte para dar profundidad.
-    ctx.fillStyle = gradients.fog;
-    ctx.fillRect(0, horizon - h * 0.16, w, h * 0.36);
+    // Paredes por columna con DDA y z-buffer.
+    if (this.zBuffer.length !== w) this.zBuffer = new Float32Array(w);
+    const zbuffer = this.zBuffer;
+    const grid = state.grid;
+    for (let x = 0; x < w; x += 1) {
+      const cameraX = (2 * (x + 0.5)) / w - 1;
+      const rayDirX = dirX + planeX * cameraX;
+      const rayDirY = dirY + planeY * cameraX;
+      let mapX = Math.floor(state.x);
+      let mapY = Math.floor(state.y);
+      const deltaX = rayDirX === 0 ? 1e30 : Math.abs(1 / rayDirX);
+      const deltaY = rayDirY === 0 ? 1e30 : Math.abs(1 / rayDirY);
+      const stepX = rayDirX < 0 ? -1 : 1;
+      const stepY = rayDirY < 0 ? -1 : 1;
+      let sideDistX = rayDirX < 0 ? (state.x - mapX) * deltaX : (mapX + 1 - state.x) * deltaX;
+      let sideDistY = rayDirY < 0 ? (state.y - mapY) * deltaY : (mapY + 1 - state.y) * deltaY;
+      let side: 0 | 1 = 0;
+      let value = 1;
+      for (let guard = 0; guard < 120; guard += 1) {
+        if (sideDistX < sideDistY) {
+          sideDistX += deltaX;
+          mapX += stepX;
+          side = 0;
+        } else {
+          sideDistY += deltaY;
+          mapY += stepY;
+          side = 1;
+        }
+        const cell = grid.cells[mapY]?.[mapX] ?? 1;
+        if (cell !== 0) {
+          value = cell;
+          break;
+        }
+      }
+      const perpDistance = Math.max(
+        0.02,
+        side === 0 ? sideDistX - deltaX : sideDistY - deltaY,
+      );
+      zbuffer[x] = perpDistance;
+      const lineHeight = (planeDistance * verticalScale) / perpDistance;
+      const top = horizon - lineHeight / 2;
+      const bottom = horizon + lineHeight / 2;
+      const yStart = Math.max(0, Math.ceil(top));
+      const yEnd = Math.min(h - 1, Math.floor(bottom));
+      let wallX = side === 0 ? state.y + perpDistance * rayDirY : state.x + perpDistance * rayDirX;
+      wallX -= Math.floor(wallX);
+      let texX = Math.floor(wallX * wallSize) & wallMask;
+      if ((side === 0 && rayDirX > 0) || (side === 1 && rayDirY < 0)) {
+        texX = wallMask - texX;
+      }
+      const baseShade =
+        Math.max(0.16, Math.min(1.08, 1.28 - perpDistance / 16)) * (side === 1 ? 0.74 : 1);
+      const doorBoost = value === 2 ? 1 : 0;
+      const texStep = lineHeight > 0 ? wallSize / lineHeight : 0;
+      let texPos = (yStart - top) * texStep;
+      const wallRedShade = baseShade;
+      const wallGreenShade = baseShade * (side === 1 ? 0.92 : 1);
+      const wallBlueShade = baseShade * (side === 1 ? 0.98 : 1);
+      for (let y = yStart; y <= yEnd; y += 1) {
+        let red: number;
+        let green: number;
+        let blue: number;
+        if (wallPixels) {
+          const texY = Math.floor(texPos) & wallMask;
+          texPos += texStep;
+          const color = wallPixels[texY * wallSize + texX]!;
+          red = Math.min(255, ((color & 255) * wallRedShade) | 0);
+          green = Math.min(255, (((color >>> 8) & 255) * wallGreenShade) | 0);
+          blue = Math.min(255, (((color >>> 16) & 255) * wallBlueShade) | 0);
+        } else {
+          red = Math.min(255, (96 * baseShade) | 0);
+          green = Math.min(255, (62 * baseShade) | 0);
+          blue = Math.min(255, (54 * baseShade) | 0);
+          texPos += texStep;
+        }
+        if (doorBoost) {
+          red = Math.min(255, red + 48);
+          green = Math.min(255, green + 20);
+        }
+        buffer[y * w + x] = 0xff000000 | (blue << 16) | (green << 8) | red;
+      }
+      // Base luminosa de la pared para marcar el borde del pasillo.
+      const rimY = Math.min(h - 1, Math.max(0, Math.floor(bottom) - 1));
+      if (rimY > yStart && perpDistance < 10) {
+        buffer[rimY * w + x] = 0xff2c54aa;
+      }
+    }
+
+    ctx.putImageData(this.pixelBuffer.imageData, 0, 0);
 
     const sprites = this.collectSprites();
-    const tanHalf = Math.tan(halfFov);
     for (const sprite of sprites.sort((a, b) => {
       const da = (a.x - state.x) ** 2 + (a.y - state.y) ** 2;
       const db = (b.x - state.x) ** 2 + (b.y - state.y) ** 2;
@@ -1260,10 +1310,7 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
         sprite.y,
         sprite.heightUnits,
         aspect,
-        { width: w, height: h },
-        VOLCANO_FOV,
-        0.5,
-        0.92,
+        viewport,
       );
       if (!projection.visible) continue;
       const dist = projection.distance;
@@ -1273,17 +1320,33 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
       const top = projection.top;
       const bottom = projection.bottom;
       const left = screenX - projection.halfWidth;
-      const centerCol = Math.max(0, Math.min(rays - 1, Math.round((screenX / w) * rays)));
-      const leftCol = Math.max(0, Math.min(rays - 1, Math.round((left / w) * rays)));
-      const rightCol = Math.max(0, Math.min(rays - 1, Math.round(((left + spriteW) / w) * rays)));
+      const centerCol = Math.max(0, Math.min(w - 1, Math.round(screenX)));
+      const leftCol = Math.max(0, Math.min(w - 1, Math.round(left)));
+      const rightCol = Math.max(0, Math.min(w - 1, Math.round(left + spriteW)));
       if (
-        this.zBuffer[centerCol]! < dist - 0.08 &&
-        this.zBuffer[leftCol]! < dist - 0.08 &&
-        this.zBuffer[rightCol]! < dist - 0.08
+        zbuffer[centerCol]! < dist - 0.08 &&
+        zbuffer[leftCol]! < dist - 0.08 &&
+        zbuffer[rightCol]! < dist - 0.08
       ) {
         continue;
       }
       const fade = Math.max(0.35, Math.min(1, 1.35 - dist / 22));
+      if (sprite.shadow) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
+        ctx.beginPath();
+        ctx.ellipse(
+          screenX,
+          bottom - spriteH * 0.01,
+          spriteW * 0.32,
+          Math.max(2, spriteW * 0.065),
+          0,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+        ctx.restore();
+      }
       if (sprite.flash) {
         const flashY = top + spriteH * 0.45;
         const flash = ctx.createRadialGradient(
@@ -1302,66 +1365,52 @@ export class StoryVolcanoComponent implements AfterViewInit, OnDestroy {
         ctx.fillRect(0, 0, w, h);
         ctx.restore();
       }
-      if (sprite.shadow) {
-        ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
-        ctx.beginPath();
-        ctx.ellipse(
-          screenX,
-          bottom - spriteH * 0.01,
-          spriteW * 0.32,
-          Math.max(3, spriteW * 0.065),
-          0,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-        ctx.restore();
-      }
       ctx.save();
       ctx.globalAlpha = (sprite.alpha ?? 1) * fade;
       if (sprite.image) {
         ctx.drawImage(sprite.image, left, top, spriteW, spriteH);
       } else {
-        const cx = screenX;
         const cy = top + spriteH / 2;
-        const radius = Math.max(3, spriteH * 0.3);
-        const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * 2.4);
+        const radius = Math.max(2, spriteH * 0.3);
+        const glow = ctx.createRadialGradient(screenX, cy, 0, screenX, cy, radius * 2.4);
         glow.addColorStop(0, sprite.glow ?? '#fff7cc');
         glow.addColorStop(0.35, sprite.color ?? '#fb923c');
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(cx, cy, radius * 2.4, 0, Math.PI * 2);
+        ctx.arc(screenX, cy, radius * 2.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#fff7cc';
         ctx.beginPath();
-        ctx.arc(cx, cy, radius * 0.48, 0, Math.PI * 2);
+        ctx.arc(screenX, cy, radius * 0.48, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
     for (const projectile of state.projectiles) {
-      const dx = projectile.x - state.x;
-      const dy = projectile.y - state.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 0.1) continue;
-      const relative = normalizeAngle(Math.atan2(dy, dx) - state.angle);
-      if (Math.abs(relative) > halfFov) continue;
-      const screenX = w / 2 + (Math.tan(relative) / tanHalf) * (w / 2);
-      const col = Math.max(0, Math.min(rays - 1, Math.round((screenX / w) * rays)));
-      if (this.zBuffer[col]! < dist - 0.05) continue;
-      const wallH = wallScale / dist;
-      const radius = Math.max(3, wallH * 0.14);
-      const cy = horizon + wallH * 0.12;
-      const glow = ctx.createRadialGradient(screenX, cy, 0, screenX, cy, radius * 2.6);
+      const projection = projectVolcanoSprite(
+        state.x,
+        state.y,
+        state.angle,
+        projectile.x,
+        projectile.y,
+        0.28,
+        1,
+        viewport,
+      );
+      if (!projection.visible) continue;
+      const col = Math.max(0, Math.min(w - 1, Math.round(projection.screenX)));
+      if (zbuffer[col]! < projection.distance - 0.05) continue;
+      const radius = Math.max(2, projection.halfWidth * 1.4);
+      const cy = projection.bottom - projection.halfWidth * 1.4;
+      const glow = ctx.createRadialGradient(projection.screenX, cy, 0, projection.screenX, cy, radius * 2.6);
       glow.addColorStop(0, '#fff7cc');
       glow.addColorStop(0.3, '#fb923c');
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(screenX, cy, radius * 2.6, 0, Math.PI * 2);
+      ctx.arc(projection.screenX, cy, radius * 2.6, 0, Math.PI * 2);
       ctx.fill();
     }
   }

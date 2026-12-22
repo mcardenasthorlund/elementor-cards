@@ -14,7 +14,9 @@ import {
   projectVolcanoSprite,
   rotateVolcanoPlayer,
   selectVolcanoCard,
+  volcanoFovForViewport,
   volcanoRenderProfile,
+  volcanoVerticalScale,
   type VolcanoState,
 } from './story-volcano.model';
 
@@ -270,13 +272,37 @@ describe('story-volcano model', () => {
     expect(fireVolcanoCard(state)).toBeNull();
   });
 
+  it('proyecta sprites sin deformarlos en vertical y horizontal', () => {
+    const portrait = { width: 390, height: 844 };
+    const landscape = { width: 844, height: 390 };
+    expect(volcanoFovForViewport(portrait)).toBeGreaterThan(volcanoFovForViewport(landscape));
+    expect(volcanoVerticalScale(portrait)).toBeGreaterThan(1.5);
+    expect(volcanoVerticalScale(landscape)).toBe(1);
+
+    for (const viewport of [portrait, landscape]) {
+      const projection = projectVolcanoSprite(
+        2,
+        2,
+        0,
+        5,
+        2,
+        1.15,
+        487 / 640,
+        viewport,
+      );
+      const width = projection.halfWidth * 2;
+      const height = projection.bottom - projection.top;
+      expect(width / height).toBeCloseTo(487 / 640, 4);
+    }
+  });
+
   it('usa un perfil de render más ligero en móvil que en escritorio', () => {
     const mobile = volcanoRenderProfile(true, 8);
     const desktop = volcanoRenderProfile(false, 8);
     expect(mobile.maxInternalWidth).toBeLessThan(desktop.maxInternalWidth);
-    expect(mobile.rayCount).toBeLessThan(desktop.rayCount);
+    expect(mobile.maxPixels).toBeLessThan(desktop.maxPixels);
     expect(mobile.targetFps).toBeLessThan(desktop.targetFps);
-    expect(volcanoRenderProfile(false, 4).rayCount).toBe(mobile.rayCount);
+    expect(volcanoRenderProfile(false, 4).maxPixels).toBe(mobile.maxPixels);
   });
 
   it('al llegar al altar con la puerta abierta se completa el nivel', () => {
