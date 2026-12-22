@@ -42,9 +42,29 @@ describe('storyWorldFor: mundo de Fuego', () => {
 
     const pathIds = (fire.paths ?? []).map((path) => path.id);
     expect(pathIds).toEqual(
-      expect.arrayContaining(['town-volcano', 'town-market', 'town-camp', 'market-volcano']),
+      expect.arrayContaining([
+        'town-volcano',
+        'town-market',
+        'town-camp',
+        'market-volcano',
+        'volcano-entrance',
+      ]),
     );
     expect(fire.gate).toMatchObject({ x: 1500, y: 980 });
+  });
+
+  it('ajusta las colisiones a la base de casas y deja libre la entrada al volcán', () => {
+    const house = (fire.sprites ?? []).find((sprite) => sprite.id === 'town-house-1')!;
+    // La base de la casa bloquea; la zona del tejado no.
+    expect(collides(fire.obstacles, house.x + house.width / 2, house.y + house.height * 0.85)).toBe(true);
+    expect(collides(fire.obstacles, house.x + house.width / 2, house.y + house.height * 0.2)).toBe(false);
+
+    // El cuerpo del volcán bloquea, pero el pasillo central y la puerta están libres.
+    expect(collides(fire.obstacles, 1100, 600)).toBe(true);
+    expect(collides(fire.obstacles, 1900, 600)).toBe(true);
+    expect(collides(fire.obstacles, 1500, 560)).toBe(true);
+    expect(collides(fire.obstacles, 1500, 800)).toBe(false);
+    expect(collides(fire.obstacles, 1500, 980)).toBe(false);
   });
 
   it('reparte varios NPCs por las zonas sin bloquear su posición', () => {

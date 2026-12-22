@@ -53,6 +53,8 @@ export interface StoryWorldNpc {
   sprite?: string;
   nameKey: string;
   lineKey: string;
+  /** Ofrece entrar al prototipo de práctica de lucha. */
+  practice?: boolean;
 }
 
 export interface StoryWorldPath {
@@ -298,6 +300,11 @@ const FIRE_WORLD_PATHS: StoryWorldPath[] = [
     d: 'M 2450 1060 C 2460 960 2460 820 2450 720 C 2420 690 2290 710 2150 735 C 1990 760 1820 730 1680 800 C 1580 850 1510 930 1500 980',
     width: 60,
   },
+  {
+    id: 'volcano-entrance',
+    d: 'M 1500 1050 C 1500 1010 1500 970 1500 900',
+    width: 64,
+  },
 ];
 
 const FIRE_WORLD_NPCS: StoryWorldNpc[] = [
@@ -327,8 +334,8 @@ const FIRE_WORLD_NPCS: StoryWorldNpc[] = [
   },
   {
     id: 'explorer',
-    x: 1590,
-    y: 1040,
+    x: 1320,
+    y: 1180,
     sprite: sprite('npc-explorer'),
     nameKey: 'story.npc.fire.explorer.name',
     lineKey: 'story.npc.fire.explorer.line',
@@ -340,43 +347,82 @@ const FIRE_WORLD_NPCS: StoryWorldNpc[] = [
     sprite: sprite('npc-enemy-scout'),
     nameKey: 'story.npc.fire.enemyScout.name',
     lineKey: 'story.npc.fire.enemyScout.line',
+    practice: true,
   },
 ];
 
-const FIRE_WORLD_OBSTACLES: StoryObstacle[] = [
-  // Volcán
-  { x: 1140, y: 470, width: 720, height: 330, kind: 'volcano' },
-  // Pueblo
-  { x: 145, y: 1360, width: 200, height: 85, kind: 'rock' },
-  { x: 495, y: 1330, width: 200, height: 85, kind: 'rock' },
-  { x: 900, y: 1350, width: 195, height: 80, kind: 'rock' },
-  { x: 1155, y: 1540, width: 200, height: 85, kind: 'rock' },
-  { x: 185, y: 1730, width: 195, height: 80, kind: 'rock' },
-  { x: 235, y: 2030, width: 200, height: 85, kind: 'rock' },
-  { x: 960, y: 1890, width: 195, height: 85, kind: 'rock' },
-  { x: 1245, y: 2060, width: 180, height: 80, kind: 'rock' },
-  { x: 665, y: 2080, width: 160, height: 75, kind: 'rock' },
-  // Mercado
-  { x: 2095, y: 585, width: 195, height: 80, kind: 'rock' },
-  { x: 2615, y: 560, width: 195, height: 85, kind: 'rock' },
-  { x: 2775, y: 955, width: 180, height: 78, kind: 'rock' },
-  { x: 2145, y: 920, width: 170, height: 45, kind: 'rock' },
-  { x: 2540, y: 930, width: 170, height: 40, kind: 'rock' },
-  { x: 2065, y: 1240, width: 170, height: 42, kind: 'rock' },
-  { x: 2605, y: 1250, width: 170, height: 45, kind: 'rock' },
-  // Campamento
-  { x: 2040, y: 1580, width: 190, height: 85, kind: 'rock' },
-  { x: 2400, y: 1545, width: 190, height: 85, kind: 'rock' },
-  { x: 2720, y: 1710, width: 190, height: 85, kind: 'rock' },
-  { x: 2040, y: 1930, width: 190, height: 85, kind: 'rock' },
-  { x: 2460, y: 2030, width: 190, height: 85, kind: 'rock' },
-  { x: 2400, y: 1760, width: 42, height: 40, kind: 'rock' },
-  // Rocas y árboles grandes
-  { x: 385, y: 1070, width: 70, height: 55, kind: 'rock' },
-  { x: 1755, y: 1210, width: 65, height: 55, kind: 'rock' },
-  { x: 1165, y: 690, width: 65, height: 55, kind: 'rock' },
-  { x: 150, y: 865, width: 140, height: 65, kind: 'rock' },
-];
+function footprint(
+  sprite: StoryWorldSprite,
+  ratios: [left: number, top: number, width: number, height: number],
+): StoryObstacle {
+  return {
+    x: Math.round(sprite.x + sprite.width * ratios[0]),
+    y: Math.round(sprite.y + sprite.height * ratios[1]),
+    width: Math.round(sprite.width * ratios[2]),
+    height: Math.round(sprite.height * ratios[3]),
+    kind: 'rock',
+  };
+}
+
+/**
+ * Colliders del mundo de fuego derivados de la base real de cada sprite.
+ * Las casas y el volcán solo bloquean su huella inferior; el volcán deja un
+ * pasillo central que conecta el camino con la entrada de la cueva.
+ */
+export function fireWorldColliders(sprites: readonly StoryWorldSprite[]): StoryObstacle[] {
+  const colliders: StoryObstacle[] = [];
+  for (const sprite of sprites) {
+    const id = sprite.id;
+    if (id === 'volcano') {
+      const centerX = sprite.x + sprite.width / 2;
+      const openingHalf = 90;
+      const baseTop = sprite.y + 420;
+      const baseHeight = 470;
+      colliders.push(
+        {
+          x: Math.round(sprite.x + 45),
+          y: baseTop,
+          width: Math.round(centerX - openingHalf - (sprite.x + 45)),
+          height: baseHeight,
+          kind: 'volcano',
+        },
+        {
+          x: Math.round(centerX + openingHalf),
+          y: baseTop,
+          width: Math.round(sprite.x + sprite.width - 45 - (centerX + openingHalf)),
+          height: baseHeight,
+          kind: 'volcano',
+        },
+        {
+          x: Math.round(centerX - openingHalf),
+          y: baseTop,
+          width: openingHalf * 2,
+          height: 260,
+          kind: 'volcano',
+        },
+      );
+      continue;
+    }
+    if (/^(town-house|market-house)/.test(id)) {
+      colliders.push(footprint(sprite, [0.1, 0.62, 0.8, 0.36]));
+    } else if (id.startsWith('market-stall-')) {
+      colliders.push(footprint(sprite, [0.08, 0.56, 0.84, 0.4]));
+    } else if (id.startsWith('camp-tent-')) {
+      colliders.push(footprint(sprite, [0.08, 0.56, 0.84, 0.42]));
+    } else if (id.startsWith('camp-palisade-')) {
+      colliders.push(footprint(sprite, [0.06, 0.42, 0.88, 0.52]));
+    } else if (id === 'campfire') {
+      colliders.push(footprint(sprite, [0.24, 0.52, 0.52, 0.4]));
+    } else if (id.startsWith('dead-tree-')) {
+      colliders.push(footprint(sprite, [0.35, 0.52, 0.3, 0.44]));
+    } else if (id.startsWith('rock-lava-')) {
+      colliders.push(footprint(sprite, [0.12, 0.44, 0.76, 0.48]));
+    }
+  }
+  return colliders;
+}
+
+const FIRE_WORLD_OBSTACLES: StoryObstacle[] = fireWorldColliders(FIRE_WORLD_SPRITES);
 
 const FIRE_WORLD: StoryWorldConfig = {
   width: 3000,

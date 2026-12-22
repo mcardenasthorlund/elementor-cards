@@ -54,6 +54,7 @@ export class App {
         const path = event.urlAfterRedirects.split('?')[0] ?? '';
         if (
           !path.startsWith('/admin') &&
+          !path.startsWith('/story') &&
           !GAME_ROUTES.has(path) &&
           !SELF_MANAGED_MUSIC_ROUTES.has(path)
         ) {

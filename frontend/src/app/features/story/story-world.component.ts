@@ -18,6 +18,7 @@ import { themeFor } from '../../core/element-theme';
 import { PlayerAvatarComponent } from '../../shared/components/player-avatar.component';
 import { StoryService } from './story.service';
 import { StoryEntryFxComponent } from './story-entry-fx.component';
+import { StoryMiniMapComponent } from './story-minimap.component';
 import {
   combineMoveVectors,
   computeJoystick,
@@ -39,11 +40,12 @@ type Direction = 'up' | 'down' | 'left' | 'right';
 const PLAYER_RADIUS = 14;
 const PLAYER_SPEED = 230;
 const NPC_RANGE = 140;
+const GATE_RANGE = 125;
 
 @Component({
   selector: 'app-story-world',
   standalone: true,
-  imports: [PlayerAvatarComponent, StoryEntryFxComponent],
+  imports: [PlayerAvatarComponent, StoryEntryFxComponent, StoryMiniMapComponent],
   template: `
     @if (phase(); as current) {
       <main
@@ -180,6 +182,7 @@ const NPC_RANGE = 140;
                 <app-player-avatar [avatar]="avatar()" [size]="34" />
               </div>
             </div>
+            <app-story-minimap [world]="map" />
           }
 
           <div class="story-world__vignette" aria-hidden="true"></div>
@@ -218,6 +221,30 @@ const NPC_RANGE = 140;
             </div>
           </div>
 
+          @if (assetsReady() && nearGate() && !nearNpc() && !dialogueOpen()) {
+            <button
+              type="button"
+              class="story-talk story-talk--gate"
+              [attr.aria-label]="i18n.t('story.fire.volcanoEnter')"
+              (click)="enterVolcano()"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3c2.5 3.4 5.4 5.4 5.4 9.1a5.4 5.4 0 0 1-10.8 0C6.6 8.4 9.5 6.4 12 3Z" />
+                <path d="M12 21v-5" />
+              </svg>
+              <span>{{ i18n.t('story.fire.volcanoEnter') }}</span>
+              <kbd class="story-talk__key">E</kbd>
+            </button>
+          }
+
           @if (assetsReady() && nearNpc() && !dialogueOpen()) {
             <button
               type="button"
@@ -253,15 +280,37 @@ const NPC_RANGE = 140;
                   <p class="mt-1 text-sm leading-relaxed text-slate-200">
                     {{ i18n.td(npc.lineKey, { element: phaseName() }) }}
                   </p>
-                  <div class="mt-3 flex justify-end">
-                    <button
-                      type="button"
-                      class="rounded-xl bg-white px-4 py-2 text-xs font-black text-slate-950 transition hover:bg-slate-200"
-                      (click)="closeDialogue()"
-                    >
-                      {{ i18n.t('common.close') }}
-                    </button>
-                  </div>
+                  @if (npc.practice) {
+                    <p class="mt-3 text-sm font-bold leading-relaxed text-amber-200">
+                      {{ i18n.t('story.practice.question') }}
+                    </p>
+                    <div class="mt-3 flex flex-wrap justify-end gap-2">
+                      <button
+                        type="button"
+                        class="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                        (click)="closeDialogue()"
+                      >
+                        {{ i18n.t('story.practice.no') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="rounded-xl bg-gradient-to-r from-amber-300 to-orange-300 px-4 py-2 text-xs font-black text-slate-950 transition hover:from-amber-200 hover:to-orange-200"
+                        (click)="startPractice()"
+                      >
+                        {{ i18n.t('story.practice.yes') }}
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="mt-3 flex justify-end">
+                      <button
+                        type="button"
+                        class="rounded-xl bg-white px-4 py-2 text-xs font-black text-slate-950 transition hover:bg-slate-200"
+                        (click)="closeDialogue()"
+                      >
+                        {{ i18n.t('common.close') }}
+                      </button>
+                    </div>
+                  }
                 </div>
               </div>
             }
@@ -297,6 +346,8 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
   private worldRef?: ElementRef<HTMLElement>;
   @ViewChild('player')
   private playerRef?: ElementRef<HTMLElement>;
+  @ViewChild(StoryMiniMapComponent)
+  private miniMap?: StoryMiniMapComponent;
 
   private readonly phaseId = this.route.snapshot.paramMap.get('phaseId');
   protected readonly phase = computed(() => phaseById(this.phaseId));
@@ -308,6 +359,7 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
   protected readonly assetsReady = signal(false);
   protected readonly moving = signal(false);
   protected readonly nearNpc = signal<StoryWorldNpc | null>(null);
+  protected readonly nearGate = signal(false);
   protected readonly dialogueOpen = signal(false);
   protected readonly entryActive = signal(true);
   protected readonly joystickActive = signal(false);
@@ -343,8 +395,15 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     }
     this.story.setCurrent(phase.id);
     const world = storyWorldFor(phase);
-    this.playerPosition.x = world.spawn.x;
-    this.playerPosition.y = world.spawn.y;
+    const savedPosition = this.restorePracticeReturnPosition();
+    if (savedPosition) {
+      this.playerPosition.x = Math.max(PLAYER_RADIUS, Math.min(world.width - PLAYER_RADIUS, savedPosition.x));
+      this.playerPosition.y = Math.max(PLAYER_RADIUS, Math.min(world.height - PLAYER_RADIUS, savedPosition.y));
+      this.entryActive.set(false);
+    } else {
+      this.playerPosition.x = world.spawn.x;
+      this.playerPosition.y = world.spawn.y;
+    }
     void this.preload.ensureImagesLoaded(this.worldImageUrls(world)).finally(() => {
       this.assetsReady.set(true);
     });
@@ -363,6 +422,7 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     }
     this.renderPlayer();
     this.updateCamera();
+    this.miniMap?.updatePlayer(this.playerPosition.x, this.playerPosition.y, this.facing);
     this.lastFrame = performance.now();
     this.frame = requestAnimationFrame(this.tick);
   }
@@ -381,9 +441,15 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
       this.closeDialogue();
       return;
     }
-    if ((event.key === 'e' || event.key === 'E') && this.nearNpc() && !this.dialogueOpen()) {
-      this.openDialogue();
-      return;
+    if ((event.key === 'e' || event.key === 'E') && !this.dialogueOpen()) {
+      if (this.nearNpc()) {
+        this.openDialogue();
+        return;
+      }
+      if (this.nearGate()) {
+        this.enterVolcano();
+        return;
+      }
     }
     const direction = this.directionForKey(event.key);
     if (!direction) return;
@@ -441,11 +507,80 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
     this.dialogueOpen.set(false);
   }
 
+  protected startPractice(): void {
+    const phase = this.phase();
+    if (!phase) return;
+    this.savePracticeReturnPosition();
+    this.dialogueOpen.set(false);
+    void this.router.navigate(['/story', phase.id, 'practica']);
+  }
+
+  protected enterVolcano(): void {
+    const phase = this.phase();
+    if (!phase) return;
+    this.savePracticeReturnPosition();
+    this.directions.clear();
+    this.resetJoystick();
+    this.moving.set(false);
+    void this.router.navigate(['/story', phase.id, 'volcan']);
+  }
+
+  private practicePositionKey(): string | null {
+    const phase = this.phase();
+    return phase ? `elemental.story.position.${phase.id}` : null;
+  }
+
+  private savePracticeReturnPosition(): void {
+    const key = this.practicePositionKey();
+    if (!key) return;
+    try {
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({ x: this.playerPosition.x, y: this.playerPosition.y, at: Date.now() }),
+      );
+    } catch {
+      // Sin sessionStorage se vuelve al punto de aparición por defecto.
+    }
+  }
+
+  private restorePracticeReturnPosition(): { x: number; y: number } | null {
+    const key = this.practicePositionKey();
+    if (!key) return null;
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return null;
+      sessionStorage.removeItem(key);
+      const parsed = JSON.parse(raw) as { x?: number; y?: number; at?: number };
+      if (
+        typeof parsed.x !== 'number' ||
+        typeof parsed.y !== 'number' ||
+        typeof parsed.at !== 'number' ||
+        Date.now() - parsed.at > 15 * 60 * 1000
+      ) {
+        return null;
+      }
+      return { x: parsed.x, y: parsed.y };
+    } catch {
+      return null;
+    }
+  }
+
+  private clearPracticeReturnPosition(): void {
+    const key = this.practicePositionKey();
+    if (!key) return;
+    try {
+      sessionStorage.removeItem(key);
+    } catch {
+      // Nada que limpiar.
+    }
+  }
+
   protected finishEntry(): void {
     this.entryActive.set(false);
   }
 
   protected backToMap(): void {
+    this.clearPracticeReturnPosition();
     const phase = this.phase();
     if (phase) {
       this.story.completePhase(phase.id);
@@ -556,10 +691,17 @@ export class StoryWorldComponent implements AfterViewInit, OnDestroy {
       this.nearNpc.set(nearestNpc);
     }
 
+    const gate = world.gate;
+    const gateNear = Boolean(
+      gate && Math.hypot(position.x - gate.x, position.y - gate.y) <= GATE_RANGE,
+    );
+    if (this.nearGate() !== gateNear) this.nearGate.set(gateNear);
+
     this.updateCamera();
   }
 
   private renderPlayer(): void {
+    this.miniMap?.updatePlayer(this.playerPosition.x, this.playerPosition.y, this.facing);
     const element = this.playerRef?.nativeElement;
     if (!element) return;
     const { x, y } = this.playerPosition;

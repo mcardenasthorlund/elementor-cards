@@ -40,6 +40,16 @@ export const routes: Routes = [
       import('./features/story/story-map.component').then((m) => m.StoryMapComponent),
   },
   {
+    path: 'story/:phaseId/volcan',
+    loadComponent: () =>
+      import('./features/story/story-volcano.component').then((m) => m.StoryVolcanoComponent),
+  },
+  {
+    path: 'story/:phaseId/practica',
+    loadComponent: () =>
+      import('./features/story/story-practice.component').then((m) => m.StoryPracticeComponent),
+  },
+  {
     path: 'story/:phaseId',
     loadComponent: () =>
       import('./features/story/story-world.component').then((m) => m.StoryWorldComponent),
